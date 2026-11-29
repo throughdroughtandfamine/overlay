@@ -45,7 +45,7 @@ The builds are unsigned, so Windows SmartScreen may warn the first time: choose 
 
 1. Start GlassKeys. It lives in the system tray, and the settings window opens on launch.
 2. Go to **Settings → Output** and click **Copy** next to the URL (default `http://127.0.0.1:8766/`).
-3. In OBS: **Sources → + → Browser**. Paste the URL and set the **width and height** shown under the URL (default 556 × 289).
+3. In OBS: **Sources → + → Browser**. Paste the URL and set the **width and height** shown under the URL (default 556 × 289). Any size works: the overlay scales to fill the source and stays sharp, so make the source bigger rather than stretching it in OBS.
 4. Leave **"Shutdown source when not visible"** off, so the overlay is ready when you switch scenes.
 
 That's it: no custom CSS, and the background is transparent.
@@ -171,13 +171,13 @@ With the frame cap removed, the overlay ran at about 1,000 fps with a p95 frame 
 
 | Mode | CPU (one core) | Memory (PSS, all processes) |
 |---|---|---|
-| OBS mode, idle (tray only) | **0 %** | 211 MB |
+| OBS mode, idle (tray only) | **0 %** | 136 MB (GPU process skipped) |
 | On-screen window, idle | **0.05 %** | 255 MB |
 | On-screen window, constant mouse movement + keys | 20.7 % ¹ | 270 MB |
 
 ¹ In this container there is no GPU, so compositing runs on the CPU, and input comes through X11 hooks rather than Raw Input. On Windows with a GPU both shares drop. In OBS mode the drawing happens inside OBS, and GlassKeys itself only forwards input.
 
-**Compared with NohBoard.** NohBoard is a native WinForms app. It redraws its whole keyboard on a 33 ms timer even when nothing happens, and it captures input with low-level hooks. GlassKeys uses less idle CPU (truly 0: no timers, no frames) and adds no hooks to Windows' input path. **Memory is the one thing it can't match**: Electron's baseline is roughly 100–200 MB, while NohBoard typically uses a few tens of MB. To keep this low, no window exists in OBS mode, the settings window is destroyed when you close it, and there is no updater. NohBoard has not been measured side by side on the same machine.
+**Compared with NohBoard.** NohBoard is a native WinForms app. It redraws its whole keyboard on a 33 ms timer even when nothing happens, and it captures input with low-level hooks. GlassKeys uses less idle CPU (truly 0: no timers, no frames) and adds no hooks to Windows' input path. **Memory is the one thing it can't match**: Electron's baseline is roughly 100–200 MB, while NohBoard typically uses a few tens of MB. To keep this low, no window and no GPU process run in OBS mode (turning on the on-screen window restarts GlassKeys once with the GPU), the settings window is destroyed when you close it, and there is no updater. NohBoard has not been measured side by side on the same machine.
 
 ## Privacy
 

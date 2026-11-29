@@ -12,6 +12,10 @@ const ROOT = path.join(__dirname, '..', '..');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 (async () => {
   const cfgDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gk-e2e-'));
+  // Start with the on-screen window on: turning it on from settings restarts the app (GPU).
+  const seed = require(path.join(ROOT, 'src', 'main', 'defaults')).defaultConfig();
+  seed.overlayWindow.enabled = true;
+  fs.writeFileSync(path.join(cfgDir, 'config.json'), JSON.stringify(seed));
   const app = await electron.launch({
     executablePath: path.join(ROOT, 'node_modules/electron/dist/electron'),
     args: [ROOT, '--no-sandbox'],
@@ -20,7 +24,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const logs = [];
   app.process().stdout.on('data', (d) => logs.push(String(d)));
   app.process().stderr.on('data', (d) => logs.push(String(d)));
-  const win = await app.firstWindow();
+  let win = app.windows().find((w) => w.url().includes('settings'));
+  while (!win) win = (await app.waitForEvent('window')).url().includes('settings') ? app.windows().find((w) => w.url().includes('settings')) : null;
   const errors = [];
   win.on('pageerror', (e) => errors.push(e.message));
   win.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
@@ -60,7 +65,6 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   // enable the on-screen overlay window from Output
   await win.click('.side >> text=Output');
   await sleep(300);
-  await win.locator('.row', { hasText: 'Show overlay window' }).locator('input').click();
   await sleep(1500);
   const windows = app.windows();
   console.log('windows:', windows.map((p) => p.url()));

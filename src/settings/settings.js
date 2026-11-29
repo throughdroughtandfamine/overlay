@@ -673,7 +673,7 @@
     const left = h('div', { class: 'stack' },
       card('OBS Browser Source',
         h('div', { class: 'row' }, h('span', { class: 'mono grow', text: S.urls.local }), h('button', { text: 'Copy', onclick: () => gk.copy(S.urls.local).then(() => toast('Copied')) })),
-        h('p', {}, 'In OBS: Sources → + → Browser. Paste the URL, set width ', h('b', { text: String(size.width) }), ' and height ', h('b', { text: String(size.height) }), '. Leave "Shutdown source when not visible" off.'),
+        h('p', {}, 'In OBS: Sources → + → Browser. Paste the URL, set width ', h('b', { text: String(size.width) }), ' and height ', h('b', { text: String(size.height) }), ' (any size works: the overlay fills it and stays sharp). Leave "Shutdown source when not visible" off.'),
         row('Port', port, st.error ? h('span', { class: 'err', text: st.error }) : h('span', { class: 'muted', text: st.listening ? 'listening' : '' }))),
       card('LAN access (2-PC setups)',
         toggle('Allow other PCs', () => cfg.server.lan, (v) => (cfg.server.lan = v), { rerender: true }),

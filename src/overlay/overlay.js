@@ -76,13 +76,29 @@
     e.style.height = r.h + 'px';
   }
 
+  // Render at the real size (CSS scaling would blur text). In OBS the overlay fills the source.
+  function sized(theme, layout) {
+    let s = theme.scale;
+    if (role === 'overlay') {
+      const one = GKLayout.outerSize(layout, Object.assign({}, theme, { scale: 1 }));
+      const fit = Math.min(innerWidth / one.width, innerHeight / one.height);
+      if (fit > 0) s = fit;
+    }
+    return Object.assign({}, theme, {
+      keySize: theme.keySize * s, gap: theme.gap * s, radius: theme.radius * s,
+      borderWidth: theme.borderWidth * s, blurPx: (theme.blurPx || 0) * s, scale: 1, pad: GKLayout.PAD * s
+    });
+  }
+
+  let lastMsg = null;
   function build(msg) {
+    lastMsg = msg;
     const profile = msg.profile;
-    const theme = msg.theme;
+    const theme = sized(msg.theme, profile.layout);
     const layout = GKLayout.build(profile.layout, theme);
     const vars = cssVars(theme);
     for (const k of Object.keys(vars)) stage.style.setProperty(k, vars[k]);
-    stage.style.transform = `translate(${GKLayout.PAD * theme.scale}px, ${GKLayout.PAD * theme.scale}px) scale(${theme.scale})`;
+    stage.style.transform = `translate(${theme.pad}px, ${theme.pad}px)`;
     const chroma = role === 'window' && msg.keyColor;
     document.body.style.background = chroma || '';
     document.body.classList.toggle('chroma', Boolean(chroma));
@@ -418,6 +434,13 @@
       retry = Math.min(retry * 2, 5000);
     };
   }
+
+  addEventListener('resize', () => {
+    if (role === 'overlay' && lastMsg) {
+      build(lastMsg);
+      wake();
+    }
+  });
 
   if (bench) {
     window.__gkBench = {

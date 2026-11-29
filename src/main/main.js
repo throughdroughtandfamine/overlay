@@ -1,5 +1,6 @@
 // Electron entry: tray, hotkeys, settings window and optional overlay window
 // around core.js. No telemetry, no update checks, no outbound connections.
+const fs = require('fs');
 const path = require('path');
 const { app, BrowserWindow, Tray, Menu, nativeImage, globalShortcut } = require('electron');
 const { createCore } = require('./core');
@@ -14,6 +15,18 @@ const FIREWALL_SCRIPT = app.isPackaged
 
 // Tests point GLASSKEYS_CONFIG_DIR at a temp folder (config and Chromium data).
 if (process.env.GLASSKEYS_CONFIG_DIR) app.setPath('userData', process.env.GLASSKEYS_CONFIG_DIR);
+
+// Without an on-screen window OBS draws the overlay, so skip the GPU process (~65 MB).
+// Turning the window on later relaunches the app with the GPU (see onChange).
+function overlayWindowWanted() {
+  try {
+    return Boolean(JSON.parse(fs.readFileSync(path.join(app.getPath('userData'), 'config.json'), 'utf8')).overlayWindow.enabled);
+  } catch (err) {
+    return false;
+  }
+}
+const gpuOff = !overlayWindowWanted();
+if (gpuOff) app.disableHardwareAcceleration();
 
 // A colour-key window is captured by OBS while covered; Chromium must keep painting it.
 app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
@@ -52,6 +65,10 @@ async function start() {
 }
 
 function onChange() {
+  if (gpuOff && core.store.get().overlayWindow.enabled) {
+    app.relaunch({ args: process.argv.slice(1).filter((a) => a !== '--background') });
+    return quit();
+  }
   overlay.sync();
   registerHotkeys();
   buildTrayMenu();

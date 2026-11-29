@@ -13,12 +13,17 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 (async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gk-clicks-'));
   const file = path.join(dir, 'config.json');
+  // Start with the on-screen window on: turning it on from settings restarts the app (GPU).
+  const seed = require(path.join(ROOT, 'src', 'main', 'defaults')).defaultConfig();
+  seed.overlayWindow.enabled = true;
+  fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify(seed));
   const app = await electron.launch({
     executablePath: path.join(ROOT, 'node_modules/electron/dist/electron'),
     args: [ROOT, '--no-sandbox'],
     env: Object.assign({}, process.env, { GLASSKEYS_CONFIG_DIR: dir })
   });
-  const win = await app.firstWindow();
+  let win = app.windows().find((w) => w.url().includes('settings'));
+  while (!win) win = (await app.waitForEvent('window')).url().includes('settings') ? app.windows().find((w) => w.url().includes('settings')) : null;
   const errors = [];
   win.on('pageerror', (e) => errors.push(e.message));
   await win.setViewportSize({ width: 1080, height: 720 });
