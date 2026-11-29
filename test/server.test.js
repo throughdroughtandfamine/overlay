@@ -1,0 +1,95 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const http = require('http');
+const path = require('path');
+const WebSocket = require('ws');
+const { createServer, hostAllowed, originAllowed } = require('../src/main/server');
+const { createHub } = require('../src/main/hub');
+
+const SRC = path.join(__dirname, '..', 'src');
+
+function get(port, urlPath, host) {
+  return new Promise((resolve, reject) => {
+    const req = http.get({ host: '127.0.0.1', port, path: urlPath, headers: host ? { host } : {} }, (res) => {
+      let body = '';
+      res.on('data', (d) => (body += d));
+      res.on('end', () => resolve({ status: res.statusCode, body }));
+    });
+    req.on('error', reject);
+  });
+}
+
+function connect(port, opts) {
+  return new Promise((resolve) => {
+    const ws = new WebSocket(`ws://127.0.0.1:${port}/?role=overlay`, opts);
+    const msgs = [];
+    ws.on('message', (d) => msgs.push(JSON.parse(d)));
+    ws.on('open', () => resolve({ ok: true, ws, msgs }));
+    ws.on('unexpected-response', (req, res) => resolve({ ok: false, status: res.statusCode }));
+    ws.on('error', () => resolve({ ok: false }));
+  });
+}
+
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+test('host and origin rules', () => {
+  assert.ok(hostAllowed('127.0.0.1:8766', false));
+  assert.ok(hostAllowed('localhost:8766', false));
+  assert.ok(hostAllowed('[::1]:8766', false));
+  assert.ok(!hostAllowed('evil.example:8766', false), 'DNS rebinding host');
+  assert.ok(!hostAllowed('evil.example:8766', true), 'DNS rebinding host, LAN on');
+  assert.ok(!hostAllowed('192.168.1.20:8766', false), 'LAN IP while LAN is off');
+  assert.ok(hostAllowed('192.168.1.20:8766', true));
+  assert.ok(originAllowed(undefined, '127.0.0.1:8766'));
+  assert.ok(originAllowed('http://127.0.0.1:8766', '127.0.0.1:8766'));
+  assert.ok(!originAllowed('https://evil.example', '127.0.0.1:8766'));
+  assert.ok(!originAllowed('null', '127.0.0.1:8766'));
+});
+
+test('serves the overlay, blocks other files, binds to loopback', async () => {
+  const hub = createHub({ readMotion: () => ({ dx: 0, dy: 0 }) });
+  const server = createServer({ srcDir: SRC, hub, getConfigMessage: () => ({ t: 'config' }) });
+  await server.start({ port: 0, lan: false });
+  const { port } = server.status();
+  try {
+    const page = await get(port, '/');
+    assert.strictEqual(page.status, 200);
+    assert.match(page.body, /<html/i);
+    assert.strictEqual((await get(port, '/shared/keys.js')).status, 200);
+    assert.strictEqual((await get(port, '/main/server.js')).status, 404);
+    assert.strictEqual((await get(port, '/overlay/../main/hub.js')).status, 404);
+    assert.strictEqual((await get(port, '/', 'evil.example:' + port)).status, 403);
+  } finally {
+    await server.close();
+  }
+});
+
+test('websocket: same-origin client gets config, state and input; web pages are refused', async () => {
+  const hub = createHub({ readMotion: () => ({ dx: 0, dy: 0 }) });
+  hub.setFilter(['w']);
+  const server = createServer({ srcDir: SRC, hub, getConfigMessage: () => ({ t: 'config', v: 1 }) });
+  await server.start({ port: 0, lan: false });
+  const { port } = server.status();
+  try {
+    const evil = await connect(port, { origin: 'https://evil.example' });
+    assert.strictEqual(evil.ok, false);
+    const rebinding = await connect(port, { headers: { host: 'evil.example:' + port }, origin: 'http://evil.example:' + port });
+    assert.strictEqual(rebinding.ok, false);
+
+    const good = await connect(port, { origin: `http://127.0.0.1:${port}` });
+    assert.ok(good.ok);
+    good.ws.send(JSON.stringify({ t: 'hello', hz: 144 }));
+    await wait(50);
+    hub.key('w', true);
+    hub.key('w', false);
+    hub.key('x', true);
+    await wait(50);
+    assert.deepStrictEqual(good.msgs[0], { t: 'config', v: 1 });
+    assert.deepStrictEqual(good.msgs[1], { t: 'state', down: [] });
+    const keys = good.msgs.filter((m) => m.t === 'in').flatMap((m) => m.e);
+    assert.deepStrictEqual(keys, ['+w', '-w']);
+    good.ws.close();
+  } finally {
+    await server.close();
+  }
+});

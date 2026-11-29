@@ -1,0 +1,26 @@
+{
+  "name": "glasskeys",
+  "productName": "GlassKeys",
+  "version": "0.1.0",
+  "description": "Smooth, minimal keyboard and mouse input overlay for streaming and recording. Input never leaves your PC and is never stored.",
+  "license": "GPL-3.0-or-later",
+  "author": "GlassKeys contributors",
+  "main": "src/main/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.js",
+    "bench": "node tools/bench/sim.js && node tools/bench/browser.js",
+    "build-native": "node-gyp rebuild -C native/rawinput",
+    "build-native:mingw": "sh native/rawinput/build-mingw.sh",
+    "dist": "electron-builder --win nsis portable --x64"
+  },
+  "dependencies": {
+    "uiohook-napi": "^1.5.5",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "electron": "45.5.0",
+    "electron-builder": "^26.0.0",
+    "node-api-headers": "^1.5.0"
+  }
+}
