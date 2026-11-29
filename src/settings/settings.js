@@ -623,7 +623,7 @@
         toggle('Click counters', () => m.counters, (v) => (m.counters = v), { note: 'memory only' })),
       card('Movement',
         toggle('Show movement', () => mv.show, (v) => (mv.show = v), { rerender: true }),
-        h('div', { class: 'row' }, h('label', { text: 'Style' }), seg([['spring', 'Spring dot'], ['arrow', 'Velocity arrow'], ['trail', 'Fading trail']], mv.style, (v) => edit(() => (mv.style = v), { now: true, rerender: true }))),
+        h('div', { class: 'row' }, h('label', { text: 'Style' }), seg([['spring', 'Spring'], ['arrow', 'Arrow'], ['trail', 'Trail']], mv.style, (v) => edit(() => (mv.style = v), { now: true, rerender: true }))),
         slider('Sensitivity', () => mv.sensitivity, (v) => (mv.sensitivity = v), 0.1, 5, 0.05),
         slider('Response curve', () => mv.curve, (v) => (mv.curve = v), 0.2, 1.5, 0.05),
         slider('Smoothing (ms)', () => mv.smoothingMs, (v) => (mv.smoothingMs = v), 0, 200, 1),
@@ -700,6 +700,9 @@
           onExternalState(await gk.getState());
           render();
         } }), h('span', { class: 'muted', text: 'Drag it anywhere; the position is saved per monitor.' }))),
+      card('Input capture',
+        select('Capture', [['auto', 'Raw Input (recommended)'], ['hook', 'Compatibility (hooks)']], () => cfg.input.capture, (v) => (cfg.input.capture = v)),
+        h('p', { text: 'Raw Input is passive: no hooks are added to Windows\' input path and mouse movement costs almost nothing. Use Compatibility only if keys do not show up.' })),
       card('Hotkeys', hk('toggleEdit', 'Edit mode'), hk('toggleOverlay', 'Show / hide'),
         h('p', { text: 'Hide also stops sending input to every overlay (handy before typing a password).' })));
     const warnings = st.warnings || [];
@@ -707,7 +710,8 @@
       card('Status',
         row('Server', h('span', { text: st.listening ? `127.0.0.1:${st.port}${st.lan ? ' + LAN' : ''}` : 'not running' })),
         row('OBS sources', h('span', { text: String(st.sources) })),
-        row('Mouse movement', h('span', { text: { raw: 'raw input (works in games)', hook: 'cursor hook (fallback)', off: 'off' }[st.motion] || st.motion })),
+        row('Keys & buttons', h('span', { text: { raw: 'Raw Input (no hooks)', hook: 'uiohook hooks', off: 'off' }[st.capture] || st.capture })),
+        row('Mouse movement', h('span', { text: { raw: 'Raw Input (works in games)', hook: 'cursor hook (fallback)', off: 'off' }[st.motion] || st.motion })),
         st.configError ? h('p', { class: 'err', text: st.configError }) : null,
         warnings.length ? h('details', {}, h('summary', { class: 'warn', text: `${warnings.length} setting(s) were fixed when loading config.json` }), h('div', { class: 'list' }, warnings.map((w) => h('span', { class: 'mono', text: w })))) : null),
       card('Files',

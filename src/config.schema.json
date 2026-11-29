@@ -38,6 +38,22 @@
       },
       "additionalProperties": false
     },
+    "input": {
+      "type": "object",
+      "default": {},
+      "properties": {
+        "capture": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "hook"
+          ],
+          "default": "auto",
+          "description": "auto: Windows Raw Input (no hooks, no added input latency, mouse moves never reach JavaScript). hook: uiohook low-level hooks (compatibility)."
+        }
+      },
+      "additionalProperties": false
+    },
     "overlayWindow": {
       "type": "object",
       "default": {},

@@ -16,6 +16,10 @@ const FIREWALL_SCRIPT = app.isPackaged
   ? path.join(process.resourcesPath, 'app.asar.unpacked', 'scripts', 'fix-firewall.ps1')
   : path.join(ROOT, 'scripts', 'fix-firewall.ps1');
 
+// GLASSKEYS_CONFIG_DIR moves everything (config and Chromium's own profile
+// data) to one folder: used by tests, also handy for a portable setup.
+if (process.env.GLASSKEYS_CONFIG_DIR) app.setPath('userData', process.env.GLASSKEYS_CONFIG_DIR);
+
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
@@ -34,7 +38,7 @@ let quitting = false;
 let hotkeys = { toggleEdit: '', toggleOverlay: '' };
 
 async function start() {
-  core = createCore({ configDir: process.env.GLASSKEYS_CONFIG_DIR || app.getPath('userData') });
+  core = createCore({ configDir: app.getPath('userData') });
   overlay = createOverlayWindow(core);
   core.events.on('change', onChange);
   core.events.on('error', () => pushState());

@@ -8,7 +8,7 @@
 | KeyCast | GlassKeys |
 |---|---|
 | `src/listener.js` (uiohook keycode map, drag-event fix, warp filter, raw/hook fallback) | `src/main/input.js`, reworked to feed a per-frame batcher instead of emitting per event |
-| `native/rawinput/rawinput.c` (message-only window, RIDEV_INPUTSINK, relative deltas only) | `native/rawinput/rawinput.c`, extended with `foregroundProcess()` for per-game profiles; N-API resolved at runtime so it **cross-compiles with mingw** and ships prebuilt (no Visual Studio needed for `npm run dist`) |
+| `native/rawinput/rawinput.c` (message-only window, RIDEV_INPUTSINK, relative deltas only) | `native/rawinput/rawinput.c`, extended to capture **keys, buttons and wheel through Raw Input too**, so Windows needs no low-level hooks and mouse moves never reach JS. Also adds `foregroundProcess()` for per-game profiles. N-API is resolved at runtime, so it **cross-compiles with mingw** and ships prebuilt (no Visual Studio needed for `npm run dist`). uiohook stays as the compatibility fallback. |
 | `src/server.js` (static + WS on one port, path containment, no-store) | `src/main/server.js`: binds **127.0.0.1** by default (LAN is opt-in), checks Origin/Host (blocks web pages and DNS rebinding from reading keystrokes), applies per-client frame-rate pacing |
 | `scripts/fix-connection.ps1` | `scripts/fix-firewall.ps1`; runs only when the user clicks it in the LAN settings |
 

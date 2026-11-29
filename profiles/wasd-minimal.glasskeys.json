@@ -1,0 +1,99 @@
+{
+  "glasskeysProfile": 1,
+  "name": "WASD Minimal",
+  "profile": {
+    "theme": "flat-dark",
+    "themeOverrides": {
+      "keySize": 52
+    },
+    "layout": {
+      "keys": [
+        {
+          "label": "W",
+          "codes": [
+            "w"
+          ],
+          "x": 1,
+          "y": 0,
+          "w": 1,
+          "h": 1,
+          "combo": false
+        },
+        {
+          "label": "A",
+          "codes": [
+            "a"
+          ],
+          "x": 0,
+          "y": 1,
+          "w": 1,
+          "h": 1,
+          "combo": false
+        },
+        {
+          "label": "S",
+          "codes": [
+            "s"
+          ],
+          "x": 1,
+          "y": 1,
+          "w": 1,
+          "h": 1,
+          "combo": false
+        },
+        {
+          "label": "D",
+          "codes": [
+            "d"
+          ],
+          "x": 2,
+          "y": 1,
+          "w": 1,
+          "h": 1,
+          "combo": false
+        },
+        {
+          "label": "SPACE",
+          "codes": [
+            "space"
+          ],
+          "x": 0,
+          "y": 2,
+          "w": 3,
+          "h": 1,
+          "combo": false
+        }
+      ],
+      "mouse": {
+        "show": true,
+        "x": 3,
+        "y": 0,
+        "w": 2.2,
+        "h": 3,
+        "buttons": {
+          "m1": true,
+          "m2": true,
+          "scroll": true,
+          "m4": false,
+          "m5": false
+        },
+        "wheel": true,
+        "counters": false,
+        "movement": {
+          "show": true,
+          "style": "arrow",
+          "sensitivity": 1.2,
+          "curve": 0.6,
+          "smoothingMs": 35,
+          "stiffness": 220,
+          "damping": 1,
+          "overshoot": false,
+          "trailMs": 320
+        }
+      }
+    },
+    "animation": {
+      "preset": "snappy"
+    }
+  }
+}

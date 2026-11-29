@@ -117,3 +117,16 @@ test('hot reload: editing config.json updates connected overlays live; broken JS
     await core.stop();
   }
 });
+
+test('example profiles import cleanly', () => {
+  const dir = path.join(__dirname, '..', 'profiles');
+  const files = fs.readdirSync(dir).filter((f) => f.endsWith('.glasskeys.json'));
+  assert.ok(files.length >= 4);
+  let c = clean(defaultConfig(), []);
+  for (const f of files) {
+    const r = importProfile(c, JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')));
+    assert.deepStrictEqual(r.warnings, [], f);
+    c = r.config;
+  }
+  assert.strictEqual(Object.keys(c.profiles).length, files.length + 1);
+});

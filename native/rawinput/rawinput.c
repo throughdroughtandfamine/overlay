@@ -8,15 +8,20 @@
 //     notifies JS once when motion arrives after a read. Idle = zero wakeups.
 //   * foregroundProcess(): name of the focused window's executable, for
 //     per-game profile switching.
+//   * Optional keyboard + mouse button + wheel capture through Raw Input, so
+//     Windows needs no low-level hooks (nothing is added to the system input
+//     path) and mouse moves never cross into JavaScript.
 //
-// PRIVACY: only relative motion counts are read (absolute packets are
-// ignored), summed into two integers, and reset on every read. Buttons, wheel
-// and keyboard data are never read here. Nothing is buffered or stored.
+// PRIVACY: relative motion is summed into two integers and reset on every
+// read (absolute packets are ignored). Key/button/wheel transitions go into a
+// small queue that JS drains within one frame; nothing is kept after a drain,
+// written anywhere, or logged.
 
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <stdbool.h>
 #include <stdint.h>
+#include <string.h>
 #include <js_native_api_types.h>
 #include <node_api_types.h>
 
@@ -39,7 +44,12 @@
   X(napi_status, napi_create_threadsafe_function, (napi_env, napi_value, napi_value, napi_value, size_t, size_t, void*, napi_finalize, void*, napi_threadsafe_function_call_js, napi_threadsafe_function*)) \
   X(napi_status, napi_call_threadsafe_function, (napi_threadsafe_function, void*, napi_threadsafe_function_call_mode)) \
   X(napi_status, napi_release_threadsafe_function, (napi_threadsafe_function, napi_threadsafe_function_release_mode)) \
-  X(napi_status, napi_unref_threadsafe_function, (napi_env, napi_threadsafe_function))
+  X(napi_status, napi_unref_threadsafe_function, (napi_env, napi_threadsafe_function)) \
+  X(napi_status, napi_call_function, (napi_env, napi_value, napi_value, size_t, const napi_value*, napi_value*)) \
+  X(napi_status, napi_create_array_with_length, (napi_env, size_t, napi_value*)) \
+  X(napi_status, napi_set_element, (napi_env, napi_value, uint32_t, napi_value)) \
+  X(napi_status, napi_create_uint32, (napi_env, uint32_t, napi_value*)) \
+  X(napi_status, napi_get_value_bool, (napi_env, napi_value, bool*))
 
 #define DECLARE_FN(ret, name, args) typedef ret (*name##_t) args; static name##_t p_##name;
 NAPI_FNS(DECLARE_FN)
@@ -65,7 +75,57 @@ static volatile LONG g_ok = 0;
 static volatile LONG g_dx = 0;
 static volatile LONG g_dy = 0;
 static volatile LONG g_armed = 1;          // 1 = notify JS on the next motion packet
+static volatile LONG g_keysArmed = 1;      // 1 = notify JS on the next key/button event
+static volatile LONG g_motionOn = 1;       // accumulate motion only while shown
+static LONG g_wantKeys = 0;                // capture keyboard/buttons/wheel too
 static napi_threadsafe_function g_tsfn = NULL;
+
+// Event queue (raw input thread -> JS). Packed uint32:
+//   bits 0-7 scan code, bit 8 E0 prefix, bits 9-16 virtual key, bit 17 down,
+//   bits 24-27 kind (1 key, 2 mouse button 1-5 in bits 0-7, 3 wheel: 1 up 2 down)
+#define QCAP 512
+static uint32_t g_q[QCAP];
+static unsigned g_qLen = 0;
+static CRITICAL_SECTION g_qLock;
+static LONG g_qInit = 0;
+static int g_skipPause = 0;
+
+#define WAKE_MOTION ((void*)1)
+#define WAKE_KEYS ((void*)2)
+
+static void Push(uint32_t v) {
+  EnterCriticalSection(&g_qLock);
+  if (g_qLen < QCAP) g_q[g_qLen++] = v;
+  LeaveCriticalSection(&g_qLock);
+  if (g_tsfn && InterlockedExchange(&g_keysArmed, 0) == 1) {
+    p_napi_call_threadsafe_function(g_tsfn, WAKE_KEYS, napi_tsfn_nonblocking);
+  }
+}
+
+static void OnKeyboard(const RAWKEYBOARD* k) {
+  USHORT sc = k->MakeCode, fl = k->Flags;
+  if (fl & RI_KEY_E1) { g_skipPause = 1; return; }          // Pause sends E1 1D 45
+  if (g_skipPause && sc == 0x45) { g_skipPause = 0; return; }
+  g_skipPause = 0;
+  if ((fl & RI_KEY_E0) && (sc == 0x2A || sc == 0x36)) return;  // fake shifts
+  if (sc == 0 || sc > 0xFF || k->VKey == 0xFF) return;
+  uint32_t v = (uint32_t)(sc & 0xFF) | ((fl & RI_KEY_E0) ? 0x100u : 0u) | ((uint32_t)(k->VKey & 0xFF) << 9) |
+               ((fl & RI_KEY_BREAK) ? 0u : (1u << 17)) | (1u << 24);
+  Push(v);
+}
+
+static void OnMouseButtons(USHORT f, USHORT data) {
+  static const USHORT downs[5] = { RI_MOUSE_BUTTON_1_DOWN, RI_MOUSE_BUTTON_2_DOWN, RI_MOUSE_BUTTON_3_DOWN, RI_MOUSE_BUTTON_4_DOWN, RI_MOUSE_BUTTON_5_DOWN };
+  static const USHORT ups[5] = { RI_MOUSE_BUTTON_1_UP, RI_MOUSE_BUTTON_2_UP, RI_MOUSE_BUTTON_3_UP, RI_MOUSE_BUTTON_4_UP, RI_MOUSE_BUTTON_5_UP };
+  for (uint32_t b = 0; b < 5; b++) {
+    if (f & downs[b]) Push((b + 1) | (1u << 17) | (2u << 24));
+    if (f & ups[b]) Push((b + 1) | (2u << 24));
+  }
+  if (f & RI_MOUSE_WHEEL) {
+    SHORT d = (SHORT)data;
+    if (d != 0) Push((d > 0 ? 1u : 2u) | (1u << 17) | (3u << 24));
+  }
+}
 
 static const wchar_t CLASS_NAME[] = L"GlassKeysRawInput";
 
@@ -76,16 +136,19 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
       UINT size = sizeof(buffer);
       if (GetRawInputData((HRAWINPUT)lParam, RID_INPUT, buffer, &size, sizeof(RAWINPUTHEADER)) != (UINT)-1) {
         RAWINPUT* raw = (RAWINPUT*)buffer;
-        if (raw->header.dwType == RIM_TYPEMOUSE && !(raw->data.mouse.usFlags & MOUSE_MOVE_ABSOLUTE)) {
+        if (raw->header.dwType == RIM_TYPEMOUSE) {
+          if (g_wantKeys && raw->data.mouse.usButtonFlags) OnMouseButtons(raw->data.mouse.usButtonFlags, raw->data.mouse.usButtonData);
           LONG x = raw->data.mouse.lLastX, y = raw->data.mouse.lLastY;
-          if (x || y) {
+          if (!(raw->data.mouse.usFlags & MOUSE_MOVE_ABSOLUTE) && (x || y) && g_motionOn) {
             InterlockedExchangeAdd(&g_dx, x);
             InterlockedExchangeAdd(&g_dy, y);
             // Wake JS once per read cycle; it re-arms by calling getDelta().
             if (g_tsfn && InterlockedExchange(&g_armed, 0) == 1) {
-              p_napi_call_threadsafe_function(g_tsfn, NULL, napi_tsfn_nonblocking);
+              p_napi_call_threadsafe_function(g_tsfn, WAKE_MOTION, napi_tsfn_nonblocking);
             }
           }
+        } else if (raw->header.dwType == RIM_TYPEKEYBOARD && g_wantKeys) {
+          OnKeyboard(&raw->data.keyboard);
         }
       }
       return DefWindowProcW(hwnd, msg, wParam, lParam);
@@ -119,12 +182,17 @@ static DWORD WINAPI ThreadProc(LPVOID param) {
     SetEvent(g_ready);
     return 0;
   }
-  RAWINPUTDEVICE rid;
-  rid.usUsagePage = 0x01;  // generic desktop
-  rid.usUsage = 0x02;      // mouse
-  rid.dwFlags = RIDEV_INPUTSINK;
-  rid.hwndTarget = hwnd;
-  if (!RegisterRawInputDevices(&rid, 1, sizeof(rid))) {
+  RAWINPUTDEVICE rid[2];
+  rid[0].usUsagePage = 0x01;  // generic desktop
+  rid[0].usUsage = 0x02;      // mouse
+  rid[0].dwFlags = RIDEV_INPUTSINK;
+  rid[0].hwndTarget = hwnd;
+  rid[1].usUsagePage = 0x01;
+  rid[1].usUsage = 0x06;      // keyboard
+  rid[1].dwFlags = RIDEV_INPUTSINK;
+  rid[1].hwndTarget = hwnd;
+  UINT count = g_wantKeys ? 2 : 1;
+  if (!RegisterRawInputDevices(rid, count, sizeof(RAWINPUTDEVICE))) {
     DestroyWindow(hwnd);
     SetEvent(g_ready);
     return 0;
@@ -138,9 +206,11 @@ static DWORD WINAPI ThreadProc(LPVOID param) {
     TranslateMessage(&msg);
     DispatchMessageW(&msg);
   }
-  rid.dwFlags = RIDEV_REMOVE;
-  rid.hwndTarget = NULL;
-  RegisterRawInputDevices(&rid, 1, sizeof(rid));
+  for (UINT i = 0; i < count; i++) {
+    rid[i].dwFlags = RIDEV_REMOVE;
+    rid[i].hwndTarget = NULL;
+  }
+  RegisterRawInputDevices(rid, count, sizeof(RAWINPUTDEVICE));
   g_hwnd = NULL;
   return 0;
 }
@@ -152,24 +222,39 @@ static void ReleaseTsfn(void) {
   }
 }
 
-// start(onMotion?) -> boolean. onMotion() is called (no arguments) when motion
-// arrives after the last getDelta(); call getDelta() to read and re-arm.
+static void CallJs(napi_env env, napi_value fn, void* ctx, void* data) {
+  (void)ctx;
+  if (!env || !fn) return;
+  napi_value undef, arg;
+  p_napi_get_undefined(env, &undef);
+  p_napi_create_int32(env, data == WAKE_KEYS ? 2 : 1, &arg);
+  p_napi_call_function(env, undef, fn, 1, &arg, NULL);
+}
+
+// start(onWake?, captureKeys?) -> boolean. onWake(1) = motion arrived since the
+// last getDelta(); onWake(2) = key/button/wheel events are queued, call drain().
 static napi_value Start(napi_env env, napi_callback_info info) {
   napi_value result;
   if (g_thread != NULL) {
     p_napi_get_boolean(env, true, &result);
     return result;
   }
-  size_t argc = 1;
-  napi_value argv[1];
+  size_t argc = 2;
+  napi_value argv[2];
   p_napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+  bool keys = false;
+  if (argc >= 2) p_napi_get_value_bool(env, argv[1], &keys);
+  g_wantKeys = keys ? 1 : 0;
+  if (InterlockedExchange(&g_qInit, 1) == 0) InitializeCriticalSection(&g_qLock);
+  g_qLen = 0;
+  InterlockedExchange(&g_keysArmed, 1);
   if (argc >= 1) {
     napi_valuetype t;
     p_napi_typeof(env, argv[0], &t);
     if (t == napi_function) {
       napi_value name;
       p_napi_create_string_utf8(env, "glasskeys-rawinput", NAPI_AUTO_LENGTH, &name);
-      if (p_napi_create_threadsafe_function(env, argv[0], NULL, name, 0, 1, NULL, NULL, NULL, NULL, &g_tsfn) == napi_ok) {
+      if (p_napi_create_threadsafe_function(env, argv[0], NULL, name, 0, 1, NULL, NULL, NULL, CallJs, &g_tsfn) == napi_ok) {
         p_napi_unref_threadsafe_function(env, g_tsfn);  // never keeps the process alive
       } else {
         g_tsfn = NULL;
@@ -232,6 +317,45 @@ static napi_value GetDelta(napi_env env, napi_callback_info info) {
   return obj;
 }
 
+// drain() -> [packed events]: everything queued since the last drain.
+static napi_value Drain(napi_env env, napi_callback_info info) {
+  (void)info;
+  uint32_t local[QCAP];
+  unsigned n = 0;
+  InterlockedExchange(&g_keysArmed, 1);
+  if (g_qInit) {
+    EnterCriticalSection(&g_qLock);
+    n = g_qLen;
+    memcpy(local, g_q, n * sizeof(uint32_t));
+    g_qLen = 0;
+    LeaveCriticalSection(&g_qLock);
+  }
+  napi_value arr, v;
+  p_napi_create_array_with_length(env, n, &arr);
+  for (unsigned i = 0; i < n; i++) {
+    p_napi_create_uint32(env, local[i], &v);
+    p_napi_set_element(env, arr, i, v);
+  }
+  return arr;
+}
+
+// setMotion(bool): accumulate/notify motion only while the indicator is shown.
+static napi_value SetMotion(napi_env env, napi_callback_info info) {
+  size_t argc = 1;
+  napi_value argv[1];
+  bool on = false;
+  p_napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+  if (argc >= 1) p_napi_get_value_bool(env, argv[0], &on);
+  InterlockedExchange(&g_motionOn, on ? 1 : 0);
+  if (!on) {
+    InterlockedExchange(&g_dx, 0);
+    InterlockedExchange(&g_dy, 0);
+  }
+  napi_value undef;
+  p_napi_get_undefined(env, &undef);
+  return undef;
+}
+
 // foregroundProcess() -> "game.exe" (lowercase basename) or null.
 static napi_value ForegroundProcess(napi_env env, napi_callback_info info) {
   (void)info;
@@ -275,6 +399,8 @@ __declspec(dllexport) napi_value napi_register_module_v1(napi_env env, napi_valu
   Export(env, exports, "stop", Stop);
   Export(env, exports, "getDelta", GetDelta);
   Export(env, exports, "foregroundProcess", ForegroundProcess);
+  Export(env, exports, "drain", Drain);
+  Export(env, exports, "setMotion", SetMotion);
   return exports;
 }
 

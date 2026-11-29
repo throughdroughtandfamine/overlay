@@ -100,7 +100,36 @@ function createCore({ configDir, createInput = require('./input').createInput })
     apply('game');
   }
 
+  let captureMode = null;
+  function startInput() {
+    captureMode = store.get().input.capture;
+    input = createInput({
+      onKey(name, down) {
+        if (down && capture) {
+          const cb = capture;
+          capture = null;
+          cb(name);
+        }
+        hub.key(name, down);
+      },
+      onWheel(dir) {
+        if (capture) {
+          const cb = capture;
+          capture = null;
+          cb('wheel' + dir);
+        }
+        hub.wheel(dir);
+      },
+      onMotion: hub.motion
+    }, { capture: captureMode });
+    input.start();
+  }
+
   function apply(reason) {
+    if (input && store.get().input.capture !== captureMode) {
+      input.stop();
+      startInput();
+    }
     const p = profile();
     hub.setFilter(hidden ? [] : GKLayout.inputNames(p.layout, GKKeys.expand));
     if (input) input.setMotion(movementShown(p));
@@ -123,28 +152,7 @@ function createCore({ configDir, createInput = require('./input').createInput })
           apply('themes');
         }
       });
-      if (withInput) {
-        input = createInput({
-          onKey(name, down) {
-            if (down && capture) {
-              const cb = capture;
-              capture = null;
-              cb(name);
-            }
-            hub.key(name, down);
-          },
-          onWheel(dir) {
-            if (capture) {
-              const cb = capture;
-              capture = null;
-              cb('wheel' + dir);
-            }
-            hub.wheel(dir);
-          },
-          onMotion: hub.motion
-        });
-        input.start();
-      }
+      if (withInput) startInput();
       await syncServer();
       apply('start');
     },
@@ -195,7 +203,7 @@ function createCore({ configDir, createInput = require('./input').createInput })
     themes: () => themes,
     input: () => input,
     status() {
-      return Object.assign({ sources: server.obsSourceCount(), motion: input ? input.motionSource() : 'off', gameSwitching: input ? input.hasForeground : false, profile: profileName(), game: gameProfile, configError: store.error(), warnings: store.warnings() }, server.status());
+      return Object.assign({ sources: server.obsSourceCount(), motion: input ? input.motionSource() : 'off', capture: input ? input.captureMode() : 'off', gameSwitching: input ? input.hasForeground : false, profile: profileName(), game: gameProfile, configError: store.error(), warnings: store.warnings() }, server.status());
     }
   };
 }

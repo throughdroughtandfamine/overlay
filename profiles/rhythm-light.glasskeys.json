@@ -1,0 +1,66 @@
+{
+  "glasskeysProfile": 1,
+  "name": "Rhythm Light",
+  "profile": {
+    "theme": "mono-light",
+    "themeOverrides": {
+      "keySize": 64
+    },
+    "layout": {
+      "keys": [
+        {
+          "label": "Z",
+          "codes": [
+            "z"
+          ],
+          "x": 0,
+          "y": 0,
+          "w": 1.5,
+          "h": 1.5,
+          "combo": false
+        },
+        {
+          "label": "X",
+          "codes": [
+            "x"
+          ],
+          "x": 1.5,
+          "y": 0,
+          "w": 1.5,
+          "h": 1.5,
+          "combo": false
+        }
+      ],
+      "mouse": {
+        "show": true,
+        "x": 3,
+        "y": 0,
+        "w": 2.4,
+        "h": 1.5,
+        "buttons": {
+          "m1": true,
+          "m2": true,
+          "scroll": false,
+          "m4": false,
+          "m5": false
+        },
+        "wheel": false,
+        "counters": true,
+        "movement": {
+          "show": false,
+          "style": "spring",
+          "sensitivity": 1,
+          "curve": 0.6,
+          "smoothingMs": 35,
+          "stiffness": 220,
+          "damping": 1,
+          "overshoot": false,
+          "trailMs": 320
+        }
+      }
+    },
+    "animation": {
+      "preset": "instant"
+    }
+  }
+}

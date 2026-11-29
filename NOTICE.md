@@ -16,8 +16,8 @@ in November 2026):
 
 | GlassKeys file | Derived from | Main changes |
 |---|---|---|
-| `src/main/input.js` | `src/listener.js` | Feeds a per-frame batcher; keycode map extended; the hook and raw paths are unchanged in spirit |
-| `native/rawinput/rawinput.c` | `native/rawinput/rawinput.c` | N-API resolved at runtime (mingw cross-compile), adds foreground process lookup |
+| `src/main/input.js` | `src/listener.js` | Feeds a per-frame batcher; Raw Input capture for keys/buttons/wheel on Windows; uiohook kept as the fallback |
+| `native/rawinput/rawinput.c` | `native/rawinput/rawinput.c` | N-API resolved at runtime (mingw cross-compile), keyboard/button/wheel capture, wake-on-input, foreground process lookup |
 | `src/main/server.js` | `src/server.js` | Binds to loopback by default, Origin/Host checks, per-client frame pacing |
 | `scripts/fix-firewall.ps1` | `scripts/fix-connection.ps1` | Renamed to GlassKeys, same behaviour |
 

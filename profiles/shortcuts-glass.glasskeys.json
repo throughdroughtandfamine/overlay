@@ -1,0 +1,123 @@
+{
+  "glasskeysProfile": 1,
+  "name": "Shortcuts",
+  "profile": {
+    "theme": "glass-dark",
+    "themeOverrides": {},
+    "layout": {
+      "keys": [
+        {
+          "label": "CTRL+C",
+          "codes": [
+            "ctrl",
+            "c"
+          ],
+          "x": 0,
+          "y": 0,
+          "w": 2,
+          "h": 1,
+          "combo": true
+        },
+        {
+          "label": "CTRL+V",
+          "codes": [
+            "ctrl",
+            "v"
+          ],
+          "x": 2,
+          "y": 0,
+          "w": 2,
+          "h": 1,
+          "combo": true
+        },
+        {
+          "label": "CTRL+Z",
+          "codes": [
+            "ctrl",
+            "z"
+          ],
+          "x": 0,
+          "y": 1,
+          "w": 2,
+          "h": 1,
+          "combo": true
+        },
+        {
+          "label": "CTRL+S",
+          "codes": [
+            "ctrl",
+            "s"
+          ],
+          "x": 2,
+          "y": 1,
+          "w": 2,
+          "h": 1,
+          "combo": true
+        },
+        {
+          "label": "CTRL",
+          "codes": [
+            "ctrl"
+          ],
+          "x": 0,
+          "y": 2,
+          "w": 1.5,
+          "h": 1,
+          "combo": false
+        },
+        {
+          "label": "SHIFT",
+          "codes": [
+            "shift"
+          ],
+          "x": 1.5,
+          "y": 2,
+          "w": 1.5,
+          "h": 1,
+          "combo": false
+        },
+        {
+          "label": "ALT",
+          "codes": [
+            "alt"
+          ],
+          "x": 3,
+          "y": 2,
+          "w": 1,
+          "h": 1,
+          "combo": false
+        }
+      ],
+      "mouse": {
+        "show": false,
+        "x": 0,
+        "y": 0,
+        "w": 2.6,
+        "h": 3,
+        "buttons": {
+          "m1": true,
+          "m2": true,
+          "scroll": true,
+          "m4": false,
+          "m5": false
+        },
+        "wheel": true,
+        "counters": false,
+        "movement": {
+          "show": true,
+          "style": "spring",
+          "sensitivity": 1,
+          "curve": 0.6,
+          "smoothingMs": 35,
+          "stiffness": 220,
+          "damping": 1,
+          "overshoot": false,
+          "trailMs": 320
+        }
+      }
+    },
+    "animation": {
+      "preset": "smooth"
+    }
+  }
+}

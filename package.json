@@ -12,7 +12,8 @@
     "bench": "node tools/bench/sim.js && node tools/bench/browser.js",
     "build-native": "node-gyp rebuild -C native/rawinput",
     "build-native:mingw": "sh native/rawinput/build-mingw.sh",
-    "dist": "electron-builder --win nsis portable --x64"
+    "dist": "electron-builder --win --x64",
+    "make-icon": "node tools/make-icon.js"
   },
   "dependencies": {
     "uiohook-napi": "^1.5.5",
@@ -22,5 +23,63 @@
     "electron": "45.5.0",
     "electron-builder": "^26.0.0",
     "node-api-headers": "^1.5.0"
+  },
+  "build": {
+    "appId": "com.glasskeys.app",
+    "productName": "GlassKeys",
+    "copyright": "GlassKeys contributors, GPL-3.0-or-later",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "scripts/**/*",
+      "native/rawinput/prebuilt/**/*",
+      "native/rawinput/build/Release/rawinput.node",
+      "LICENSE",
+      "NOTICE.md",
+      "package.json",
+      "!node_modules/uiohook-napi/{src,libuiohook}/**",
+      "!node_modules/uiohook-napi/prebuilds/{darwin,linux}-*/**",
+      "!node_modules/uiohook-napi/prebuilds/win32-arm64/**"
+    ],
+    "asarUnpack": [
+      "scripts/**",
+      "native/**/*.node",
+      "**/*.node"
+    ],
+    "npmRebuild": false,
+    "electronLanguages": [
+      "en-US"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "${productName}-Setup-${version}.${ext}",
+      "license": "LICENSE"
+    },
+    "portable": {
+      "artifactName": "${productName}-Portable-${version}.${ext}"
+    },
+    "publish": null
   }
 }
