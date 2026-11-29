@@ -130,3 +130,23 @@ test('example profiles import cleanly', () => {
   }
   assert.strictEqual(Object.keys(c.profiles).length, files.length + 1);
 });
+
+test('a settings save never overwrites the overlay window position saved meanwhile', async () => {
+  const dir = tmp();
+  fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify(Object.assign(defaultConfig(), { server: { port: 19766 + Math.floor(Math.random() * 1000), lan: false } })));
+  const core = createCore({ configDir: dir });
+  await core.start({ withInput: false });
+  try {
+    const stale = JSON.parse(JSON.stringify(core.store.get())); // what the settings window holds
+    const moved = JSON.parse(JSON.stringify(core.store.get()));
+    moved.overlayWindow.positions['0,0,1920x1080'] = { x: 50, y: 60 };
+    core.saveQuiet(moved); // user dragged the overlay window
+    stale.profiles.Default.theme = 'flat-dark';
+    core.save(stale);
+    const saved = JSON.parse(fs.readFileSync(path.join(dir, 'config.json'), 'utf8'));
+    assert.deepStrictEqual(saved.overlayWindow.positions['0,0,1920x1080'], { x: 50, y: 60 });
+    assert.strictEqual(saved.profiles.Default.theme, 'flat-dark');
+  } finally {
+    await core.stop();
+  }
+});

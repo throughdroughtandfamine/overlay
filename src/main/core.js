@@ -160,7 +160,9 @@ function createCore({ configDir, createInput = require('./input').createInput })
       await server.close();
     },
     save(next) {
-      const c = store.save(next);
+      // Window positions are app-managed (saveQuiet); a settings save carries a stale copy.
+      const positions = store.get().overlayWindow.positions;
+      const c = store.save(Object.assign({}, next, { overlayWindow: Object.assign({}, next.overlayWindow, { positions }) }));
       apply('save');
       return c;
     },

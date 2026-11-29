@@ -88,6 +88,13 @@ test('websocket: same-origin client gets config, state and input; web pages are 
     assert.deepStrictEqual(good.msgs[1], { t: 'state', down: [] });
     const keys = good.msgs.filter((m) => m.t === 'in').flatMap((m) => m.e);
     assert.deepStrictEqual(keys, ['+w', '-w']);
+
+    // A config push (e.g. after un-hiding) is followed by who is held right now.
+    hub.setFilter(['w', 'x']);
+    good.msgs.length = 0;
+    server.broadcastConfig();
+    await wait(50);
+    assert.deepStrictEqual(good.msgs, [{ t: 'config', v: 1 }, { t: 'state', down: ['x'] }]);
     good.ws.close();
   } finally {
     await server.close();

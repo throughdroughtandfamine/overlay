@@ -4,10 +4,12 @@
 // before the overlay connects (that used to stop movement for good).
 // Run on Windows:  node tools/diag/windows-input.js
 // Inside the app:   set ELECTRON_RUN_AS_NODE=1, then GlassKeys.exe tools\diag\windows-input.js
+// Full app:         node tools/diag/windows-input.js --app dist/win-unpacked/GlassKeys.exe
+//                   (real Electron with its overlay window open, as users run it)
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { execFileSync } = require('child_process');
+const { execFileSync, spawn } = require('child_process');
 const WebSocket = require('ws');
 const { createCore } = require('../../src/main/core');
 const { defaultConfig } = require('../../src/main/defaults');
@@ -41,17 +43,30 @@ const key = (vk, scan) => [`[Inj]::Key(${vk}, ${scan}, $false)`, `[Inj]::Key(${v
   const cfg = defaultConfig();
   cfg.server.port = 18000 + Math.floor(Math.random() * 2000);
   fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify(cfg));
-  const core = createCore({ configDir: dir });
-  await core.start();
-  const st = core.status();
-  console.log(`host: ${process.versions.electron ? 'Electron ' + process.versions.electron : 'Node ' + process.version}`);
-  console.log(`capture: ${st.capture}, movement: ${st.motion}, server: ${st.listening ? 'port ' + st.port : st.error}`);
+  const appExe = process.argv[2] === '--app' ? process.argv[3] : null;
+  let core = null;
+  let app = null;
+  let port = cfg.server.port;
+  if (appExe) {
+    cfg.overlayWindow.enabled = true;
+    fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify(cfg));
+    app = spawn(appExe, ['--background'], { env: Object.assign({}, process.env, { GLASSKEYS_CONFIG_DIR: dir }), stdio: 'ignore' });
+    await sleep(8000); // app, tray and overlay window up
+    console.log(`host: full app ${path.basename(appExe)} with its overlay window, port ${port}`);
+  } else {
+    core = createCore({ configDir: dir });
+    await core.start();
+    const st = core.status();
+    port = st.port;
+    console.log(`host: ${process.versions.electron ? 'Electron ' + process.versions.electron : 'Node ' + process.version}`);
+    console.log(`capture: ${st.capture}, movement: ${st.motion}, server: ${st.listening ? 'port ' + st.port : st.error}`);
+  }
 
   inject(move(10)); // mouse moves before any overlay is connected
   await sleep(200);
 
   const msgs = [];
-  const ws = new WebSocket(`ws://127.0.0.1:${st.port}/?role=overlay`);
+  const ws = new WebSocket(`ws://127.0.0.1:${port}/?role=overlay`);
   ws.on('message', (d) => msgs.push(JSON.parse(d)));
   await new Promise((r, j) => { ws.on('open', r); ws.on('error', j); });
   ws.send(JSON.stringify({ t: 'hello', hz: 60 }));
@@ -77,7 +92,8 @@ const key = (vk, scan) => [`[Inj]::Key(${vk}, ${scan}, $false)`, `[Inj]::Key(${v
   console.log(`events received: ${events.join(' ') || '(none)'}`);
   console.log(`movement received: ${motion.toFixed(1)} px in ${msgs.filter((m) => m.m).length} messages`);
   ws.close();
-  await core.stop();
+  if (core) await core.stop();
+  if (app) app.kill();
   if (missing.length || motion === 0) {
     console.log(`FAIL: missing ${[...missing, motion === 0 ? 'movement' : ''].filter(Boolean).join(', ')}`);
     process.exit(1);

@@ -154,8 +154,14 @@ function createServer({ srcDir, hub, getConfigMessage }) {
 
   function broadcastConfig() {
     if (!wss) return;
+    // The state snapshot after a rebuild releases keys let go while hidden or filtered.
     const text = JSON.stringify(getConfigMessage());
-    for (const c of wss.clients) if (c.readyState === c.OPEN) c.send(text);
+    const state = JSON.stringify({ t: 'state', down: hub.heldKeys() });
+    for (const c of wss.clients) {
+      if (c.readyState !== c.OPEN) continue;
+      c.send(text);
+      c.send(state);
+    }
   }
 
   function obsSourceCount() {
