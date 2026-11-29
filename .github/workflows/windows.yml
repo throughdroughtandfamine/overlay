@@ -2,8 +2,14 @@ name: Windows build
 
 on:
   push:
-    paths-ignore: ['**.md', 'docs/**']
+    branches: [claude/admiring-allen-82ldwl, main]
+    paths-ignore: ['README.md', 'PLAN.md', 'docs/**']
   workflow_dispatch:
+
+# Two quick pushes: the older run is cancelled, so it can never overwrite a newer download.
+concurrency:
+  group: windows-release
+  cancel-in-progress: true
 
 permissions:
   contents: write
@@ -13,12 +19,24 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false # install scripts never see a write token
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npm test
+      - name: Raw input module loads and starts on real Windows
+        run: node -e "const r=require('./native/rawinput/prebuilt/win32-x64/rawinput.node'); const ok=r.start(()=>{}, true); console.log('exports', Object.keys(r).join(','), 'start', ok); r.stop(); process.exit(ok?0:1)"
       - run: npm run dist
+      # Real input injected with SendInput, checked end to end (Node, then the packaged exe).
+      - name: Input diagnostic (Node)
+        continue-on-error: true
+        run: node tools/diag/windows-input.js
+      - name: Input diagnostic (inside GlassKeys.exe)
+        continue-on-error: true
+        run: node -e "const r=require('child_process').spawnSync('dist/win-unpacked/GlassKeys.exe',['tools/diag/windows-input.js'],{stdio:'inherit',env:{...process.env,ELECTRON_RUN_AS_NODE:'1'}}); process.exit(r.status ?? 1)"
       - uses: actions/upload-artifact@v4
         with:
           name: GlassKeys-windows
@@ -28,12 +46,9 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           gh release delete latest --cleanup-tag --yes || true
           gh release create latest dist/*.exe --target "$GITHUB_SHA" --prerelease \
             --title "GlassKeys (latest build)" \
             --notes "Built from ${GITHUB_SHA::7} on ${GITHUB_REF_NAME}. Unsigned: if SmartScreen warns, choose More info > Run anyway."
-      # Checks after publishing, so a failure here never withholds the download.
-      - name: Smoke-test the raw input module on real Windows
-        run: node -e "const r=require('./native/rawinput/prebuilt/win32-x64/rawinput.node'); console.log('exports', Object.keys(r).join(',')); console.log('start', r.start(()=>{}, true)); console.log('foreground', r.foregroundProcess()); r.stop()"
-      - run: npm test

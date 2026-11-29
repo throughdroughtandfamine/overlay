@@ -16,8 +16,9 @@
 
   // --- built state (rebuilt on every config message) ---
   let els = []; // per engine index: { inner, on, glow, cnt, count }
-  let defs = []; // per engine index: { groups: [[names]], counts: Int16Array, combo, isDown }
-  let codeMap = new Map(); // physical name -> [[index, group], ...]
+  let defs = []; // per engine index: { groups: [[names]], combo, isDown }
+  let codeMap = new Map(); // physical name -> [engine index, ...]
+  const held = new Set(); // physical names held right now (a repeated press is harmless)
   let lastP, lastS, lastG;
   let mv = null; // movement indicator elements
   let mouseStyle = 'spring';
@@ -110,13 +111,11 @@
 
     layout.items.forEach((it, i) => {
       const groups = it.codes.map((c) => GKKeys.expand(c));
-      defs.push({ groups, counts: new Int16Array(groups.length), combo: it.combo && groups.length > 1, isDown: false });
-      groups.forEach((names, g) => {
-        for (const n of names) {
-          if (!codeMap.has(n)) codeMap.set(n, []);
-          codeMap.get(n).push([i, g]);
-        }
-      });
+      defs.push({ groups, combo: it.combo && groups.length > 1, isDown: false });
+      for (const n of new Set(groups.flat())) {
+        if (!codeMap.has(n)) codeMap.set(n, []);
+        codeMap.get(n).push(i);
+      }
 
       if (it.kind === 'chev-up' || it.kind === 'chev-down') {
         const c = el('div', 'chev ' + it.kind, stage);
@@ -164,6 +163,7 @@
     lastS = new Float32Array(n).fill(-1);
     lastG = new Float32Array(n).fill(-1);
     lastDot = lastArrow = '';
+    applyHeld();
     document.body.classList.toggle('edit', Boolean(msg.edit) && role === 'window');
     measure();
   }
@@ -209,17 +209,15 @@
   }
 
   // --- input handling ---------------------------------------------------------
-  function setDown(i, g, delta) {
+  function heldNow(i) {
     const d = defs[i];
-    d.counts[g] = Math.max(0, d.counts[g] + delta);
-    let isDown;
-    if (d.combo) {
-      isDown = true;
-      for (let j = 0; j < d.counts.length; j++) if (d.counts[j] === 0) isDown = false;
-    } else {
-      isDown = false;
-      for (let j = 0; j < d.counts.length; j++) if (d.counts[j] > 0) isDown = true;
-    }
+    const anyHeld = (names) => names.some((n) => held.has(n));
+    return d.combo ? d.groups.every(anyHeld) : d.groups.some(anyHeld);
+  }
+
+  function refresh(i) {
+    const d = defs[i];
+    const isDown = heldNow(i);
     if (isDown === d.isDown) return;
     d.isDown = isDown;
     if (isDown) {
@@ -234,12 +232,26 @@
   function onEvent(ev) {
     const op = ev.charCodeAt(0);
     const name = ev.slice(1);
+    if (op === 43 /* + */) held.add(name);
+    else if (op === 45 /* - */) held.delete(name);
     const targets = codeMap.get(name);
     if (!targets) return;
-    for (const [i, g] of targets) {
-      if (op === 43 /* + */) setDown(i, g, 1);
-      else if (op === 45 /* - */) setDown(i, g, -1);
-      else if (op === 42 /* * */ && !defs[i].combo) engine.pulse(i);
+    for (const i of targets) {
+      if (op === 42 /* * */) {
+        if (!defs[i].combo) engine.pulse(i);
+      } else {
+        refresh(i);
+      }
+    }
+  }
+
+  // Show keys that are already held without animating them in (on connect or rebuild).
+  function applyHeld() {
+    for (let i = 0; i < defs.length; i++) {
+      if (!defs[i].isDown && heldNow(i)) {
+        defs[i].isDown = true;
+        engine.setHeld(i);
+      }
     }
   }
 
@@ -252,17 +264,9 @@
       build(msg);
       wake();
     } else if (msg.t === 'state') {
-      for (const name of msg.down || []) {
-        const targets = codeMap.get(name);
-        if (!targets) continue;
-        for (const [i, g] of targets) {
-          defs[i].counts[g]++;
-          if (!defs[i].isDown) {
-            defs[i].isDown = true;
-            engine.setHeld(i);
-          }
-        }
-      }
+      held.clear();
+      for (const name of msg.down || []) held.add(name);
+      applyHeld();
       wake();
     } else if (msg.t === 'edit') {
       document.body.classList.toggle('edit', Boolean(msg.on) && role === 'window');

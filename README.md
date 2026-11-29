@@ -81,6 +81,8 @@ Change them in **Settings → Output → Hotkeys** (Electron accelerator syntax,
 | **Output** | OBS URL, port, LAN access, on-screen window, input capture mode, hotkeys, status, config files. |
 | **Games** | Per-game profiles: `cs2.exe → CS2` switches automatically while that game is focused. |
 
+A **live preview of the real overlay** is docked at the bottom of every tab. It responds to your actual keys, clicks and mouse movement, so you can see it working before you go live. Switch its background between Dark, Light and Checker, or hide it.
+
 Every change applies live, to OBS too, with no restart.
 
 ### config.json
@@ -202,6 +204,8 @@ npm test
 ```bash
 npm run bench
 ```
+
+`tools/diag/windows-input.js` is the Windows input check: it injects real mouse moves, clicks, wheel and key presses with `SendInput` and verifies they reach an overlay. CI runs it on every build, both in Node and inside the packaged `GlassKeys.exe`.
 
 `npm run bench` needs Playwright with Chromium (`npm i -g playwright`, then `npx playwright install chromium`). The scripts in `tools/e2e/` drive the real app on Linux under Xvfb with xdotool.
 

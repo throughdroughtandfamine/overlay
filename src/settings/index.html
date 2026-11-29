@@ -34,12 +34,16 @@
     <div class="foot" id="foot"></div>
   </nav>
   <main id="main"></main>
+  <section id="preview" class="preview dark">
+    <div id="previewHolder" class="holder"><iframe id="previewFrame" title="Live overlay preview"></iframe></div>
+    <div class="bar"><span id="previewNote"></span><span id="previewBg"></span><button id="previewToggle" class="ghost">Hide</button></div>
+  </section>
   <dialog id="dlg">
     <form method="dialog">
       <label id="dlgLabel"></label>
       <input id="dlgInput" autocomplete="off">
       <div class="row end">
-        <button value="cancel" class="ghost">Cancel</button>
+        <button type="button" id="dlgCancel" class="ghost">Cancel</button>
         <button value="ok" class="primary">OK</button>
       </div>
     </form>

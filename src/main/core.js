@@ -132,7 +132,7 @@ function createCore({ configDir, createInput = require('./input').createInput })
     }
     const p = profile();
     hub.setFilter(hidden ? [] : GKLayout.inputNames(p.layout, GKKeys.expand));
-    if (input) input.setMotion(movementShown(p));
+    if (input) input.setMotion(movementShown(p) && !hidden);
     syncServer().then(() => server.broadcastConfig());
     syncForegroundPolling();
     events.emit('change', reason);

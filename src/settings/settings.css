@@ -28,7 +28,7 @@ html, body {
 body {
   display: grid;
   grid-template-columns: 168px 1fr;
-  grid-template-rows: 54px 1fr;
+  grid-template-rows: 54px minmax(0, 1fr) auto;
   overflow: hidden;
 }
 
@@ -116,6 +116,7 @@ input:focus, select:focus, button:focus-visible { outline: 2px solid rgba(255, 2
 
 /* sidebar */
 .side {
+  grid-row: 2 / 4;
   display: flex;
   flex-direction: column;
   padding: 12px 10px;
@@ -143,6 +144,7 @@ main {
 
 .cols { display: grid; grid-template-columns: minmax(320px, 440px) minmax(0, 1fr); gap: 22px; align-items: start; }
 .stack { display: flex; flex-direction: column; gap: 14px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 14px; align-items: start; }
 
 .card {
   background: var(--panel);
@@ -180,20 +182,19 @@ main {
 
 details summary { cursor: pointer; color: var(--muted); margin: 6px 0; }
 
-/* preview */
+/* live preview, docked under every tab */
 .preview {
-  position: sticky;
-  top: 0;
-  border-radius: 12px;
-  border: 1px solid var(--line);
-  overflow: hidden;
+  grid-column: 2;
+  border-top: 1px solid var(--line);
   background: radial-gradient(circle at 30% 20%, #3b4252, #1b1f27 70%);
 }
 
 .preview.light { background: radial-gradient(circle at 30% 20%, #f4f5f7, #c5cad3 70%); }
 .preview.check { background: repeating-conic-gradient(#2a2e36 0 25%, #20242b 0 50%) 0 0 / 20px 20px; }
-.preview iframe { display: block; border: 0; color-scheme: normal; background: transparent; }
-.preview .bar { display: flex; gap: 6px; padding: 8px; justify-content: space-between; align-items: center; background: rgba(0, 0, 0, 0.35); color: #cfd3da; font-size: 12px; }
+.preview .holder { overflow: hidden; margin: 12px 12px 0; }
+.preview iframe { display: block; border: 0; transform-origin: 0 0; color-scheme: normal; background: transparent; }
+.preview .bar { display: flex; gap: 10px; padding: 6px 12px; align-items: center; background: rgba(0, 0, 0, 0.35); color: #cfd3da; font-size: 12px; }
+.preview .bar #previewNote { flex: 1; }
 
 /* layout editor */
 .editor-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 18px; align-items: start; }

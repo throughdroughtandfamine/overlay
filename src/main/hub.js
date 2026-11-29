@@ -13,10 +13,14 @@
 
 const MAX_BATCH = 256;
 const DEFAULT_HZ = 60;
+// A key "pressed" again after this long without OS auto-repeat means its
+// release was lost (e.g. released inside an admin window); treat it as a new press.
+const LOST_RELEASE_MS = 1500;
+const MOUSE_BUTTON = /^m[1-5]$/;
 
 function createHub({ readMotion, now = () => performance.now(), timers = { setTimeout, clearTimeout } }) {
   const clients = new Set();
-  const down = new Set();
+  const down = new Map(); // name -> last time seen down (current state, not history)
   let filter = null; // Set of physical names, or null = forward nothing until set
 
   const allowed = (name) => filter !== null && filter.has(name);
@@ -68,9 +72,16 @@ function createHub({ readMotion, now = () => performance.now(), timers = { setTi
 
   return {
     key(name, isDown) {
+      const t = now();
       if (isDown) {
-        if (down.has(name)) return; // OS auto-repeat
-        down.add(name);
+        if (down.has(name)) {
+          // Mouse buttons never auto-repeat, and keys repeat well within LOST_RELEASE_MS.
+          const lost = MOUSE_BUTTON.test(name) || t - down.get(name) > LOST_RELEASE_MS;
+          down.set(name, t);
+          if (!lost) return; // OS auto-repeat
+          if (allowed(name)) push('-' + name); // the release we never saw
+        }
+        down.set(name, t);
       } else if (!down.delete(name)) {
         return;
       }
@@ -91,9 +102,11 @@ function createHub({ readMotion, now = () => performance.now(), timers = { setTi
     },
     // Keys held right now that the layout shows (sent to a client on connect).
     heldKeys() {
-      return [...down].filter(allowed);
+      return [...down.keys()].filter(allowed);
     },
     addClient(send, hz = DEFAULT_HZ) {
+      // Drop motion nobody read: the raw input module only wakes us again after a read.
+      readMotion();
       const c = { send, interval: 1000 / hz, last: -Infinity, ev: [], mx: 0, my: 0, timer: null, wantMotion: false, closed: false };
       clients.add(c);
       return {

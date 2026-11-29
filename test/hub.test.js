@@ -145,3 +145,39 @@ test('closing a client stops its timer and drops its batch', () => {
   assert.strictEqual(out.length, 1);
   assert.strictEqual(hub.clientCount(), 0);
 });
+
+test('a lost mouse-button release never swallows the next click', () => {
+  const { hub, clock } = setup();
+  const out = [];
+  hub.addClient((m) => out.push(m), 1000);
+  hub.key('m1', true); // its release is lost (e.g. released over an admin window)
+  hub.key('m1', true);
+  hub.key('m1', false);
+  clock.advance(10);
+  assert.deepStrictEqual(out.flatMap((m) => m.e), ['+m1', '-m1', '+m1', '-m1']);
+});
+
+test('a key whose release was lost is pressed again after the repeat window; auto-repeat stays dropped', () => {
+  const { hub, clock } = setup();
+  const out = [];
+  hub.addClient((m) => out.push(m), 1000);
+  hub.key('w', true);
+  clock.advance(500);
+  hub.key('w', true); // OS auto-repeat
+  clock.advance(5000);
+  hub.key('w', true); // release was lost long ago: a new press
+  clock.advance(10);
+  assert.deepStrictEqual(out.flatMap((m) => m.e), ['+w', '-w', '+w']);
+});
+
+test('connecting a client re-reads motion so the raw input module wakes us again', () => {
+  let reads = 0;
+  const { hub } = setup(() => {
+    reads++;
+    return { dx: 0, dy: 0 };
+  });
+  hub.motion(); // motion with nobody connected: nothing reads it
+  assert.strictEqual(reads, 0);
+  hub.addClient(() => {});
+  assert.strictEqual(reads, 1);
+});

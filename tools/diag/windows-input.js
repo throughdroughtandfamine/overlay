@@ -1,0 +1,90 @@
+// Windows input diagnostic. Starts the GlassKeys core with real capture,
+// injects input with SendInput (mouse moves, clicks, wheel, keys) and checks
+// that it reaches an overlay connection. Mouse movement is injected once
+// before the overlay connects (that used to stop movement for good).
+// Run on Windows:  node tools/diag/windows-input.js
+// Inside the app:   set ELECTRON_RUN_AS_NODE=1, then GlassKeys.exe tools\diag\windows-input.js
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { execFileSync } = require('child_process');
+const WebSocket = require('ws');
+const { createCore } = require('../../src/main/core');
+const { defaultConfig } = require('../../src/main/defaults');
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const CSHARP = `
+using System; using System.Runtime.InteropServices; using System.Threading;
+public static class Inj {
+  [StructLayout(LayoutKind.Sequential)] struct MI { public int dx, dy; public uint data, flags, time; public IntPtr extra; }
+  [StructLayout(LayoutKind.Sequential)] struct KI { public ushort vk, scan; public uint flags, time; public IntPtr extra; }
+  [StructLayout(LayoutKind.Explicit)] struct U { [FieldOffset(0)] public MI mi; [FieldOffset(0)] public KI ki; }
+  [StructLayout(LayoutKind.Sequential)] struct INPUT { public uint type; public U u; }
+  [DllImport("user32.dll")] static extern uint SendInput(uint n, INPUT[] i, int size);
+  static void Send(INPUT x) { SendInput(1, new INPUT[] { x }, Marshal.SizeOf(typeof(INPUT))); Thread.Sleep(12); }
+  public static void Mouse(int dx, int dy, uint flags, int data) { INPUT x = new INPUT(); x.type = 0; x.u.mi.dx = dx; x.u.mi.dy = dy; x.u.mi.flags = flags; x.u.mi.data = (uint)data; Send(x); }
+  public static void Key(ushort vk, ushort scan, bool up) { INPUT x = new INPUT(); x.type = 1; x.u.ki.vk = vk; x.u.ki.scan = scan; x.u.ki.flags = up ? 2u : 0u; Send(x); }
+}`;
+
+function inject(lines) {
+  const script = `Add-Type -TypeDefinition @'\n${CSHARP}\n'@\n${lines.join('\n')}`;
+  execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], { stdio: 'inherit' });
+}
+
+const move = (n) => Array.from({ length: n }, () => '[Inj]::Mouse(15, -6, 1, 0)');
+const click = (down, up) => [`[Inj]::Mouse(0, 0, ${down}, 0)`, `[Inj]::Mouse(0, 0, ${up}, 0)`];
+const key = (vk, scan) => [`[Inj]::Key(${vk}, ${scan}, $false)`, `[Inj]::Key(${vk}, ${scan}, $true)`];
+
+(async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gk-diag-'));
+  const cfg = defaultConfig();
+  cfg.server.port = 18000 + Math.floor(Math.random() * 2000);
+  fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify(cfg));
+  const core = createCore({ configDir: dir });
+  await core.start();
+  const st = core.status();
+  console.log(`host: ${process.versions.electron ? 'Electron ' + process.versions.electron : 'Node ' + process.version}`);
+  console.log(`capture: ${st.capture}, movement: ${st.motion}, server: ${st.listening ? 'port ' + st.port : st.error}`);
+
+  inject(move(10)); // mouse moves before any overlay is connected
+  await sleep(200);
+
+  const msgs = [];
+  const ws = new WebSocket(`ws://127.0.0.1:${st.port}/?role=overlay`);
+  ws.on('message', (d) => msgs.push(JSON.parse(d)));
+  await new Promise((r, j) => { ws.on('open', r); ws.on('error', j); });
+  ws.send(JSON.stringify({ t: 'hello', hz: 60 }));
+  await sleep(200);
+
+  inject([
+    ...move(20),
+    ...click(0x2, 0x4), // left
+    ...click(0x8, 0x10), // right
+    '[Inj]::Mouse(0, 0, 0x800, 120)', // wheel up
+    '[Inj]::Mouse(0, 0, 0x800, -120)', // wheel down
+    ...key(0x57, 0x11), // W
+    ...key(0x20, 0x39), // Space
+    ...key(0xa0, 0x2a), // left Shift
+    ...move(20)
+  ]);
+  await sleep(800);
+
+  const events = msgs.filter((m) => m.t === 'in').flatMap((m) => m.e || []);
+  const motion = msgs.filter((m) => m.m).reduce((s, m) => s + Math.hypot(m.m[0], m.m[1]), 0);
+  const want = ['+m1', '-m1', '+m2', '-m2', '*wheelup', '*wheeldown', '+w', '-w', '+space', '-space', '+lshift', '-lshift'];
+  const missing = want.filter((e) => !events.includes(e));
+  console.log(`events received: ${events.join(' ') || '(none)'}`);
+  console.log(`movement received: ${motion.toFixed(1)} px in ${msgs.filter((m) => m.m).length} messages`);
+  ws.close();
+  await core.stop();
+  if (missing.length || motion === 0) {
+    console.log(`FAIL: missing ${[...missing, motion === 0 ? 'movement' : ''].filter(Boolean).join(', ')}`);
+    process.exit(1);
+  }
+  console.log('PASS: keys, mouse buttons, wheel and movement all reach the overlay');
+  process.exit(0);
+})().catch((e) => {
+  console.error('FAIL', e);
+  process.exit(1);
+});

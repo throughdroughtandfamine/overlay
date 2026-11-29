@@ -42,11 +42,14 @@
     toast.timer = setTimeout(() => (t.hidden = true), 2600);
   }
 
+  $('#dlgCancel').onclick = () => $('#dlg').close('cancel');
+
   function ask(label, value) {
     const dlg = $('#dlg');
     $('#dlgLabel').textContent = label;
     const input = $('#dlgInput');
     input.value = value || '';
+    dlg.returnValue = ''; // Escape must not reuse the last "ok"
     dlg.showModal();
     input.select();
     return new Promise((resolve) => {
@@ -62,28 +65,53 @@
     if (opts.rerender) render();
   }
 
+  let inflight = 0;
+  let lastJson = ''; // the config as the main process last reported it
+
+  // Copy src into dst in place. Rendered controls hold references to objects
+  // inside cfg, so cfg must never be swapped for a fresh copy: that made every
+  // click after the first save edit a stale copy and do nothing.
+  function sync(dst, src) {
+    for (const k of Object.keys(dst)) if (!(k in src)) delete dst[k];
+    for (const [k, v] of Object.entries(src)) {
+      const d = dst[k];
+      if (v && typeof v === 'object' && d && typeof d === 'object' && Array.isArray(v) === Array.isArray(d)) sync(d, v);
+      else dst[k] = v && typeof v === 'object' ? clone(v) : v;
+    }
+    if (Array.isArray(dst)) dst.length = src.length;
+  }
+
   async function flush() {
     saveTimer = null;
     const before = S && S.urls.local;
-    const st = await gk.save(cfg);
-    S = st;
-    if (!saveTimer) cfg = clone(st.config);
+    inflight++;
+    try {
+      S = await gk.save(cfg);
+    } catch (err) {
+      toast('Could not save: ' + err.message);
+      return;
+    } finally {
+      inflight--;
+    }
+    lastJson = JSON.stringify(S.config);
+    if (!saveTimer && !inflight && !dragging) sync(cfg, S.config); // normalized values, same objects
     renderHeader();
-    if (before !== st.urls.local) render();
+    updatePreview();
+    if (before !== S.urls.local) render();
   }
 
   function onExternalState(st) {
-    const configChanged = !cfg || JSON.stringify(st.config) !== JSON.stringify(cfg);
     S = st;
     renderHeader();
-    if (saveTimer || dragging) return;
+    updatePreview();
+    if (saveTimer || inflight || dragging) return; // our own edit is on its way and wins
+    const json = JSON.stringify(st.config);
+    const changed = json !== lastJson;
+    const profileSwitched = st.config.activeProfile !== cfg.activeProfile;
+    lastJson = json;
+    sync(cfg, st.config);
     const typing = document.activeElement && main.contains(document.activeElement) && /INPUT|SELECT/.test(document.activeElement.tagName);
-    if (configChanged) {
-      cfg = clone(st.config);
-      if (!typing) render();
-    } else if (tab === 'output' && !typing) {
-      render();
-    }
+    if (profileSwitched || ((changed || tab === 'output') && !typing)) render();
   }
 
   // ---- header ---------------------------------------------------------------------
@@ -122,6 +150,7 @@
   $('#profileSelect').onchange = async (e) => {
     await gk.activateProfile(e.target.value);
     sel = null;
+    onExternalState(await gk.getState());
   };
 
   $('#profileMenuBtn').onclick = (e) => {
@@ -254,30 +283,35 @@
     return h('div', { class: 'card' }, title ? h('h3', { text: title }) : null, ...kids);
   }
 
-  // Live preview: the real overlay page, responding to real input.
-  function preview() {
-    const theme = resolvedTheme();
-    const size = GKLayout.outerSize(prof().layout, theme);
-    const frame = h('iframe', { src: S.urls.local + '?role=preview', title: 'Live preview', width: size.width, height: size.height });
-    frame.style.width = size.width + 'px';
-    frame.style.height = size.height + 'px';
-    frame.style.transformOrigin = '0 0';
-    const holder = h('div', { style: 'overflow:hidden' }, frame);
-    const wrap = h('div', { class: 'preview ' + previewBg },
-      holder,
-      h('div', { class: 'bar' },
-        h('span', { text: S.status.listening ? 'Live · press keys and move the mouse' : 'Preview unavailable: server not running' }),
-        seg([['dark', 'Dark'], ['light', 'Light'], ['check', 'Checker']], previewBg, (v) => {
-          previewBg = v;
-          wrap.className = 'preview ' + v;
-          for (const b of wrap.querySelectorAll('.seg button')) b.classList.toggle('on', b.textContent.toLowerCase().startsWith(v.slice(0, 4)));
-        })));
-    requestAnimationFrame(() => {
-      const k = Math.min(1, (wrap.clientWidth - 8) / size.width);
-      frame.style.transform = `scale(${k})`;
-      holder.style.height = size.height * k + 'px';
-    });
-    return wrap;
+  // Live preview docked under every tab: the real overlay page, responding to
+  // real input. Built once so switching tabs never reloads it.
+  const PREVIEW_MAX_H = 210;
+  const pv = { root: $('#preview'), frame: $('#previewFrame'), holder: $('#previewHolder'), note: $('#previewNote'), open: true };
+  $('#previewBg').append(seg([['dark', 'Dark'], ['light', 'Light'], ['check', 'Checker']], previewBg, function pick(v) {
+    previewBg = v;
+    pv.root.className = 'preview ' + v;
+    $('#previewBg').replaceChildren(seg([['dark', 'Dark'], ['light', 'Light'], ['check', 'Checker']], v, pick));
+  }));
+  $('#previewToggle').onclick = () => {
+    pv.open = !pv.open;
+    $('#previewToggle').textContent = pv.open ? 'Hide' : 'Show preview';
+    updatePreview();
+  };
+  window.addEventListener('resize', () => updatePreview());
+
+  function updatePreview() {
+    if (!S || !cfg) return;
+    const url = S.urls.local + '?role=preview';
+    if (pv.frame.getAttribute('src') !== url) pv.frame.setAttribute('src', url);
+    const size = GKLayout.outerSize(prof().layout, resolvedTheme());
+    const k = Math.min(1, (pv.root.clientWidth - 24) / size.width, PREVIEW_MAX_H / size.height);
+    pv.frame.style.width = size.width + 'px';
+    pv.frame.style.height = size.height + 'px';
+    pv.frame.style.transform = `scale(${k})`;
+    pv.holder.style.height = pv.open ? Math.ceil(size.height * k) + 'px' : '0';
+    pv.note.textContent = !S.status.listening ? 'Preview unavailable: the overlay server is not running (see Output)'
+      : S.hidden ? 'Overlay hidden by hotkey'
+        : 'Live overlay · press keys and move the mouse';
   }
 
   function resolvedTheme() {
@@ -567,7 +601,7 @@
       o().colors = Object.assign({}, o().colors, { [k]: v });
     };
     const themeOptions = Object.entries(S.themes).map(([id, th]) => [id, th.name || id]);
-    const left = h('div', { class: 'stack' },
+    const left = h('div', { class: 'cards' },
       card('Theme',
         select('Theme', themeOptions, () => p.theme, (v) => {
           p.theme = v;
@@ -604,7 +638,7 @@
         toggle('Background blur', () => t.blur, setO('blur'), { note: 'GPU cost' }),
         slider('Blur amount', () => t.blurPx, setO('blurPx'), 0, 30, 1),
         h('p', { text: 'A browser source cannot see the game behind it, so blur only affects content inside the overlay. The glass look comes from translucency and the highlight; leave blur off unless you use it.' })));
-    main.append(h('div', { class: 'cols' }, left, preview()));
+    main.append(left);
   }
 
   // Mouse ------------------------------------------------------------------------------------
@@ -612,7 +646,7 @@
     const m = prof().layout.mouse;
     const mv = m.movement;
     const b = m.buttons;
-    const left = h('div', { class: 'stack' },
+    const left = h('div', { class: 'cards' },
       card('Panel',
         toggle('Show mouse panel', () => m.show, (v) => (m.show = v), { rerender: true }),
         toggle('M1 (left)', () => b.m1, (v) => (b.m1 = v)),
@@ -632,7 +666,7 @@
         toggle('Overshoot', () => mv.overshoot, (v) => (mv.overshoot = v), { note: 'slight bounce' }),
         mv.style === 'trail' ? slider('Trail length (ms)', () => mv.trailMs, (v) => (mv.trailMs = v), 50, 1000, 10) : null,
         h('p', { text: 'Lower curve values make slow aim more visible; fast flicks always saturate smoothly.' })));
-    main.append(h('div', { class: 'cols' }, left, preview()));
+    main.append(left);
   }
 
   // Animation ----------------------------------------------------------------------------------
@@ -648,7 +682,7 @@
     const v = (k) => (a[k] !== undefined ? a[k] : PRESETS[a.preset][k]);
     const set = (k) => (x) => (a[k] = x);
     const custom = ANIM_KEYS.some((k) => a[k] !== undefined);
-    const left = h('div', { class: 'stack' },
+    const left = h('div', { class: 'cards' },
       card('Preset',
         h('div', { class: 'row' }, seg([['smooth', 'Smooth'], ['snappy', 'Snappy'], ['instant', 'Instant']], a.preset, (p) => edit(() => {
           prof().animation = { preset: p };
@@ -665,7 +699,7 @@
         slider('Glow', () => v('glow'), set('glow'), 0, 1, 0.05),
         slider('Glow length (ms)', () => v('glowMs'), set('glowMs'), 0, 1500, 10),
         custom ? h('div', { class: 'row end' }, h('button', { class: 'ghost', text: 'Back to preset', onclick: () => edit(() => (prof().animation = { preset: a.preset }), { now: true, rerender: true }) })) : null));
-    main.append(h('div', { class: 'cols' }, left, preview()));
+    main.append(left);
   }
 
   // Output ---------------------------------------------------------------------------------------
@@ -747,8 +781,10 @@
     $('#keyNames').append(...GKKeys.KNOWN.map((n) => h('option', { value: n })));
     S = await gk.getState();
     cfg = clone(S.config);
+    lastJson = JSON.stringify(S.config);
     renderHeader();
     render();
+    updatePreview();
     gk.onState(onExternalState);
   })();
 })();

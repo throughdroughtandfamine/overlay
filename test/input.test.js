@@ -94,3 +94,40 @@ test('compatibility mode uses hooks even when raw input exists', () => {
   assert.ok(started);
   assert.strictEqual(input.captureMode(), 'hook');
 });
+
+test('movement keeps flowing when the mouse moved before any overlay connected', async () => {
+  const { createHub } = require('../src/main/hub');
+  // Faithful fake of native/rawinput: wakes JS once, re-arms only on getDelta().
+  let armed = true;
+  let dx = 0;
+  let wake;
+  const raw = {
+    start(cb) { wake = cb; return true; },
+    setMotion() {},
+    stop() {},
+    drain: () => [],
+    getDelta() { const d = { dx, dy: 0 }; dx = 0; armed = true; return d; }
+  };
+  const move = (x) => {
+    dx += x;
+    if (armed) {
+      armed = false;
+      wake(1);
+    }
+  };
+  let input;
+  const hub = createHub({ readMotion: () => input.readMotion() });
+  hub.setFilter(['w']);
+  input = createInput({ onKey: hub.key, onWheel: hub.wheel, onMotion: hub.motion }, { rawInput: raw });
+  input.start();
+  input.setMotion(true);
+  move(10); // before OBS / the overlay window connects
+  const got = [];
+  const c = hub.addClient((m) => got.push(m));
+  move(10);
+  await new Promise((r) => setTimeout(r, 50));
+  move(10);
+  await new Promise((r) => setTimeout(r, 50));
+  c.close();
+  assert.ok(got.some((m) => m.m), 'overlay received movement');
+});

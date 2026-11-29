@@ -139,10 +139,10 @@ function showSettings() {
     return;
   }
   settings = new BrowserWindow({
-    width: 1080,
-    height: 720,
+    width: 1100,
+    height: 860,
     minWidth: 880,
-    minHeight: 600,
+    minHeight: 640,
     show: false,
     backgroundColor: '#0f1115',
     title: 'GlassKeys',
