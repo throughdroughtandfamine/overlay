@@ -1,0 +1,30 @@
+{
+  "name": "Neon Outline",
+  "keySize": 58,
+  "gap": 7,
+  "radius": 12,
+  "borderWidth": 1.5,
+  "font": "Inter, 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif",
+  "fontWeight": 600,
+  "fontSize": 0.25,
+  "scale": 1,
+  "opacity": 1,
+  "blur": false,
+  "blurPx": 14,
+  "shadow": "none",
+  "colors": {
+    "idle": "rgba(0, 10, 14, 0.18)",
+    "idleBorder": "rgba(34, 227, 255, 0.7)",
+    "idleText": "rgba(127, 243, 255, 0.9)",
+    "highlight": "transparent",
+    "highlightEdge": "transparent",
+    "pressed": "#22e3ff",
+    "pressedBorder": "#22e3ff",
+    "pressedText": "#021015",
+    "glow": "rgba(34, 227, 255, 0.85)",
+    "panel": "rgba(0, 10, 14, 0.18)",
+    "ring": "rgba(34, 227, 255, 0.2)",
+    "indicator": "#22e3ff",
+    "indicatorGlow": "rgba(34, 227, 255, 0.8)"
+  }
+}

@@ -1,0 +1,226 @@
+/* GlassKeys overlay. Only transform and opacity change while animating; every
+   shadow, gradient and blur below is painted once and then composited. */
+html, body {
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  cursor: default;
+}
+
+#stage {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  font-family: var(--font);
+  font-weight: var(--fw);
+  contain: layout style;
+}
+
+.k {
+  position: absolute;
+  contain: layout style;
+}
+
+/* Animated layer: depress scale. */
+.k-in {
+  position: absolute;
+  inset: 0;
+  will-change: transform;
+}
+
+.k-base, .k-on, .k-glow {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--r);
+  box-sizing: border-box;
+}
+
+.k-base {
+  background: linear-gradient(180deg, var(--hl) 0%, transparent 62%), var(--idle);
+  border: var(--bw) solid var(--idle-border);
+  box-shadow: var(--shadow), inset 0 1px 0 var(--hl-edge);
+  color: var(--idle-text);
+}
+
+.blur .k-base, .blur .mp-base {
+  -webkit-backdrop-filter: blur(var(--blur)) saturate(1.2);
+  backdrop-filter: blur(var(--blur)) saturate(1.2);
+}
+
+.k-glow {
+  box-shadow: 0 0 calc(var(--u) * 0.34) calc(var(--u) * 0.03) var(--glow);
+  opacity: 0;
+  will-change: opacity;
+}
+
+.k-on {
+  background: var(--press);
+  border: var(--bw) solid var(--press-border);
+  color: var(--press-text);
+  opacity: 0;
+  will-change: opacity;
+}
+
+.lbl {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--fs);
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.cnt {
+  position: absolute;
+  right: 0.5em;
+  bottom: 0.35em;
+  font-size: calc(var(--fs) * 0.62);
+  opacity: 0.75;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Mouse panel */
+.mp {
+  position: absolute;
+}
+
+.mp-base {
+  position: absolute;
+  inset: 0;
+  border-radius: calc(var(--r) * 1.6);
+  background: linear-gradient(180deg, var(--hl) 0%, transparent 55%), var(--panel);
+  border: var(--bw) solid var(--idle-border);
+  box-shadow: var(--shadow), inset 0 1px 0 var(--hl-edge);
+  box-sizing: border-box;
+}
+
+.mv {
+  position: absolute;
+  overflow: visible;
+}
+
+.mv-ring {
+  position: absolute;
+  border-radius: 50%;
+  border: 1px solid var(--ring);
+  box-sizing: border-box;
+}
+
+.mv-dot, .mv-arrow, .mv-head {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  will-change: transform, opacity;
+}
+
+.mv-dot {
+  width: var(--dot);
+  height: var(--dot);
+  margin: calc(var(--dot) / -2) 0 0 calc(var(--dot) / -2);
+  border-radius: 50%;
+  background: var(--ind);
+  box-shadow: 0 0 calc(var(--dot) * 0.9) var(--ind-glow);
+}
+
+.mv-arrow {
+  height: 0;
+  width: 0;
+}
+
+.mv-shaft {
+  position: absolute;
+  left: 0;
+  top: calc(var(--dot) * -0.18);
+  height: calc(var(--dot) * 0.36);
+  width: var(--rad);
+  border-radius: calc(var(--dot) * 0.18);
+  background: var(--ind);
+  transform-origin: 0 50%;
+  will-change: transform;
+}
+
+.mv-head {
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  margin-top: calc(var(--dot) * -0.55);
+  margin-left: calc(var(--dot) * -0.4);
+  border-top: calc(var(--dot) * 0.55) solid transparent;
+  border-bottom: calc(var(--dot) * 0.55) solid transparent;
+  border-left: calc(var(--dot) * 0.9) solid var(--ind);
+}
+
+.mv-trail {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+
+/* Scroll wheel chevrons */
+.chev {
+  position: absolute;
+}
+
+.chev i {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 0;
+  height: 0;
+  margin-left: calc(var(--cw) / -2);
+  border-left: calc(var(--cw) / 2) solid transparent;
+  border-right: calc(var(--cw) / 2) solid transparent;
+}
+
+.chev-up i { border-bottom: var(--ch) solid var(--c); }
+.chev-down i { border-top: var(--ch) solid var(--c); }
+.chev .off { --c: var(--idle-text); opacity: 0.45; }
+.chev .on { --c: var(--chev-on); opacity: 0; will-change: opacity; }
+
+.scroll-wheel {
+  position: absolute;
+  left: 50%;
+  top: 37%;
+  bottom: 37%;
+  width: 18%;
+  margin-left: -9%;
+  border-radius: 999px;
+  border: 1px solid var(--idle-text);
+  opacity: 0.35;
+  box-sizing: border-box;
+}
+
+.k-on .scroll-wheel { border-color: var(--press-text); opacity: 0.6; }
+
+/* Edit mode (on-screen window): visible bounds + drag anywhere */
+body.edit #stage::after {
+  content: '';
+  position: absolute;
+  inset: calc(var(--pad) * -0.5);
+  border: 1px dashed rgba(255, 255, 255, 0.55);
+  border-radius: 10px;
+}
+
+body.edit {
+  -webkit-app-region: drag;
+  cursor: move;
+}
+
+#status {
+  position: fixed;
+  left: 8px;
+  bottom: 8px;
+  font: 12px system-ui, sans-serif;
+  color: rgba(255, 255, 255, 0.7);
+  background: rgba(0, 0, 0, 0.55);
+  padding: 4px 8px;
+  border-radius: 6px;
+}

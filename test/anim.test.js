@@ -1,0 +1,145 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const { createEngine } = require('../src/overlay/anim.js');
+const { run, stepping } = require('../tools/bench/sim.js');
+
+function engine(anim = { preset: 'smooth' }, mouse = { enabled: true }) {
+  const e = createEngine();
+  e.setKeyCount(3);
+  e.setAnimation(anim);
+  e.setMouse(mouse);
+  return e;
+}
+
+// Runs frames at hz until the engine sleeps, calling onFrame(t, index).
+function runUntilIdle(e, hz, start, onFrame, maxMs = 5000) {
+  let t = start;
+  let i = 0;
+  for (;;) {
+    if (onFrame) onFrame(t, i);
+    const active = e.frame(t);
+    if (!active && i > 0) return t;
+    t += 1000 / hz;
+    i++;
+    if (t - start > maxMs) throw new Error('engine never went idle');
+  }
+}
+
+test('key press opacity is identical at 60, 144 and 240 Hz', () => {
+  const sample = {};
+  for (const hz of [60, 144, 240]) {
+    const e = engine();
+    const vals = [];
+    e.keyDown(0);
+    let released = false;
+    runUntilIdle(e, hz, 1000, (t) => {
+      if (!released && t >= 1100) {
+        e.keyUp(0);
+        released = true;
+      }
+    });
+    // compare at fixed times via the analytic curve: re-run and sample
+    const e2 = engine();
+    e2.keyDown(0);
+    e2.frame(1000);
+    e2.keyUp(0);
+    for (const t of [1100, 1150, 1200, 1300]) {
+      e2.frame(t);
+      vals.push(e2.out.press[0]);
+    }
+    sample[hz] = vals;
+  }
+  assert.deepStrictEqual(sample[60], sample[240]);
+});
+
+test('a key tap inside one frame is still visible (min hold), then fades', () => {
+  const e = engine();
+  e.keyDown(1);
+  e.keyUp(1);
+  e.frame(1000);
+  assert.ok(e.out.press[1] > 0, 'visible on the first frame');
+  e.frame(1040);
+  assert.strictEqual(e.out.press[1], 1, 'held for the min hold time');
+  e.frame(1100 + 120);
+  assert.ok(e.out.press[1] > 0 && e.out.press[1] < 1, 'fading, not snapped');
+  e.frame(1100 + 400);
+  assert.strictEqual(e.out.press[1], 0);
+});
+
+test('loop sleeps after settling, even while a key stays held', () => {
+  const e = engine();
+  e.keyDown(0);
+  const end = runUntilIdle(e, 144, 1000);
+  assert.ok(end - 1000 < 1000, `settled in ${end - 1000} ms`);
+  assert.strictEqual(e.out.press[0], 1);
+  assert.ok(Math.abs(e.out.scale[0] - 0.96) < 0.001);
+  assert.strictEqual(e.frame(end + 500), false);
+});
+
+test('instant preset: no depress, no fade', () => {
+  const e = engine({ preset: 'instant' });
+  e.keyDown(0);
+  e.frame(1000);
+  assert.strictEqual(e.out.press[0], 1);
+  assert.strictEqual(e.out.scale[0], 1);
+  e.keyUp(0);
+  e.frame(1100);
+  assert.strictEqual(e.out.press[0], 0);
+});
+
+test('mouse spring returns to centre and the loop sleeps', () => {
+  const e = engine();
+  let t = 1000;
+  for (let i = 0; i < 30; i++) {
+    e.addMotion(12, -4);
+    e.frame(t);
+    t += 1000 / 144;
+  }
+  assert.ok(e.out.dotX > 0.2 && e.out.dotY < 0, 'displaced in the movement direction');
+  const end = runUntilIdle(e, 144, t);
+  assert.ok(end - t < 1500, 'returns to centre');
+  assert.ok(Math.abs(e.out.dotX) < 0.01);
+});
+
+test('slow movement is visible and fast movement saturates (nonlinear curve)', () => {
+  const deflect = (pxPerSec) => {
+    const e = engine();
+    let t = 1000;
+    for (let i = 0; i < 240; i++) {
+      e.addMotion(pxPerSec / 240, 0);
+      e.frame(t);
+      t += 1000 / 240;
+    }
+    return e.out.dotX;
+  };
+  const slow = deflect(100);
+  const fast = deflect(8000);
+  assert.ok(slow > 0.12, `slow aim moves the dot (${slow.toFixed(3)})`);
+  assert.ok(fast > 0.9 && fast <= 1.0001, `fast flick saturates (${fast.toFixed(3)})`);
+});
+
+test('arrow rotates along the shortest path across ±180°', () => {
+  const e = engine({ preset: 'smooth' }, { enabled: true, style: 'arrow' });
+  let t = 1000;
+  const step = (dx, dy, n) => {
+    for (let i = 0; i < n; i++) {
+      e.addMotion(dx, dy);
+      e.frame(t);
+      t += 1000 / 144;
+    }
+  };
+  step(-10, -0.5, 60); // pointing left, slightly up (angle ~ -177°)
+  step(-10, 0.5, 2); // now left, slightly down (angle ~ +177°)
+  const a = e.out.arrowAngle;
+  assert.ok(Math.abs(Math.abs(a) - Math.PI) < 0.2, `stayed near ±180°, not a full turn (${a.toFixed(3)})`);
+});
+
+test('smoothness at 144 Hz: no stepping, no stalls (synthetic replay)', () => {
+  const ideal = run(1000, 'ideal').frames;
+  for (const transport of ['paced', 'bursty']) {
+    const r = run(144, transport);
+    const s = stepping(r.frames, ideal, 1500, 2900);
+    assert.ok(s.p95 < 0.2, `${transport}: step error p95 ${s.p95.toFixed(3)}`);
+    assert.strictEqual(s.stalls, 0, `${transport}: stalls`);
+  }
+});

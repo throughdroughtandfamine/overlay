@@ -1,0 +1,30 @@
+{
+  "name": "Flat Dark",
+  "keySize": 58,
+  "gap": 6,
+  "radius": 8,
+  "borderWidth": 0,
+  "font": "Inter, 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif",
+  "fontWeight": 700,
+  "fontSize": 0.24,
+  "scale": 1,
+  "opacity": 1,
+  "blur": false,
+  "blurPx": 14,
+  "shadow": "none",
+  "colors": {
+    "idle": "#1c1e23",
+    "idleBorder": "transparent",
+    "idleText": "#9aa0aa",
+    "highlight": "transparent",
+    "highlightEdge": "transparent",
+    "pressed": "#f2f3f5",
+    "pressedBorder": "#f2f3f5",
+    "pressedText": "#15171b",
+    "glow": "transparent",
+    "panel": "#1c1e23",
+    "ring": "rgba(255, 255, 255, 0.06)",
+    "indicator": "#f2f3f5",
+    "indicatorGlow": "transparent"
+  }
+}
