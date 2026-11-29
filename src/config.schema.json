@@ -1,0 +1,890 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/glasskeys/glasskeys/config.schema.json",
+  "title": "GlassKeys configuration",
+  "description": "Edited by the GlassKeys settings window or by hand. Changes apply live (hot reload).",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1,
+      "default": 1
+    },
+    "activeProfile": {
+      "type": "string",
+      "default": "Default",
+      "description": "Name of the profile shown when no per-game rule matches."
+    },
+    "server": {
+      "type": "object",
+      "default": {},
+      "properties": {
+        "port": {
+          "type": "integer",
+          "minimum": 1024,
+          "maximum": 65535,
+          "default": 8766,
+          "description": "Port for the OBS Browser Source (http://127.0.0.1:<port>/)."
+        },
+        "lan": {
+          "type": "boolean",
+          "default": false,
+          "description": "Allow other PCs on your LAN to load the overlay (2-PC setups). Off = this PC only."
+        }
+      },
+      "additionalProperties": false
+    },
+    "overlayWindow": {
+      "type": "object",
+      "default": {},
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "default": false,
+          "description": "Show the overlay as an always-on-top window on this PC."
+        },
+        "clickThrough": {
+          "type": "boolean",
+          "default": true,
+          "description": "Mouse clicks pass through the overlay window (except in edit mode)."
+        },
+        "positions": {
+          "type": "object",
+          "default": {},
+          "description": "Window position per monitor (managed by the app).",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "x": {
+                "type": "integer"
+              },
+              "y": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "x",
+              "y"
+            ]
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "hotkeys": {
+      "type": "object",
+      "default": {},
+      "properties": {
+        "toggleEdit": {
+          "type": "string",
+          "default": "CommandOrControl+Alt+Shift+E",
+          "description": "Electron accelerator; empty to disable."
+        },
+        "toggleOverlay": {
+          "type": "string",
+          "default": "CommandOrControl+Alt+Shift+H",
+          "description": "Electron accelerator; empty to disable."
+        }
+      },
+      "additionalProperties": false
+    },
+    "gameProfiles": {
+      "type": "array",
+      "default": [],
+      "description": "Switch profile while a game is in the foreground (Windows).",
+      "items": {
+        "type": "object",
+        "properties": {
+          "process": {
+            "type": "string",
+            "description": "Executable name, e.g. \"cs2.exe\"."
+          },
+          "profile": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "process",
+          "profile"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "profiles": {
+      "type": "object",
+      "default": {},
+      "additionalProperties": {
+        "$ref": "#/definitions/profile"
+      }
+    }
+  },
+  "required": [
+    "profiles"
+  ],
+  "definitions": {
+    "profile": {
+      "type": "object",
+      "properties": {
+        "theme": {
+          "type": "string",
+          "default": "glass-dark",
+          "description": "Built-in: glass-dark, mono-light, neon-outline, flat-dark, or a file name from the user themes folder."
+        },
+        "themeOverrides": {
+          "$ref": "#/definitions/themeOverrides",
+          "default": {}
+        },
+        "layout": {
+          "$ref": "#/definitions/layout",
+          "default": {
+            "keys": [
+              {
+                "label": "TAB",
+                "codes": [
+                  "tab"
+                ],
+                "x": 0,
+                "y": 0,
+                "w": 1.5,
+                "h": 1
+              },
+              {
+                "label": "Q",
+                "codes": [
+                  "q"
+                ],
+                "x": 1.5,
+                "y": 0,
+                "w": 1,
+                "h": 1
+              },
+              {
+                "label": "W",
+                "codes": [
+                  "w"
+                ],
+                "x": 2.5,
+                "y": 0,
+                "w": 1,
+                "h": 1
+              },
+              {
+                "label": "E",
+                "codes": [
+                  "e"
+                ],
+                "x": 3.5,
+                "y": 0,
+                "w": 1,
+                "h": 1
+              },
+              {
+                "label": "R",
+                "codes": [
+                  "r"
+                ],
+                "x": 4.5,
+                "y": 0,
+                "w": 1,
+                "h": 1
+              },
+              {
+                "label": "SHIFT",
+                "codes": [
+                  "shift"
+                ],
+                "x": 0,
+                "y": 1,
+                "w": 1.5,
+                "h": 1
+              },
+              {
+                "label": "A",
+                "codes": [
+                  "a"
+                ],
+                "x": 1.5,
+                "y": 1,
+                "w": 1,
+                "h": 1
+              },
+              {
+                "label": "S",
+                "codes": [
+                  "s"
+                ],
+                "x": 2.5,
+                "y": 1,
+                "w": 1,
+                "h": 1
+              },
+              {
+                "label": "D",
+                "codes": [
+                  "d"
+                ],
+                "x": 3.5,
+                "y": 1,
+                "w": 1,
+                "h": 1
+              },
+              {
+                "label": "F",
+                "codes": [
+                  "f"
+                ],
+                "x": 4.5,
+                "y": 1,
+                "w": 1,
+                "h": 1
+              },
+              {
+                "label": "CTRL",
+                "codes": [
+                  "ctrl"
+                ],
+                "x": 0,
+                "y": 2,
+                "w": 1.5,
+                "h": 1
+              },
+              {
+                "label": "ALT",
+                "codes": [
+                  "alt"
+                ],
+                "x": 1.5,
+                "y": 2,
+                "w": 1,
+                "h": 1
+              },
+              {
+                "label": "SPACE",
+                "codes": [
+                  "space"
+                ],
+                "x": 2.5,
+                "y": 2,
+                "w": 3,
+                "h": 1
+              }
+            ],
+            "mouse": {
+              "show": true,
+              "x": 5.5,
+              "y": 0,
+              "w": 2.6,
+              "h": 3,
+              "buttons": {
+                "m1": true,
+                "m2": true,
+                "scroll": true,
+                "m4": false,
+                "m5": false
+              },
+              "wheel": true,
+              "counters": false,
+              "movement": {
+                "show": true,
+                "style": "spring",
+                "sensitivity": 1,
+                "curve": 0.6,
+                "smoothingMs": 35,
+                "stiffness": 220,
+                "damping": 1,
+                "overshoot": false,
+                "trailMs": 320
+              }
+            }
+          }
+        },
+        "animation": {
+          "$ref": "#/definitions/animation",
+          "default": {
+            "preset": "smooth"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "themeOverrides": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Display name (theme files only)."
+        },
+        "keySize": {
+          "type": "number",
+          "minimum": 24,
+          "maximum": 160,
+          "description": "Size of a 1u key in px."
+        },
+        "gap": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 40,
+          "description": "Gap between keys in px."
+        },
+        "radius": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 80,
+          "description": "Corner radius in px."
+        },
+        "borderWidth": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 6
+        },
+        "font": {
+          "type": "string",
+          "description": "CSS font-family list."
+        },
+        "fontWeight": {
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 900
+        },
+        "fontSize": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 0.6,
+          "description": "Label size as a fraction of keySize."
+        },
+        "scale": {
+          "type": "number",
+          "minimum": 0.25,
+          "maximum": 4,
+          "description": "Overall scale."
+        },
+        "opacity": {
+          "type": "number",
+          "minimum": 0.05,
+          "maximum": 1,
+          "description": "Overall opacity."
+        },
+        "blur": {
+          "type": "boolean",
+          "description": "Backdrop blur behind keys. Only blurs content inside the overlay (a browser source cannot see the game behind it). Costs GPU; off by default."
+        },
+        "blurPx": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 40
+        },
+        "shadow": {
+          "type": "string",
+          "description": "CSS box-shadow for keys, or \"none\". Painted once, never animated."
+        },
+        "colors": {
+          "type": "object",
+          "description": "CSS colours (any CSS colour value).",
+          "properties": {
+            "idle": {
+              "type": "string"
+            },
+            "idleBorder": {
+              "type": "string"
+            },
+            "idleText": {
+              "type": "string"
+            },
+            "highlight": {
+              "type": "string"
+            },
+            "highlightEdge": {
+              "type": "string"
+            },
+            "pressed": {
+              "type": "string"
+            },
+            "pressedBorder": {
+              "type": "string"
+            },
+            "pressedText": {
+              "type": "string"
+            },
+            "glow": {
+              "type": "string"
+            },
+            "panel": {
+              "type": "string"
+            },
+            "ring": {
+              "type": "string"
+            },
+            "indicator": {
+              "type": "string"
+            },
+            "indicatorGlow": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "theme": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Display name (theme files only)."
+        },
+        "keySize": {
+          "type": "number",
+          "minimum": 24,
+          "maximum": 160,
+          "description": "Size of a 1u key in px."
+        },
+        "gap": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 40,
+          "description": "Gap between keys in px."
+        },
+        "radius": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 80,
+          "description": "Corner radius in px."
+        },
+        "borderWidth": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 6
+        },
+        "font": {
+          "type": "string",
+          "description": "CSS font-family list."
+        },
+        "fontWeight": {
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 900
+        },
+        "fontSize": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 0.6,
+          "description": "Label size as a fraction of keySize."
+        },
+        "scale": {
+          "type": "number",
+          "minimum": 0.25,
+          "maximum": 4,
+          "description": "Overall scale."
+        },
+        "opacity": {
+          "type": "number",
+          "minimum": 0.05,
+          "maximum": 1,
+          "description": "Overall opacity."
+        },
+        "blur": {
+          "type": "boolean",
+          "description": "Backdrop blur behind keys. Only blurs content inside the overlay (a browser source cannot see the game behind it). Costs GPU; off by default."
+        },
+        "blurPx": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 40
+        },
+        "shadow": {
+          "type": "string",
+          "description": "CSS box-shadow for keys, or \"none\". Painted once, never animated."
+        },
+        "colors": {
+          "type": "object",
+          "description": "CSS colours (any CSS colour value).",
+          "properties": {
+            "idle": {
+              "type": "string"
+            },
+            "idleBorder": {
+              "type": "string"
+            },
+            "idleText": {
+              "type": "string"
+            },
+            "highlight": {
+              "type": "string"
+            },
+            "highlightEdge": {
+              "type": "string"
+            },
+            "pressed": {
+              "type": "string"
+            },
+            "pressedBorder": {
+              "type": "string"
+            },
+            "pressedText": {
+              "type": "string"
+            },
+            "glow": {
+              "type": "string"
+            },
+            "panel": {
+              "type": "string"
+            },
+            "ring": {
+              "type": "string"
+            },
+            "indicator": {
+              "type": "string"
+            },
+            "indicatorGlow": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "name",
+        "keySize",
+        "gap",
+        "radius",
+        "colors"
+      ],
+      "additionalProperties": false
+    },
+    "layout": {
+      "type": "object",
+      "properties": {
+        "keys": {
+          "type": "array",
+          "default": [],
+          "items": {
+            "$ref": "#/definitions/key"
+          }
+        },
+        "mouse": {
+          "$ref": "#/definitions/mouse",
+          "default": {
+            "show": true,
+            "x": 5.5,
+            "y": 0,
+            "w": 2.6,
+            "h": 3,
+            "buttons": {
+              "m1": true,
+              "m2": true,
+              "scroll": true,
+              "m4": false,
+              "m5": false
+            },
+            "wheel": true,
+            "counters": false,
+            "movement": {
+              "show": true,
+              "style": "spring",
+              "sensitivity": 1,
+              "curve": 0.6,
+              "smoothingMs": 35,
+              "stiffness": 220,
+              "damping": 1,
+              "overshoot": false,
+              "trailMs": 320
+            }
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "key": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string",
+          "default": "",
+          "description": "Text on the key."
+        },
+        "codes": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          },
+          "description": "Key names (w, space, lshift, ctrl, m1..m5, wheelup...). Any listed key lights it; with combo, all must be held."
+        },
+        "x": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "default": 0,
+          "description": "Column in key units."
+        },
+        "y": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "default": 0,
+          "description": "Row in key units."
+        },
+        "w": {
+          "type": "number",
+          "minimum": 0.25,
+          "maximum": 30,
+          "default": 1
+        },
+        "h": {
+          "type": "number",
+          "minimum": 0.25,
+          "maximum": 30,
+          "default": 1
+        },
+        "combo": {
+          "type": "boolean",
+          "default": false,
+          "description": "Light only while all codes are held (e.g. [\"ctrl\", \"c\"])."
+        },
+        "style": {
+          "$ref": "#/definitions/keyStyle"
+        }
+      },
+      "required": [
+        "codes"
+      ],
+      "additionalProperties": false
+    },
+    "keyStyle": {
+      "type": "object",
+      "description": "Per-key colour overrides.",
+      "properties": {
+        "idle": {
+          "type": "string"
+        },
+        "idleBorder": {
+          "type": "string"
+        },
+        "idleText": {
+          "type": "string"
+        },
+        "pressed": {
+          "type": "string"
+        },
+        "pressedText": {
+          "type": "string"
+        },
+        "glow": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "mouse": {
+      "type": "object",
+      "properties": {
+        "show": {
+          "type": "boolean",
+          "default": true
+        },
+        "x": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "default": 5.5
+        },
+        "y": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "default": 0
+        },
+        "w": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 30,
+          "default": 2.6
+        },
+        "h": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 30,
+          "default": 3
+        },
+        "buttons": {
+          "type": "object",
+          "default": {},
+          "properties": {
+            "m1": {
+              "type": "boolean",
+              "default": true
+            },
+            "m2": {
+              "type": "boolean",
+              "default": true
+            },
+            "scroll": {
+              "type": "boolean",
+              "default": true
+            },
+            "m4": {
+              "type": "boolean",
+              "default": false
+            },
+            "m5": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "wheel": {
+          "type": "boolean",
+          "default": true,
+          "description": "Flash the scroll indicator on wheel up/down."
+        },
+        "counters": {
+          "type": "boolean",
+          "default": false,
+          "description": "Show click counts on M1/M2 (in memory only, reset on restart)."
+        },
+        "movement": {
+          "$ref": "#/definitions/movement",
+          "default": {}
+        }
+      },
+      "additionalProperties": false
+    },
+    "movement": {
+      "type": "object",
+      "properties": {
+        "show": {
+          "type": "boolean",
+          "default": true
+        },
+        "style": {
+          "type": "string",
+          "enum": [
+            "spring",
+            "arrow",
+            "trail"
+          ],
+          "default": "spring"
+        },
+        "sensitivity": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 5,
+          "default": 1
+        },
+        "curve": {
+          "type": "number",
+          "minimum": 0.2,
+          "maximum": 1.5,
+          "default": 0.6,
+          "description": "Response exponent. Lower = slow movement more visible."
+        },
+        "smoothingMs": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 200,
+          "default": 35,
+          "description": "Velocity smoothing time constant."
+        },
+        "stiffness": {
+          "type": "number",
+          "minimum": 20,
+          "maximum": 2000,
+          "default": 220,
+          "description": "Spring stiffness (higher = snappier)."
+        },
+        "damping": {
+          "type": "number",
+          "minimum": 0.2,
+          "maximum": 2,
+          "default": 1,
+          "description": "Damping ratio (1 = critically damped, no bounce)."
+        },
+        "overshoot": {
+          "type": "boolean",
+          "default": false,
+          "description": "Slight bounce when returning to centre."
+        },
+        "trailMs": {
+          "type": "number",
+          "minimum": 50,
+          "maximum": 1000,
+          "default": 320,
+          "description": "Trail length in ms."
+        }
+      },
+      "additionalProperties": false
+    },
+    "animation": {
+      "type": "object",
+      "properties": {
+        "preset": {
+          "type": "string",
+          "enum": [
+            "smooth",
+            "snappy",
+            "instant"
+          ],
+          "default": "smooth"
+        },
+        "attackMs": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 300
+        },
+        "minHoldMs": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 300
+        },
+        "releaseMs": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1500
+        },
+        "releaseEase": {
+          "type": "string",
+          "enum": [
+            "linear",
+            "easeOutQuad",
+            "easeOutCubic",
+            "easeOutQuart",
+            "easeOutExpo",
+            "easeInOutCubic"
+          ]
+        },
+        "pressScale": {
+          "type": "number",
+          "minimum": 0.8,
+          "maximum": 1
+        },
+        "stiffness": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 4000
+        },
+        "damping": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 2
+        },
+        "glow": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "glowMs": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1500
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

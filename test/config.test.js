@@ -1,0 +1,119 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const WebSocket = require('ws');
+const { normalize, SCHEMA } = require('../src/main/schema');
+const { clean, createProfile, renameProfile, deleteProfile, exportProfile, importProfile } = require('../src/main/config');
+const { defaultConfig, defaultLayout } = require('../src/main/defaults');
+const { createCore } = require('../src/main/core');
+const { loadThemes } = require('../src/main/themes');
+
+const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'glasskeys-'));
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+test('schema layout default matches defaults.js', () => {
+  assert.deepStrictEqual(SCHEMA.definitions.profile.properties.layout.default, defaultLayout());
+});
+
+test('a minimal profile is filled from schema defaults', () => {
+  const w = [];
+  const c = clean({ profiles: { Mine: { theme: 'neon-outline' } } }, w);
+  assert.strictEqual(c.activeProfile, 'Mine');
+  assert.strictEqual(c.server.port, 8766);
+  assert.strictEqual(c.server.lan, false, 'LAN access is off by default');
+  assert.strictEqual(c.profiles.Mine.layout.keys.length, 13);
+  assert.strictEqual(c.profiles.Mine.layout.mouse.movement.style, 'spring');
+  assert.strictEqual(c.profiles.Mine.animation.preset, 'smooth');
+});
+
+test('bad values are clamped or replaced, with warnings', () => {
+  const w = [];
+  const raw = defaultConfig();
+  raw.server.port = 80;
+  raw.profiles.Default.layout.mouse.movement.style = 'wobble';
+  raw.profiles.Default.layout.mouse.movement.stiffness = 99999;
+  raw.profiles.Default.layout.keys.push({ label: 'X', codes: [] });
+  raw.profiles.Default.typo = 1;
+  const c = clean(raw, w);
+  assert.strictEqual(c.server.port, 1024);
+  assert.strictEqual(c.profiles.Default.layout.mouse.movement.style, 'spring');
+  assert.strictEqual(c.profiles.Default.layout.mouse.movement.stiffness, 2000);
+  assert.strictEqual(c.profiles.Default.layout.keys.length, 13, 'key without codes dropped');
+  assert.ok(w.length >= 5, w.join('\n'));
+});
+
+test('default config is valid without warnings', () => {
+  const w = [];
+  clean(defaultConfig(), w);
+  assert.deepStrictEqual(w, []);
+});
+
+test('built-in themes are complete and valid', () => {
+  const themes = loadThemes();
+  assert.deepStrictEqual(Object.keys(themes).sort(), ['flat-dark', 'glass-dark', 'mono-light', 'neon-outline']);
+  for (const [id, t] of Object.entries(themes)) {
+    const w = [];
+    normalize(t, { $ref: '#/definitions/theme' }, id, w);
+    assert.deepStrictEqual(w, [], id);
+    assert.strictEqual(Object.keys(t.colors).length, 13, id);
+  }
+});
+
+test('profile helpers: create, rename, delete, export/import', () => {
+  let c = clean(defaultConfig(), []);
+  const created = createProfile(c, 'CS2', 'Default');
+  c = created.config;
+  c.gameProfiles.push({ process: 'cs2.exe', profile: 'CS2' });
+  c = renameProfile(c, 'CS2', 'Counter-Strike');
+  assert.ok(c.profiles['Counter-Strike']);
+  assert.strictEqual(c.gameProfiles[0].profile, 'Counter-Strike');
+  const exported = JSON.parse(JSON.stringify(exportProfile(c, 'Counter-Strike')));
+  const imported = importProfile(c, exported);
+  assert.strictEqual(imported.name, 'Counter-Strike 2');
+  assert.deepStrictEqual(imported.config.profiles['Counter-Strike 2'], c.profiles['Counter-Strike']);
+  c = deleteProfile(imported.config, 'Counter-Strike');
+  assert.deepStrictEqual(c.gameProfiles, []);
+  c = deleteProfile(deleteProfile(c, 'Counter-Strike 2'), 'Default');
+  assert.deepStrictEqual(Object.keys(c.profiles), ['Default'], 'the last profile cannot be deleted');
+  assert.throws(() => importProfile(c, 'nope'));
+});
+
+test('hot reload: editing config.json updates connected overlays live; broken JSON keeps last good', async () => {
+  const dir = tmp();
+  const core = createCore({ configDir: dir });
+  const errors = [];
+  core.events.on('error', (e) => errors.push(e));
+  // use a free port
+  fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify(Object.assign(defaultConfig(), { server: { port: 18766 + Math.floor(Math.random() * 1000), lan: false } })));
+  await core.start({ withInput: false });
+  const port = core.server.status().port;
+  try {
+    const msgs = [];
+    const ws = new WebSocket(`ws://127.0.0.1:${port}/?role=preview`);
+    ws.on('message', (d) => msgs.push(JSON.parse(d)));
+    await new Promise((r) => ws.on('open', r));
+    await wait(100);
+    assert.strictEqual(msgs[0].theme.id, 'glass-dark');
+
+    const file = path.join(dir, 'config.json');
+    const cfg = JSON.parse(fs.readFileSync(file, 'utf8'));
+    cfg.profiles.Default.theme = 'neon-outline';
+    cfg.profiles.Default.themeOverrides = { keySize: 70 };
+    fs.writeFileSync(file, JSON.stringify(cfg, null, 2));
+    await wait(600);
+    const last = msgs.filter((m) => m.t === 'config').pop();
+    assert.strictEqual(last.theme.id, 'neon-outline');
+    assert.strictEqual(last.theme.keySize, 70);
+
+    fs.writeFileSync(file, '{ "profiles": ');
+    await wait(600);
+    assert.ok(errors.some((e) => /not valid JSON/.test(e)), errors.join());
+    assert.strictEqual(core.theme().id, 'neon-outline', 'kept the last good settings');
+    assert.strictEqual(fs.readFileSync(file, 'utf8'), '{ "profiles": ', 'never overwrites the user file');
+    ws.close();
+  } finally {
+    await core.stop();
+  }
+});

@@ -138,7 +138,11 @@ function createInput(handlers, deps = {}) {
     return rawInput && rawInput.foregroundProcess ? rawInput.foregroundProcess() : null;
   }
 
-  return { start, stop, setMotion, readMotion, foregroundProcess, motionSource: () => source };
+  return {
+    start, stop, setMotion, readMotion, foregroundProcess,
+    hasForeground: Boolean(rawInput && rawInput.foregroundProcess),
+    motionSource: () => source
+  };
 }
 
 module.exports = { createInput, buildKeyNames };
