@@ -49,7 +49,7 @@ function defaultConfig() {
     activeProfile: 'Default',
     server: { port: 8766, lan: false },
     input: { capture: 'auto' },
-    overlayWindow: { enabled: false, clickThrough: true, positions: {} },
+    overlayWindow: { enabled: false, clickThrough: true, keyColor: '', positions: {} },
     hotkeys: { toggleEdit: 'CommandOrControl+Alt+Shift+E', toggleOverlay: 'CommandOrControl+Alt+Shift+H' },
     gameProfiles: [],
     profiles: { Default: defaultProfile() }

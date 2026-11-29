@@ -50,6 +50,10 @@ The builds are unsigned, so Windows SmartScreen may warn the first time: choose 
 
 That's it: no custom CSS, and the background is transparent.
 
+**See-through keys:** the Browser Source has real transparency. To let the game show through the keys themselves (like NohBoard with a Color Key filter), lower **Settings → Theme → Key fill**: 0% leaves only the outline and label, and pressed keys still light up solid.
+
+**NohBoard-style colour key:** if you prefer Window Capture, set **Settings → Output → Overlay window → Background** to *Colour key*. GlassKeys then shows a window called *GlassKeys Capture* on a solid colour (green by default), with every key drawn opaque so nothing is tinted. In OBS: **Window Capture** of `[GlassKeys.exe]: GlassKeys Capture`, then **Filters → + → Color Key** with that colour. Keep the window open (it can sit behind the game, but not minimized). In this mode Key fill is either on (≥ 50%) or off.
+
 **2-PC setups:** turn on **Settings → Output → LAN access** and use the LAN URL shown there on the streaming PC. LAN access is off by default. If the streaming PC can't connect, click **Fix firewall (admin)…**. That's the only thing in GlassKeys that asks for administrator rights, and it only runs when you click it.
 
 ## On-screen overlay
@@ -96,6 +100,7 @@ All settings live in one human-readable file: `%APPDATA%\GlassKeys\config.json` 
 | `server.lan` | `false` | Allow other PCs on your LAN |
 | `input.capture` | `"auto"` | `auto` = Windows Raw Input (no hooks); `hook` = uiohook compatibility mode |
 | `overlayWindow.enabled` / `.clickThrough` | `false` / `true` | On-screen window |
+| `overlayWindow.keyColor` | `""` | `""` = transparent window; `"#00ff00"` = colour-key window for OBS Window Capture |
 | `hotkeys.toggleEdit` / `.toggleOverlay` | see above | Global hotkeys |
 | `gameProfiles` | `[]` | `[{ "process": "cs2.exe", "profile": "CS2" }]` |
 | `profiles.<name>.theme` | `"glass-dark"` | Theme file name |
@@ -119,6 +124,7 @@ All settings live in one human-readable file: `%APPDATA%\GlassKeys\config.json` 
 | `keySize`, `gap`, `radius`, `borderWidth` | Pixels (a 1-unit key is `keySize` wide) |
 | `font`, `fontWeight`, `fontSize` | CSS font list; label size as a fraction of `keySize` |
 | `scale`, `opacity` | Whole-overlay scale and opacity |
+| `fill` | Key and mouse-panel fill, 0–1 (1 = as designed, 0 = see-through keys) |
 | `shadow` | CSS `box-shadow` for keys, or `"none"` |
 | `blur`, `blurPx` | Backdrop blur. A browser source can't see the game behind it, so this only blurs content inside the overlay. It costs GPU and is off by default. |
 | `colors.idle / idleBorder / idleText` | Key at rest |

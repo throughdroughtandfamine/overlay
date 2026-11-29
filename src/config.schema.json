@@ -68,6 +68,11 @@
           "default": true,
           "description": "Mouse clicks pass through the overlay window (except in edit mode)."
         },
+        "keyColor": {
+          "type": "string",
+          "default": "",
+          "description": "Empty: transparent overlay. A colour like \"#00ff00\": a solid-colour window \"GlassKeys Capture\" for OBS Window Capture + Color Key (NohBoard-style)."
+        },
         "positions": {
           "type": "object",
           "default": {},
@@ -382,6 +387,12 @@
           "maximum": 1,
           "description": "Overall opacity."
         },
+        "fill": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Key and mouse-panel fill: 1 = as the theme designs it, 0 = see-through keys (outline and label only)."
+        },
         "blur": {
           "type": "boolean",
           "description": "Backdrop blur behind keys. Only blurs content inside the overlay (a browser source cannot see the game behind it). Costs GPU; off by default."
@@ -500,6 +511,12 @@
           "minimum": 0.05,
           "maximum": 1,
           "description": "Overall opacity."
+        },
+        "fill": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Key and mouse-panel fill: 1 = as the theme designs it, 0 = see-through keys (outline and label only)."
         },
         "blur": {
           "type": "boolean",

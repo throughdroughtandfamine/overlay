@@ -39,10 +39,17 @@ html, body {
   box-sizing: border-box;
 }
 
+/* --f scales the fill (theme "fill": 1 = glass as designed, 0 = outline only). */
+.k-base, .mp-base {
+  --f: var(--fill);
+  --hl-f: rgb(from var(--hl) r g b / calc(alpha * var(--f)));
+  --edge-f: rgb(from var(--hl-edge) r g b / calc(alpha * var(--f)));
+}
+
 .k-base {
-  background: linear-gradient(180deg, var(--hl) 0%, transparent 62%), var(--idle);
+  background: linear-gradient(180deg, var(--hl-f) 0%, transparent 62%), rgb(from var(--idle) r g b / calc(alpha * var(--f)));
   border: var(--bw) solid var(--idle-border);
-  box-shadow: var(--shadow), inset 0 1px 0 var(--hl-edge);
+  box-shadow: var(--shadow), inset 0 1px 0 var(--edge-f);
   color: var(--idle-text);
 }
 
@@ -94,9 +101,9 @@ html, body {
   position: absolute;
   inset: 0;
   border-radius: calc(var(--r) * 1.6);
-  background: linear-gradient(180deg, var(--hl) 0%, transparent 55%), var(--panel);
+  background: linear-gradient(180deg, var(--hl-f) 0%, transparent 55%), rgb(from var(--panel) r g b / calc(alpha * var(--f)));
   border: var(--bw) solid var(--idle-border);
-  box-shadow: var(--shadow), inset 0 1px 0 var(--hl-edge);
+  box-shadow: var(--shadow), inset 0 1px 0 var(--edge-f);
   box-sizing: border-box;
 }
 
@@ -222,3 +229,12 @@ body.edit {
   padding: 4px 8px;
   border-radius: 6px;
 }
+
+/* Colour-key window: every surface opaque and nothing drawn outside the keys, so
+   OBS Color Key cuts the background out cleanly (no tinted glass, no halos). */
+body.chroma { -webkit-app-region: drag; }
+.chroma .k-base, .chroma .mp-base { --f: round(var(--fill)); } /* keyed: fill fully on or off */
+.chroma .k-base { background: linear-gradient(180deg, var(--hl-f) 0%, transparent 62%), rgb(from var(--idle) r g b / var(--f)); box-shadow: inset 0 1px 0 var(--edge-f); }
+.chroma .mp-base { background: linear-gradient(180deg, var(--hl-f) 0%, transparent 55%), rgb(from var(--panel) r g b / var(--f)); box-shadow: inset 0 1px 0 var(--edge-f); }
+.chroma .k-glow { display: none; }
+.chroma .mv-dot { box-shadow: none; }

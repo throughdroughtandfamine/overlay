@@ -56,7 +56,8 @@
       '--ind': c.indicator,
       '--ind-glow': c.indicatorGlow,
       '--chev-on': c.pressed,
-      '--shadow': theme.shadow || 'none',
+      '--fill': String(theme.fill ?? 1),
+      '--shadow': (theme.fill ?? 1) < 1 ? 'none' : theme.shadow || 'none', // a shadow under see-through keys reads as a dark smudge
       '--blur': (theme.blurPx || 0) + 'px'
     };
   }
@@ -82,7 +83,10 @@
     const vars = cssVars(theme);
     for (const k of Object.keys(vars)) stage.style.setProperty(k, vars[k]);
     stage.style.transform = `translate(${GKLayout.PAD * theme.scale}px, ${GKLayout.PAD * theme.scale}px) scale(${theme.scale})`;
-    stage.style.opacity = String(theme.opacity);
+    const chroma = role === 'window' && msg.keyColor;
+    document.body.style.background = chroma || '';
+    document.body.classList.toggle('chroma', Boolean(chroma));
+    stage.style.opacity = chroma ? '1' : String(theme.opacity); // OBS keying needs opaque pixels
     stage.style.visibility = msg.hidden ? 'hidden' : '';
     stage.style.width = layout.width + 'px';
     stage.style.height = layout.height + 'px';

@@ -590,6 +590,7 @@
         slider('Label size', () => t.fontSize, setO('fontSize'), 0.1, 0.5, 0.01),
         slider('Weight', () => t.fontWeight, setO('fontWeight'), 100, 900, 50)),
       card('Colours',
+        slider('Key fill', () => t.fill ?? 1, setO('fill'), 0, 1, 0.05),
         colorRow('Key', () => t.colors.idle, setC('idle')),
         colorRow('Key border', () => t.colors.idleBorder, setC('idleBorder')),
         colorRow('Text', () => t.colors.idleText, setC('idleText')),
@@ -682,14 +683,24 @@
           const r = await gk.fixFirewall();
           toast(r.started ? 'Firewall helper started (approve the Windows prompt)' : r.reason);
         } }), h('span', { class: 'muted', text: 'Only if the streaming PC cannot connect.' })) : null),
-      card('On-screen overlay',
+      card('Overlay window',
         toggle('Show overlay window', () => cfg.overlayWindow.enabled, (v) => (cfg.overlayWindow.enabled = v), { rerender: true }),
-        toggle('Click-through', () => cfg.overlayWindow.clickThrough, (v) => (cfg.overlayWindow.clickThrough = v)),
-        h('div', { class: 'row' }, h('button', { class: S.edit ? 'on' : '', disabled: !cfg.overlayWindow.enabled, text: S.edit ? 'Done moving' : 'Move overlay…', onclick: async () => {
-          await gk.setEdit(!S.edit);
-          onExternalState(await gk.getState());
-          render();
-        } }), h('span', { class: 'muted', text: 'Drag it anywhere; the position is saved per monitor.' }))),
+        h('div', { class: 'row' }, h('label', { text: 'Background' }), seg([['', 'Transparent'], ['key', 'Colour key']], cfg.overlayWindow.keyColor ? 'key' : '', (v) => edit(() => (cfg.overlayWindow.keyColor = v ? '#00ff00' : ''), { now: true, rerender: true }))),
+        cfg.overlayWindow.keyColor ? [
+          row('Key colour', (() => {
+            const i = h('input', { type: 'color', value: cfg.overlayWindow.keyColor });
+            i.onchange = () => edit(() => (cfg.overlayWindow.keyColor = i.value), { now: true });
+            return i;
+          })()),
+          h('p', { text: 'Like NohBoard: in OBS add a Window Capture of "[GlassKeys.exe]: GlassKeys Capture", then Filters → + → Color Key → Custom colour = this colour. Keep the window open (it can sit behind your game, not minimized) and drag it anywhere.' })
+        ] : [
+          toggle('Click-through', () => cfg.overlayWindow.clickThrough, (v) => (cfg.overlayWindow.clickThrough = v)),
+          h('div', { class: 'row' }, h('button', { class: S.edit ? 'on' : '', disabled: !cfg.overlayWindow.enabled, text: S.edit ? 'Done moving' : 'Move overlay…', onclick: async () => {
+            await gk.setEdit(!S.edit);
+            onExternalState(await gk.getState());
+            render();
+          } }), h('span', { class: 'muted', text: 'Drag it anywhere; the position is saved per monitor.' }))
+        ]),
       card('Input capture',
         select('Capture', [['auto', 'Raw Input (recommended)'], ['hook', 'Compatibility (hooks)']], () => cfg.input.capture, (v) => (cfg.input.capture = v)),
         h('p', { text: 'Raw Input is passive: no hooks are added to Windows\' input path and mouse movement costs almost nothing. Use Compatibility only if keys do not show up.' })),

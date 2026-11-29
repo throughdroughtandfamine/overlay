@@ -15,6 +15,10 @@ const FIREWALL_SCRIPT = app.isPackaged
 // Tests point GLASSKEYS_CONFIG_DIR at a temp folder (config and Chromium data).
 if (process.env.GLASSKEYS_CONFIG_DIR) app.setPath('userData', process.env.GLASSKEYS_CONFIG_DIR);
 
+// A colour-key window is captured by OBS while covered; Chromium must keep painting it.
+app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
+app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
+
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
