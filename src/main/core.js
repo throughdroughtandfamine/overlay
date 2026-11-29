@@ -20,6 +20,8 @@ function createCore({ configDir, createInput = require('./input').createInput })
   const events = new EventEmitter();
   let themes = {};
   let edit = false;
+  let hidden = false; // hotkey "hide overlay": nothing is shown or forwarded
+  let capture = null; // one-shot key capture for the layout editor
   let gameProfile = null; // profile picked by a per-game rule, or null
   let foregroundTimer = null;
   let input = null;
@@ -48,7 +50,7 @@ function createCore({ configDir, createInput = require('./input').createInput })
 
   function configMessage() {
     const p = profile();
-    return { t: 'config', name: profileName(), profile: { layout: p.layout, animation: p.animation }, theme: theme(), edit };
+    return { t: 'config', name: profileName(), profile: { layout: p.layout, animation: p.animation }, theme: theme(), edit, hidden };
   }
 
   const server = createServer({ srcDir: SRC_DIR, hub, getConfigMessage: configMessage });
@@ -100,7 +102,7 @@ function createCore({ configDir, createInput = require('./input').createInput })
 
   function apply(reason) {
     const p = profile();
-    hub.setFilter(GKLayout.inputNames(p.layout, GKKeys.expand));
+    hub.setFilter(hidden ? [] : GKLayout.inputNames(p.layout, GKKeys.expand));
     if (input) input.setMotion(movementShown(p));
     syncServer().then(() => server.broadcastConfig());
     syncForegroundPolling();
@@ -122,7 +124,25 @@ function createCore({ configDir, createInput = require('./input').createInput })
         }
       });
       if (withInput) {
-        input = createInput({ onKey: hub.key, onWheel: hub.wheel, onMotion: hub.motion });
+        input = createInput({
+          onKey(name, down) {
+            if (down && capture) {
+              const cb = capture;
+              capture = null;
+              cb(name);
+            }
+            hub.key(name, down);
+          },
+          onWheel(dir) {
+            if (capture) {
+              const cb = capture;
+              capture = null;
+              cb('wheel' + dir);
+            }
+            hub.wheel(dir);
+          },
+          onMotion: hub.motion
+        });
         input.start();
       }
       await syncServer();
@@ -140,11 +160,34 @@ function createCore({ configDir, createInput = require('./input').createInput })
       apply('save');
       return c;
     },
+    // Saves without re-sending the config to overlays (window positions).
+    saveQuiet(next) {
+      return store.save(next);
+    },
     setEdit(on) {
       edit = Boolean(on);
       server.broadcastConfig();
     },
     isEdit: () => edit,
+    setHidden(on) {
+      hidden = Boolean(on);
+      apply('hidden');
+    },
+    isHidden: () => hidden,
+    // Resolves with the next key/button name pressed (one key, on request
+    // from the layout editor), or null after the timeout.
+    captureNext(timeoutMs = 8000) {
+      return new Promise((resolve) => {
+        const timer = setTimeout(() => {
+          capture = null;
+          resolve(null);
+        }, timeoutMs);
+        capture = (name) => {
+          clearTimeout(timer);
+          resolve(name);
+        };
+      });
+    },
     configMessage,
     profileName,
     profile,
@@ -152,7 +195,7 @@ function createCore({ configDir, createInput = require('./input').createInput })
     themes: () => themes,
     input: () => input,
     status() {
-      return Object.assign({ sources: server.obsSourceCount(), motion: input ? input.motionSource() : 'off', profile: profileName(), game: gameProfile, configError: store.error(), warnings: store.warnings() }, server.status());
+      return Object.assign({ sources: server.obsSourceCount(), motion: input ? input.motionSource() : 'off', gameSwitching: input ? input.hasForeground : false, profile: profileName(), game: gameProfile, configError: store.error(), warnings: store.warnings() }, server.status());
     }
   };
 }

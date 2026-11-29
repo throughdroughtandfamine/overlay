@@ -89,6 +89,7 @@
     for (const k of Object.keys(vars)) stage.style.setProperty(k, vars[k]);
     stage.style.transform = `translate(${GKLayout.PAD * theme.scale}px, ${GKLayout.PAD * theme.scale}px) scale(${theme.scale})`;
     stage.style.opacity = String(theme.opacity);
+    stage.style.visibility = msg.hidden ? 'hidden' : '';
     stage.style.width = layout.width + 'px';
     stage.style.height = layout.height + 'px';
     stage.classList.toggle('blur', Boolean(theme.blur));

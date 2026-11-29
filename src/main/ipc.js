@@ -1,0 +1,103 @@
+// ipc.js - handlers behind preload.js. Settings and status only.
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { spawn } = require('child_process');
+const { app, ipcMain, dialog, shell, clipboard, BrowserWindow } = require('electron');
+const { createProfile, renameProfile, deleteProfile, exportProfile, importProfile } = require('./config');
+const { defaultLayout } = require('./defaults');
+
+function lanAddresses() {
+  const out = [];
+  for (const list of Object.values(os.networkInterfaces())) {
+    for (const a of list || []) if (a.family === 'IPv4' && !a.internal) out.push(a.address);
+  }
+  return out;
+}
+
+function registerIpc(core, { firewallScript, setEdit }) {
+  const state = () => {
+    const s = core.status();
+    const port = s.port || core.store.get().server.port;
+    return {
+      config: core.store.get(),
+      status: s,
+      edit: core.isEdit(),
+      hidden: core.isHidden(),
+      themes: core.themes(),
+      urls: { local: `http://127.0.0.1:${port}/`, lan: s.lan ? lanAddresses().map((ip) => `http://${ip}:${port}/`) : [] },
+      defaultLayout: defaultLayout(),
+      version: app.getVersion(),
+      platform: process.platform
+    };
+  };
+  const save = (c) => core.save(c);
+  const parentWin = (e) => BrowserWindow.fromWebContents(e.sender);
+
+  ipcMain.handle('state:get', state);
+  ipcMain.handle('config:save', (e, next) => {
+    save(next);
+    return state();
+  });
+  ipcMain.handle('profile:create', (e, name, copyFrom) => {
+    const r = createProfile(core.store.get(), name, copyFrom);
+    r.config.activeProfile = r.name;
+    save(r.config);
+    return r.name;
+  });
+  ipcMain.handle('profile:rename', (e, from, to) => {
+    save(renameProfile(core.store.get(), from, to));
+    return core.store.get().activeProfile;
+  });
+  ipcMain.handle('profile:delete', (e, name) => {
+    save(deleteProfile(core.store.get(), name));
+  });
+  ipcMain.handle('profile:activate', (e, name) => {
+    const c = core.store.get();
+    if (c.profiles[name]) save(Object.assign({}, c, { activeProfile: name }));
+  });
+  ipcMain.handle('profile:export', async (e, name) => {
+    const r = await dialog.showSaveDialog(parentWin(e), {
+      title: 'Export profile',
+      defaultPath: `${name}.glasskeys.json`,
+      filters: [{ name: 'GlassKeys profile', extensions: ['json'] }]
+    });
+    if (r.canceled || !r.filePath) return false;
+    fs.writeFileSync(r.filePath, JSON.stringify(exportProfile(core.store.get(), name), null, 2) + '\n');
+    return true;
+  });
+  ipcMain.handle('profile:import', async (e) => {
+    const r = await dialog.showOpenDialog(parentWin(e), {
+      title: 'Import profile',
+      properties: ['openFile'],
+      filters: [{ name: 'GlassKeys profile', extensions: ['json'] }]
+    });
+    if (r.canceled || !r.filePaths[0]) return null;
+    const file = r.filePaths[0];
+    const data = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^﻿/, ''));
+    const res = importProfile(core.store.get(), data, path.basename(file).replace(/(\.glasskeys)?\.json$/i, ''));
+    res.config.activeProfile = res.name;
+    save(res.config);
+    return { name: res.name, warnings: res.warnings };
+  });
+  ipcMain.handle('key:capture', () => core.captureNext());
+  ipcMain.handle('edit:set', (e, on) => setEdit(on));
+  ipcMain.handle('shell:config', () => shell.showItemInFolder(core.store.file));
+  ipcMain.handle('shell:themes', () => shell.openPath(core.store.themesDir));
+  ipcMain.handle('clipboard:write', (e, text) => clipboard.writeText(String(text)));
+
+  // Only on an explicit click (LAN settings). The script self-elevates (UAC).
+  ipcMain.handle('firewall:fix', () => {
+    if (process.platform !== 'win32') return { started: false, reason: 'Windows only.' };
+    if (!fs.existsSync(firewallScript)) return { started: false, reason: 'Helper script not found.' };
+    const args = ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', firewallScript, '-Port', String(core.store.get().server.port)];
+    if (app.isPackaged) args.push('-ExePath', process.execPath);
+    const child = spawn('powershell.exe', args, { stdio: 'ignore', windowsHide: true });
+    child.on('error', () => {});
+    return { started: true };
+  });
+
+  return { state };
+}
+
+module.exports = { registerIpc };

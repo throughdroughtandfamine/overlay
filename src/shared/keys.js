@@ -29,6 +29,19 @@
     backquote: '`', bracketleft: '[', backslash: '\\', bracketright: ']', quote: "'"
   };
 
+  // Every name a layout can use (for suggestions in the layout editor).
+  const KNOWN = [].concat(
+    'abcdefghijklmnopqrstuvwxyz0123456789'.split(''),
+    Array.from({ length: 24 }, (_, i) => 'f' + (i + 1)),
+    ['space', 'tab', 'enter', 'escape', 'backspace', 'capslock', 'shift', 'lshift', 'rshift', 'ctrl', 'lctrl', 'rctrl',
+      'alt', 'lalt', 'ralt', 'meta', 'lmeta', 'rmeta', 'up', 'down', 'left', 'right', 'insert', 'delete', 'home', 'end',
+      'pageup', 'pagedown', 'semicolon', 'equal', 'comma', 'minus', 'period', 'slash', 'backquote', 'bracketleft',
+      'backslash', 'bracketright', 'quote', 'numlock', 'scrolllock', 'printscreen'],
+    Array.from({ length: 10 }, (_, i) => 'numpad' + i),
+    ['numpadmultiply', 'numpadadd', 'numpadsubtract', 'numpaddecimal', 'numpaddivide', 'numpadenter',
+      'm1', 'm2', 'm3', 'm4', 'm5', 'wheelup', 'wheeldown']
+  );
+
   function expand(code) {
     return ALIASES[code] || [code];
   }
@@ -37,5 +50,5 @@
     return LABELS[code] || String(code).toUpperCase();
   }
 
-  return { ALIASES, PULSES, expand, defaultLabel };
+  return { ALIASES, PULSES, KNOWN, expand, defaultLabel };
 });

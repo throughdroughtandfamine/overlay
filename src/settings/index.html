@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>GlassKeys</title>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; frame-src http://127.0.0.1:*; img-src 'self' data:">
+  <link rel="stylesheet" href="settings.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand"><img src="../assets/tray@2x.png" alt=""><span>GlassKeys</span></div>
+    <div class="profile">
+      <select id="profileSelect" aria-label="Profile"></select>
+      <button id="profileMenuBtn" class="icon" aria-label="Profile actions">⋯</button>
+      <div id="profileMenu" class="menu" hidden>
+        <button data-act="new">New profile</button>
+        <button data-act="duplicate">Duplicate</button>
+        <button data-act="rename">Rename…</button>
+        <button data-act="import">Import…</button>
+        <button data-act="export">Export…</button>
+        <hr>
+        <button data-act="delete" class="danger">Delete</button>
+      </div>
+    </div>
+    <div id="statusPill" class="pill"></div>
+  </header>
+  <nav class="side">
+    <button data-tab="layout" class="active">Layout</button>
+    <button data-tab="theme">Theme</button>
+    <button data-tab="mouse">Mouse</button>
+    <button data-tab="animation">Animation</button>
+    <button data-tab="output">Output</button>
+    <button data-tab="games">Games</button>
+    <div class="foot" id="foot"></div>
+  </nav>
+  <main id="main"></main>
+  <dialog id="dlg">
+    <form method="dialog">
+      <label id="dlgLabel"></label>
+      <input id="dlgInput" autocomplete="off">
+      <div class="row end">
+        <button value="cancel" class="ghost">Cancel</button>
+        <button value="ok" class="primary">OK</button>
+      </div>
+    </form>
+  </dialog>
+  <div id="toast" hidden></div>
+  <datalist id="keyNames"></datalist>
+  <script src="../shared/keys.js"></script>
+  <script src="../shared/layout.js"></script>
+  <script src="settings.js"></script>
+</body>
+</html>
