@@ -1,6 +1,5 @@
-// Layout geometry shared by the overlay page and the main process (window size).
-// Layout units: 1u = one key. A key w units wide spans w*keySize + (w-1)*gap px,
-// so keys of any width line up on the same grid.
+// Layout geometry for the overlay page and the main process (window size).
+// A key w units wide spans w*keySize + (w-1)*gap px, so all widths share one grid.
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.GKLayout = factory();
@@ -16,7 +15,7 @@
   }
 
   // Returns every element to draw, in px relative to the stage origin.
-  //   items: [{ kind, codes, combo, label, counter, x, y, w, h, style }]
+  //   items: [{ kind, codes, combo, label, counter, x, y, w, h }]
   //     kind: 'key' | 'mbtn' | 'scroll' | 'chev-up' | 'chev-down'
   //   panel: { x, y, w, h, move: { x, y, w, h, r } } | null
   function build(layout, theme) {
@@ -25,7 +24,7 @@
     const items = [];
     for (const k of layout.keys || []) {
       const r = rectOf(k, u, g);
-      items.push({ kind: 'key', codes: k.codes || [], combo: Boolean(k.combo), label: k.label || '', style: k.style || null, x: r.x, y: r.y, w: r.w, h: r.h });
+      items.push({ kind: 'key', codes: k.codes || [], combo: Boolean(k.combo), label: k.label || '', x: r.x, y: r.y, w: r.w, h: r.h });
     }
 
     let panel = null;
@@ -59,16 +58,9 @@
         }
         x += w + g;
       }
-      // side buttons on the panel's left edge
-      for (const [code, idx] of [['m5', 0], ['m4', 1]]) {
-        if (!b[code]) continue;
-        const sw = Math.max(6, u * 0.16);
-        const sh = u * 0.42;
-        items.push({ kind: 'mbtn', codes: [code], combo: false, label: '', side: true, x: r.x + pad, y: r.y + pad + idx * (sh + g * 0.6), w: sw, h: sh });
-      }
       const moveTop = r.y + pad;
       const moveBottom = (anyBottom ? by - g : r.y + r.h - pad);
-      const moveLeft = r.x + pad + (b.m4 || b.m5 ? Math.max(6, u * 0.16) + g : 0);
+      const moveLeft = r.x + pad;
       const mw = r.x + r.w - pad - moveLeft;
       const mh = Math.max(0, moveBottom - moveTop);
       panel = {

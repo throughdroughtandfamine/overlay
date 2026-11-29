@@ -1,23 +1,6 @@
-// input.js - global keyboard/mouse capture.
-//
-// Adapted from KeyCast src/listener.js (GPL-3.0-or-later,
-// https://github.com/yzRobo/KeyCast). Changes for GlassKeys, 2026-11: events go
-// to a per-frame batcher (hub.js); on Windows keys, buttons, wheel and motion
-// come from Raw Input (native/rawinput) with no hooks at all; uiohook is the
-// fallback ("compatibility" capture and non-Windows); foreground lookup.
-//
-// Two capture modes:
-//   raw   Windows Raw Input for everything. Passive: nothing is inserted into
-//         the system input path (no low-level hooks, no added input latency),
-//         and mouse moves never cross into JavaScript (summed natively, read
-//         once per overlay frame).
-//   hook  uiohook-napi low-level hooks (works everywhere; every mouse move is
-//         delivered to JS). Motion still uses Raw Input when available.
-//
-// PRIVACY: every event becomes a short name handed to the hub, which forwards
-// it to local overlay clients within one frame and drops it. Nothing here is
-// stored, logged, or written anywhere. The hook motion path keeps exactly one
-// previous cursor position (needed for a delta), overwritten on every event.
+// Global keyboard and mouse capture. Adapted from KeyCast src/listener.js
+// (GPL-3.0-or-later, https://github.com/yzRobo/KeyCast), changed for GlassKeys in 2026-11.
+// 'raw' (Windows): Raw Input, no hooks, mouse moves never reach JS. 'hook': uiohook fallback.
 
 const path = require('path');
 
@@ -26,7 +9,6 @@ const EVENT_MOUSE_DRAGGED = 10;
 const WARP_JUMP_PX = 220;
 const RAW_SCALE = 0.5; // raw counts run hotter than cursor pixels
 
-// libuiohook key codes (scan-code based) -> GlassKeys names.
 const KEYCODES = {
   1: 'escape', 2: '1', 3: '2', 4: '3', 5: '4', 6: '5', 7: '6', 8: '7', 9: '8', 10: '9', 11: '0', 12: 'minus', 13: 'equal',
   14: 'backspace', 15: 'tab', 16: 'q', 17: 'w', 18: 'e', 19: 'r', 20: 't', 21: 'y', 22: 'u', 23: 'i', 24: 'o', 25: 'p',
@@ -78,15 +60,12 @@ function decodeRaw(v) {
 
 function loadRawInput() {
   if (process.platform !== 'win32' || process.env.GLASSKEYS_NO_RAWINPUT) return null;
-  const dir = path.join(__dirname, '..', '..', 'native', 'rawinput');
-  for (const file of [path.join(dir, 'build', 'Release', 'rawinput.node'),
-                      path.join(dir, 'prebuilt', `win32-${process.arch}`, 'rawinput.node')]) {
-    try {
-      const mod = require(file);
-      if (typeof mod.start === 'function') return mod;
-    } catch (err) { /* try the next one */ }
+  try {
+    const mod = require(path.join(__dirname, '..', '..', 'native', 'rawinput', 'prebuilt', `win32-${process.arch}`, 'rawinput.node'));
+    return typeof mod.start === 'function' ? mod : null;
+  } catch (err) {
+    return null;
   }
-  return null;
 }
 
 // handlers: { onKey(name, down), onWheel('up'|'down'), onMotion() }
@@ -153,7 +132,6 @@ function createInput(handlers, deps = {}) {
     mode = 'hook';
   }
 
-  // Motion capture runs only while a profile shows the indicator.
   function setMotion(enabled) {
     const want = Boolean(enabled) && mode !== 'off';
     if (want === (motion !== 'off')) return;
@@ -211,4 +189,4 @@ function createInput(handlers, deps = {}) {
   };
 }
 
-module.exports = { createInput, decodeRaw, scanToKeycode, KEYCODES };
+module.exports = { createInput, decodeRaw, KEYCODES };

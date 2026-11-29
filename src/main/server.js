@@ -1,13 +1,6 @@
-// server.js - HTTP (overlay page) + WebSocket (input/config) on one port.
-//
-// Adapted from KeyCast src/server.js (GPL-3.0-or-later,
-// https://github.com/yzRobo/KeyCast). Changes for GlassKeys, 2026-11: binds to
-// 127.0.0.1 unless LAN access is switched on, rejects WebSocket connections
-// from other web pages and DNS-rebinding hosts, and feeds clients through the
-// per-frame hub instead of broadcasting each event.
-//
-// PRIVACY: input messages are serialized and written to open sockets, then
-// released. Nothing is buffered for replay or logged.
+// Overlay page (HTTP) and input/config (WebSocket) on one port. Adapted from
+// KeyCast src/server.js (GPL-3.0-or-later, https://github.com/yzRobo/KeyCast), changed for GlassKeys in
+// 2026-11: loopback unless LAN is on, origin/host checks, per-frame pacing.
 
 const http = require('http');
 const fs = require('fs');

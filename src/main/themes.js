@@ -38,4 +38,4 @@ function resolveTheme(themes, id, overrides) {
   return t;
 }
 
-module.exports = { loadThemes, resolveTheme, BUILTIN_DIR };
+module.exports = { loadThemes, resolveTheme };

@@ -298,9 +298,7 @@
               "buttons": {
                 "m1": true,
                 "m2": true,
-                "scroll": true,
-                "m4": false,
-                "m5": false
+                "scroll": true
               },
               "wheel": true,
               "counters": false,
@@ -593,9 +591,7 @@
             "buttons": {
               "m1": true,
               "m2": true,
-              "scroll": true,
-              "m4": false,
-              "m5": false
+              "scroll": true
             },
             "wheel": true,
             "counters": false,
@@ -661,39 +657,11 @@
           "type": "boolean",
           "default": false,
           "description": "Light only while all codes are held (e.g. [\"ctrl\", \"c\"])."
-        },
-        "style": {
-          "$ref": "#/definitions/keyStyle"
         }
       },
       "required": [
         "codes"
       ],
-      "additionalProperties": false
-    },
-    "keyStyle": {
-      "type": "object",
-      "description": "Per-key colour overrides.",
-      "properties": {
-        "idle": {
-          "type": "string"
-        },
-        "idleBorder": {
-          "type": "string"
-        },
-        "idleText": {
-          "type": "string"
-        },
-        "pressed": {
-          "type": "string"
-        },
-        "pressedText": {
-          "type": "string"
-        },
-        "glow": {
-          "type": "string"
-        }
-      },
       "additionalProperties": false
     },
     "mouse": {
@@ -742,14 +710,6 @@
             "scroll": {
               "type": "boolean",
               "default": true
-            },
-            "m4": {
-              "type": "boolean",
-              "default": false
-            },
-            "m5": {
-              "type": "boolean",
-              "default": false
             }
           },
           "additionalProperties": false

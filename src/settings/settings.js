@@ -1,6 +1,5 @@
-// settings.js - GlassKeys settings window. Edits a working copy of the config
-// and saves it (debounced); the main process normalizes, writes config.json
-// and pushes it to every overlay live.
+// Settings window: edits a working copy of the config and saves it (debounced);
+// the main process normalizes it, writes config.json and updates every overlay.
 (function () {
   'use strict';
   const gk = window.gk;
@@ -14,12 +13,9 @@
   let saveTimer = null;
   let dragging = false;
   let sel = null; // { kind: 'key', i } | { kind: 'mouse' }
-  let snap = 0.25;
-  let previewBg = 'dark';
 
   const prof = () => cfg.profiles[cfg.activeProfile];
 
-  // ---- tiny DOM builder --------------------------------------------------------
   function h(tag, attrs, ...kids) {
     const e = document.createElement(tag);
     for (const [k, v] of Object.entries(attrs || {})) {
@@ -57,7 +53,6 @@
     });
   }
 
-  // ---- state & saving ------------------------------------------------------------
   function edit(fn, opts = {}) {
     fn();
     clearTimeout(saveTimer);
@@ -68,9 +63,8 @@
   let inflight = 0;
   let lastJson = ''; // the config as the main process last reported it
 
-  // Copy src into dst in place. Rendered controls hold references to objects
-  // inside cfg, so cfg must never be swapped for a fresh copy: that made every
-  // click after the first save edit a stale copy and do nothing.
+  // Copy src into dst in place: rendered controls hold references into cfg, so
+  // swapping cfg for a fresh copy would make their later edits do nothing.
   function sync(dst, src) {
     for (const k of Object.keys(dst)) if (!(k in src)) delete dst[k];
     for (const [k, v] of Object.entries(src)) {
@@ -114,7 +108,6 @@
     if (profileSwitched || ((changed || tab === 'output') && !typing)) render();
   }
 
-  // ---- header ---------------------------------------------------------------------
   function renderHeader() {
     const sel = $('#profileSelect');
     sel.textContent = '';
@@ -196,7 +189,6 @@
     };
   }
 
-  // ---- controls ----------------------------------------------------------------------
   function row(label, ...ctrl) {
     return h('div', { class: 'row' }, h('label', { text: label }), ...ctrl);
   }
@@ -286,17 +278,7 @@
   // Live preview docked under every tab: the real overlay page, responding to
   // real input. Built once so switching tabs never reloads it.
   const PREVIEW_MAX_H = 210;
-  const pv = { root: $('#preview'), frame: $('#previewFrame'), holder: $('#previewHolder'), note: $('#previewNote'), open: true };
-  $('#previewBg').append(seg([['dark', 'Dark'], ['light', 'Light'], ['check', 'Checker']], previewBg, function pick(v) {
-    previewBg = v;
-    pv.root.className = 'preview ' + v;
-    $('#previewBg').replaceChildren(seg([['dark', 'Dark'], ['light', 'Light'], ['check', 'Checker']], v, pick));
-  }));
-  $('#previewToggle').onclick = () => {
-    pv.open = !pv.open;
-    $('#previewToggle').textContent = pv.open ? 'Hide' : 'Show preview';
-    updatePreview();
-  };
+  const pv = { root: $('#preview'), frame: $('#previewFrame'), holder: $('#previewHolder'), note: $('#previewNote') };
   window.addEventListener('resize', () => updatePreview());
 
   function updatePreview() {
@@ -308,7 +290,7 @@
     pv.frame.style.width = size.width + 'px';
     pv.frame.style.height = size.height + 'px';
     pv.frame.style.transform = `scale(${k})`;
-    pv.holder.style.height = pv.open ? Math.ceil(size.height * k) + 'px' : '0';
+    pv.holder.style.height = Math.ceil(size.height * k) + 'px';
     pv.note.textContent = !S.status.listening ? 'Preview unavailable: the overlay server is not running (see Output)'
       : S.hidden ? 'Overlay hidden by hotkey'
         : 'Live overlay · press keys and move the mouse';
@@ -321,26 +303,25 @@
     return Object.assign({}, base, o, { colors: Object.assign({}, base.colors, o.colors || {}) });
   }
 
-  // ---- tabs ----------------------------------------------------------------------------
   function render() {
     main.textContent = '';
     if (!cfg) return;
     ({ layout: renderLayout, theme: renderTheme, mouse: renderMouse, animation: renderAnimation, output: renderOutput, games: renderGames })[tab]();
   }
 
-  // Layout editor ------------------------------------------------------------------------
   const EU = 46;
   const EG = 6;
   const PADE = 16;
   const pos = (v) => PADE + v * (EU + EG);
   const span = (v) => v * EU + Math.max(0, v - 1) * EG;
-  const snapTo = (v) => Math.round(v / snap) * snap;
+  const SNAP = 0.25;
+  const snapTo = (v) => Math.round(v / SNAP) * SNAP;
 
   function renderLayout() {
     const L = prof().layout;
     if (sel && sel.kind === 'key' && !L.keys[sel.i]) sel = null;
     const editor = h('div', { class: 'editor', tabIndex: 0 });
-    editor.style.backgroundSize = `${(EU + EG) * snap}px ${(EU + EG) * snap}px`;
+    editor.style.backgroundSize = `${(EU + EG) * SNAP}px ${(EU + EG) * SNAP}px`;
     editor.style.backgroundPosition = `${PADE}px ${PADE}px`;
     let maxX = 8, maxY = 4;
     const els = [];
@@ -381,11 +362,6 @@
       h('button', { text: 'Duplicate', disabled: !(sel && sel.kind === 'key'), onclick: duplicateKey }),
       h('button', { text: 'Delete', disabled: !(sel && sel.kind === 'key'), onclick: deleteKey }),
       h('span', { class: 'sp' }),
-      h('span', { class: 'muted', text: 'Snap' }),
-      seg([[0.25, '¼u'], [0.5, '½u'], [1, '1u']], snap, (v) => {
-        snap = v;
-        render();
-      }),
       h('button', { class: 'ghost', text: 'Reset layout', onclick: () => {
         if (confirm('Replace this profile\'s layout with the default layout?')) edit(() => (prof().layout = clone(S.defaultLayout)), { now: true, rerender: true });
       } }));
@@ -453,7 +429,7 @@
     if (!sel || /INPUT|SELECT/.test(document.activeElement.tagName)) return;
     const L = prof().layout;
     const obj = sel.kind === 'mouse' ? L.mouse : L.keys[sel.i];
-    const step = e.shiftKey ? 1 : snap;
+    const step = e.shiftKey ? 1 : SNAP;
     const nudge = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
     if (nudge) {
       e.preventDefault();
@@ -556,10 +532,6 @@
       }, { now: true, rerender: true });
     };
     codeInput.onkeydown = (e) => e.key === 'Enter' && addCode(codeInput.value);
-    const style = k.style || {};
-    const setStyle = (key, v) => {
-      k.style = Object.assign({}, k.style, { [key]: v });
-    };
     return card('Key',
       row('Label', label),
       h('div', { class: 'row' }, h('label', { text: 'Key codes' }), chips),
@@ -572,26 +544,18 @@
         h('button', { text: 'Add', onclick: () => addCode(codeInput.value) })),
       toggle('Combo', () => k.combo, (v) => (k.combo = v), { note: 'all codes held', rerender: true }),
       sizeInputs(k),
-      h('details', {},
-        h('summary', { text: 'Colours for this key' }),
-        colorRow('Idle', () => style.idle || resolvedTheme().colors.idle, (v) => setStyle('idle', v)),
-        colorRow('Text', () => style.idleText || resolvedTheme().colors.idleText, (v) => setStyle('idleText', v)),
-        colorRow('Pressed', () => style.pressed || resolvedTheme().colors.pressed, (v) => setStyle('pressed', v)),
-        colorRow('Pressed text', () => style.pressedText || resolvedTheme().colors.pressedText, (v) => setStyle('pressedText', v)),
-        h('button', { class: 'ghost', text: 'Use theme colours', onclick: () => edit(() => delete k.style, { now: true, rerender: true }) })),
       h('div', { class: 'row end' }, h('button', { class: 'danger', text: 'Delete key', onclick: deleteKey })));
   }
 
   function sizeInputs(obj) {
     const f = (key, min) => {
-      const i = h('input', { type: 'number', step: snap, min, value: obj[key] });
+      const i = h('input', { type: 'number', step: SNAP, min, value: obj[key] });
       i.onchange = () => edit(() => (obj[key] = Math.max(min, +i.value || min)), { now: true, rerender: true });
       return h('label', {}, key.toUpperCase(), i);
     };
     return h('div', { class: 'grid4' }, f('x', 0), f('y', 0), f('w', 0.25), f('h', 0.25));
   }
 
-  // Theme -----------------------------------------------------------------------------------
   function renderTheme() {
     const p = prof();
     const t = resolvedTheme();
@@ -641,7 +605,6 @@
     main.append(left);
   }
 
-  // Mouse ------------------------------------------------------------------------------------
   function renderMouse() {
     const m = prof().layout.mouse;
     const mv = m.movement;
@@ -653,7 +616,6 @@
         toggle('M2 (right)', () => b.m2, (v) => (b.m2 = v)),
         toggle('Scroll / middle', () => b.scroll, (v) => (b.scroll = v)),
         toggle('Scroll flash', () => m.wheel, (v) => (m.wheel = v)),
-        toggle('Side buttons', () => b.m4 || b.m5, (v) => { b.m4 = v; b.m5 = v; }),
         toggle('Click counters', () => m.counters, (v) => (m.counters = v), { note: 'memory only' })),
       card('Movement',
         toggle('Show movement', () => mv.show, (v) => (mv.show = v), { rerender: true }),
@@ -669,13 +631,8 @@
     main.append(left);
   }
 
-  // Animation ----------------------------------------------------------------------------------
-  const ANIM_KEYS = ['attackMs', 'minHoldMs', 'releaseMs', 'releaseEase', 'pressScale', 'stiffness', 'damping', 'glow', 'glowMs'];
-  const PRESETS = {
-    smooth: { attackMs: 40, minHoldMs: 60, releaseMs: 240, releaseEase: 'easeOutCubic', pressScale: 0.96, stiffness: 700, damping: 0.7, glow: 0.6, glowMs: 280 },
-    snappy: { attackMs: 10, minHoldMs: 45, releaseMs: 110, releaseEase: 'easeOutQuad', pressScale: 0.95, stiffness: 1500, damping: 0.85, glow: 0.4, glowMs: 160 },
-    instant: { attackMs: 0, minHoldMs: 35, releaseMs: 0, releaseEase: 'linear', pressScale: 1, stiffness: 0, damping: 1, glow: 0, glowMs: 0 }
-  };
+  const PRESETS = GKAnim.PRESETS;
+  const ANIM_KEYS = Object.keys(PRESETS.smooth);
 
   function renderAnimation() {
     const a = prof().animation;
@@ -702,7 +659,6 @@
     main.append(left);
   }
 
-  // Output ---------------------------------------------------------------------------------------
   function renderOutput() {
     const st = S.status;
     const size = GKLayout.outerSize(prof().layout, resolvedTheme());
@@ -756,7 +712,6 @@
     main.append(h('div', { class: 'cols' }, left, right));
   }
 
-  // Games ---------------------------------------------------------------------------------------
   function renderGames() {
     const rules = cfg.gameProfiles;
     const names = Object.keys(cfg.profiles);
@@ -776,7 +731,6 @@
         S.status.gameSwitching === false ? h('p', { class: 'warn', text: 'Needs the Windows raw input module (included in the installer).' }) : null))));
   }
 
-  // ---- boot --------------------------------------------------------------------------------------
   (async () => {
     $('#keyNames').append(...GKKeys.KNOWN.map((n) => h('option', { value: n })));
     S = await gk.getState();

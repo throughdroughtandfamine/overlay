@@ -1,9 +1,5 @@
-// core.js - everything except windows: config + themes + hub + server + input
-// + per-game profile switching. Electron-free, so it runs in tests and the
-// benchmark harness.
-//
-// PRIVACY: input flows input.js -> hub -> server -> local overlay clients and
-// is dropped after each send. Nothing here logs or stores input.
+// Everything except windows: config, themes, hub, server, input and per-game
+// profiles. Electron-free, so tests and benchmarks can run it.
 const path = require('path');
 const { EventEmitter } = require('events');
 const { createConfigStore } = require('./config');
@@ -182,8 +178,7 @@ function createCore({ configDir, createInput = require('./input').createInput })
       apply('hidden');
     },
     isHidden: () => hidden,
-    // Resolves with the next key/button name pressed (one key, on request
-    // from the layout editor), or null after the timeout.
+    // Next key/button name pressed (layout editor "Press a key…"), or null after the timeout.
     captureNext(timeoutMs = 8000) {
       return new Promise((resolve) => {
         const timer = setTimeout(() => {
@@ -201,7 +196,6 @@ function createCore({ configDir, createInput = require('./input').createInput })
     profile,
     theme,
     themes: () => themes,
-    input: () => input,
     status() {
       return Object.assign({ sources: server.obsSourceCount(), motion: input ? input.motionSource() : 'off', capture: input ? input.captureMode() : 'off', gameSwitching: input ? input.hasForeground : false, profile: profileName(), game: gameProfile, configError: store.error(), warnings: store.warnings() }, server.status());
     }

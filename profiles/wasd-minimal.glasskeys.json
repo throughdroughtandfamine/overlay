@@ -73,9 +73,7 @@
         "buttons": {
           "m1": true,
           "m2": true,
-          "scroll": true,
-          "m4": false,
-          "m5": false
+          "scroll": true
         },
         "wheel": true,
         "counters": false,

@@ -86,7 +86,6 @@ html, body {
   font-variant-numeric: tabular-nums;
 }
 
-/* Mouse panel */
 .mp {
   position: absolute;
 }
@@ -164,7 +163,6 @@ html, body {
   top: 0;
 }
 
-/* Scroll wheel chevrons */
 .chev {
   position: absolute;
 }

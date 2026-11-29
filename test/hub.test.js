@@ -143,7 +143,6 @@ test('closing a client stops its timer and drops its batch', () => {
   c.close();
   clock.advance(100);
   assert.strictEqual(out.length, 1);
-  assert.strictEqual(hub.clientCount(), 0);
 });
 
 test('a lost mouse-button release never swallows the next click', () => {

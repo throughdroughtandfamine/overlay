@@ -1,7 +1,5 @@
-// Key code names shared by the main process and the overlay page.
-// Physical names come from input.js (uiohook names, lowercased; sided
-// modifiers as lctrl/rctrl etc.; mouse as m1..m5; wheel as wheelup/wheeldown).
-// Layouts may use an alias ("ctrl") to match either side.
+// Key names shared by main and the overlay page: lowercased uiohook names, sided
+// modifiers (lctrl, rctrl…), m1-m5, wheelup/wheeldown. "ctrl" etc. match either side.
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.GKKeys = factory();
@@ -12,9 +10,6 @@
     alt: ['lalt', 'ralt'],
     meta: ['lmeta', 'rmeta']
   };
-
-  // Momentary codes: they have no "up" event, the overlay pulses them.
-  const PULSES = ['wheelup', 'wheeldown'];
 
   const LABELS = {
     lctrl: 'CTRL', rctrl: 'CTRL', ctrl: 'CTRL',
@@ -50,5 +45,5 @@
     return LABELS[code] || String(code).toUpperCase();
   }
 
-  return { ALIASES, PULSES, KNOWN, expand, defaultLabel };
+  return { ALIASES, KNOWN, expand, defaultLabel };
 });

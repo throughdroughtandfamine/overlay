@@ -1,14 +1,6 @@
-// anim.js - GlassKeys animation core. Pure (no DOM), runs in the browser and
-// in Node (tests, benchmark harness).
-//
-// * Physics runs at a fixed 240 Hz step; render values are interpolated
-//   between the last two steps, so 60/144/240 Hz displays all see the same
-//   motion (delta-time based, never frame-count based).
-// * Input is queued and applied at the start of the next frame. Animation is
-//   never driven by when messages arrive.
-// * frame() returns false once everything has settled: the caller stops
-//   requesting frames (zero CPU while idle, even with a key held down).
-// * No allocations per frame (no GC pauses mid-stream).
+// Animation core, no DOM (runs in the page, tests and benchmarks). Fixed 240 Hz
+// physics with interpolation; input applied at frame boundaries; frame() returns
+// false once everything settled, so the caller can stop requesting frames.
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.GKAnim = factory();
@@ -34,10 +26,10 @@
   };
 
   const MOUSE_DEFAULTS = {
-    style: 'spring', // spring | arrow | trail
+    style: 'spring',
     sensitivity: 1,
     curve: 0.6, // response exponent: <1 boosts slow movement, saturates fast flicks
-    smoothingMs: 35, // EMA time constant for velocity
+    smoothingMs: 35,
     stiffness: 220,
     damping: 1, // damping ratio: 1 = critically damped
     overshoot: false, // multiplies the damping ratio by 0.7 (about 5% bounce)
@@ -69,7 +61,6 @@
     let M = Object.assign({}, MOUSE_DEFAULTS);
     let mouseOn = false;
 
-    // --- key state (struct of arrays, sized by setKeyCount) ---
     let n = 0;
     let down, t0, p0, rel, pr, glowAt, glowFrom, dep, depV, depPrev;
     const out = {
@@ -81,18 +72,16 @@
       trail: new Float64Array(TRAIL_CAP * 3), trailStart: 0, trailCount: 0, trailMs: M.trailMs, now: 0
     };
 
-    // --- queued input (applied at the next frame) ---
     const qType = [];
     const qKey = [];
     let inX = 0, inY = 0, inDt = 0;
 
-    // --- mouse physics ---
     let sampleX = 0, sampleY = 0; // velocity sample of the last frame, px/s
     let vx = 0, vy = 0; // EMA velocity, px/s
     let px = 0, py = 0, pvx = 0, pvy = 0, ppx = 0, ppy = 0; // spring dot (unit disc)
     let ang = 0, angV = 0, angPrev = 0, len = 0, lenV = 0, lenPrev = 0;
 
-    let last = null; // last frame time
+    let last = null;
     let sim = 0; // physics clock
     let acc = 0;
     let trailHead = 0, trailCount = 0;
@@ -158,7 +147,6 @@
     function physicsStep(dtMs) {
       const dt = dtMs / 1000;
       sim += dtMs;
-      // key depress springs
       if (A.depth > 0 && A.stiffness > 0) {
         const k = A.stiffness;
         const c = 2 * A.damping * Math.sqrt(k);
@@ -190,7 +178,6 @@
       const K = M.stiffness;
       const zeta = M.overshoot ? M.damping * 0.7 : M.damping;
       const C = 2 * zeta * Math.sqrt(K);
-      // spring dot
       ppx = px; ppy = py;
       pvx += (K * (tx - px) - C * pvx) * dt;
       pvy += (K * (ty - py) - C * pvy) * dt;
@@ -222,7 +209,6 @@
         len < 1e-3 && Math.abs(lenV) < 1e-2;
     }
 
-    // Advance to frame time t (ms). Returns true while anything is animating.
     function frame(t) {
       let dt = last === null ? STEP_MS : t - last;
       if (dt < 0) dt = 0;
@@ -230,8 +216,8 @@
       last = t;
       if (sim === 0 || t - sim > MAX_FRAME_MS * 2) sim = t - dt; // (re)align after sleep
 
-      // 1. apply queued input, stamped at the previous frame boundary (input
-      //    arrived somewhere in between), so the first frame already shows it.
+      // Input is stamped at the previous frame boundary (it arrived in between),
+      // so the first frame already shows it.
       const tIn = t - dt;
       for (let j = 0; j < qType.length; j++) {
         const i = qKey[j];
@@ -242,7 +228,7 @@
       qType.length = 0;
       qKey.length = 0;
 
-      // 2. mouse: per-frame delta -> velocity sample, held until a physics step consumes it
+      // The frame's mouse delta becomes a velocity sample, held until a physics step uses it.
       inDt += dt;
       acc += dt;
       const steps = Math.floor(acc / STEP_MS);
@@ -257,7 +243,6 @@
       }
       const alpha = acc / STEP_MS;
 
-      // 3. render values
       let active = false;
       for (let i = 0; i < n; i++) {
         const p = pressValue(i, t);
@@ -274,7 +259,7 @@
           // held: animating only during the attack, or while a release is pending (min hold)
           if ((A.attackMs > 0 && t - t0[i] < A.attackMs) || rel[i] !== Infinity) active = true;
         } else if (rel[i] !== -Infinity && t - rel[i] < A.releaseMs) {
-          active = true; // release fade
+          active = true;
         }
         if (!active && A.depth > 0 && A.stiffness > 0 && (dep[i] !== (t < rel[i] ? 1 : 0) || depV[i] !== 0)) active = true;
       }
@@ -292,7 +277,6 @@
         out.dotOpacity = clamp01(0.35 + 0.65 * Math.min(1, Math.hypot(x, y) * 1.4));
         const settled = mouseSettled();
         if (M.style === 'trail') {
-          // drop expired points
           while (trailCount > 0) {
             const oldest = (trailHead - trailCount + TRAIL_CAP) % TRAIL_CAP;
             if (t - out.trail[oldest * 3 + 2] <= M.trailMs) break;
@@ -348,5 +332,5 @@
     };
   }
 
-  return { createEngine, PRESETS, MOUSE_DEFAULTS, EASE, STEP_MS, resolveAnimation };
+  return { createEngine, PRESETS };
 });

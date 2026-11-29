@@ -1,6 +1,5 @@
-// overlay-window.js - optional on-screen overlay: transparent, frameless,
-// always on top, click-through. Draggable only in edit mode. Its position is
-// remembered per monitor. It loads the same page OBS loads.
+// Optional on-screen overlay: transparent, always on top, click-through except in
+// edit mode, position remembered per monitor. Loads the same page OBS loads.
 const { BrowserWindow, screen } = require('electron');
 const GKLayout = require('../shared/layout');
 
@@ -121,7 +120,7 @@ function createOverlayWindow(core) {
     applyMouseMode();
   }
 
-  return { sync, destroy, exists: () => win !== null };
+  return { sync, destroy };
 }
 
 module.exports = { createOverlayWindow };

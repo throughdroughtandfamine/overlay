@@ -1,7 +1,5 @@
-// Schema-driven config normalizer. Walks config.schema.json and returns a
-// clean copy: missing values get the schema default, numbers are clamped to
-// their range, wrong types and unknown keys are dropped. Every fix is reported
-// as a warning (shown in Settings), so a typo never crashes the overlay.
+// Walks config.schema.json: fills defaults, clamps ranges, drops wrong types and
+// unknown keys, and reports each fix as a warning so a typo never breaks the overlay.
 const SCHEMA = require('../config.schema.json');
 
 const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));

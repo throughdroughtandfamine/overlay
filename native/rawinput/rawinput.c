@@ -1,21 +1,7 @@
-// rawinput.c - GlassKeys raw mouse motion + foreground process lookup.
-//
-// Adapted from KeyCast's native/rawinput/rawinput.c (GPL-3.0-or-later,
-// https://github.com/yzRobo/KeyCast). Changes for GlassKeys, 2026-11:
-//   * N-API is resolved at runtime from the host executable, so the module
-//     cross-compiles with mingw and needs no import library (no MSVC needed).
-//   * Wake-on-motion: instead of JS polling on a timer, the raw input thread
-//     notifies JS once when motion arrives after a read. Idle = zero wakeups.
-//   * foregroundProcess(): name of the focused window's executable, for
-//     per-game profile switching.
-//   * Optional keyboard + mouse button + wheel capture through Raw Input, so
-//     Windows needs no low-level hooks (nothing is added to the system input
-//     path) and mouse moves never cross into JavaScript.
-//
-// PRIVACY: relative motion is summed into two integers and reset on every
-// read (absolute packets are ignored). Key/button/wheel transitions go into a
-// small queue that JS drains within one frame; nothing is kept after a drain,
-// written anywhere, or logged.
+// Raw Input for GlassKeys: mouse motion, keys, buttons and wheel without hooks,
+// plus the foreground process name. Adapted from KeyCast (GPL-3.0-or-later,
+// https://github.com/yzRobo/KeyCast), changed for GlassKeys in 2026-11.
+// N-API is resolved at runtime, so mingw builds it without node.lib.
 
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -25,7 +11,6 @@
 #include <js_native_api_types.h>
 #include <node_api_types.h>
 
-// ---- Runtime-resolved N-API --------------------------------------------------
 #ifndef NAPI_AUTO_LENGTH
 #define NAPI_AUTO_LENGTH SIZE_MAX
 #endif
@@ -66,7 +51,6 @@ static int ResolveNapi(void) {
   return 0;
 }
 
-// ---- Raw input thread ----------------------------------------------------------
 static HANDLE g_thread = NULL;
 static DWORD g_threadId = 0;
 static HWND g_hwnd = NULL;
@@ -176,7 +160,6 @@ static DWORD WINAPI ThreadProc(LPVOID param) {
     SetEvent(g_ready);
     return 0;
   }
-  // Message-only window: invisible, never focused, exists only as the sink.
   HWND hwnd = CreateWindowExW(0, CLASS_NAME, L"", 0, 0, 0, 0, 0, HWND_MESSAGE, NULL, inst, NULL);
   if (!hwnd) {
     SetEvent(g_ready);
@@ -339,7 +322,6 @@ static napi_value Drain(napi_env env, napi_callback_info info) {
   return arr;
 }
 
-// setMotion(bool): accumulate/notify motion only while the indicator is shown.
 static napi_value SetMotion(napi_env env, napi_callback_info info) {
   size_t argc = 1;
   napi_value argv[1];

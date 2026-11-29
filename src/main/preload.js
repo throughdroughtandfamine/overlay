@@ -1,6 +1,4 @@
-// preload.js - the settings window's only bridge to the main process.
-// Moves settings and status. There is no method that reads input history
-// (none exists); captureKey returns one key name, once, on request.
+// The settings window's only bridge to main: settings and status, plus one-key capture on request.
 const { contextBridge, ipcRenderer } = require('electron');
 
 const call = (ch) => (...args) => ipcRenderer.invoke(ch, ...args);

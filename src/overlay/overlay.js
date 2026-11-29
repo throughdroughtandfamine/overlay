@@ -1,10 +1,5 @@
-// overlay.js - GlassKeys overlay page (OBS Browser Source, on-screen window,
-// settings preview). Receives input over the local WebSocket, feeds the
-// animation engine, and writes only transform/opacity to the DOM.
-//
-// PRIVACY: input messages update in-memory animation state and are dropped.
-// Nothing is stored (no localStorage, no cookies, no network besides the
-// local socket this page was served from).
+// Overlay page (OBS Browser Source, on-screen window, settings preview): feeds
+// local WebSocket input to the animation engine; writes only transform/opacity.
 (function () {
   'use strict';
   const qs = new URLSearchParams(location.search);
@@ -14,7 +9,6 @@
   const engine = GKAnim.createEngine();
   const out = engine.out;
 
-  // --- built state (rebuilt on every config message) ---
   let els = []; // per engine index: { inner, on, glow, cnt, count }
   let defs = []; // per engine index: { groups: [[names]], combo, isDown }
   let codeMap = new Map(); // physical name -> [engine index, ...]
@@ -25,7 +19,6 @@
   let lastDot = '', lastArrow = '';
   let trailDrawn = false;
 
-  // --- frame loop state ---
   let raf = 0;
   let measureFrames = 0;
   const intervals = new Float64Array(48);
@@ -34,7 +27,7 @@
   let reportedHz = 0;
   let socket = null;
 
-  // Optional benchmark instrumentation (?bench=1). Preallocated, no input data.
+  // ?bench=1: frame timings for tools/bench/browser.js.
   const bench = qs.has('bench') ? { ts: new Float64Array(20000), work: new Float64Array(20000), n: 0 } : null;
 
   function cssVars(theme) {
@@ -134,7 +127,6 @@
       const base = el('div', 'k-base', inner);
       const glow = el('div', 'k-glow', inner);
       const on = el('div', 'k-on', inner);
-      if (it.style) applyKeyStyle(k, it.style);
       if (it.kind === 'scroll') {
         el('div', 'scroll-wheel', base);
         el('div', 'scroll-wheel', on);
@@ -166,12 +158,6 @@
     applyHeld();
     document.body.classList.toggle('edit', Boolean(msg.edit) && role === 'window');
     measure();
-  }
-
-  // Per-key style overrides (layout "style" object): colours only.
-  function applyKeyStyle(k, s) {
-    const map = { idle: '--idle', idleBorder: '--idle-border', idleText: '--idle-text', pressed: '--press', pressedText: '--press-text', glow: '--glow' };
-    for (const key of Object.keys(map)) if (typeof s[key] === 'string') k.style.setProperty(map[key], s[key]);
   }
 
   function buildMovement(panelEl, panel, movement, theme) {
@@ -208,7 +194,6 @@
     }
   }
 
-  // --- input handling ---------------------------------------------------------
   function heldNow(i) {
     const d = defs[i];
     const anyHeld = (names) => names.some((n) => held.has(n));
@@ -273,7 +258,6 @@
     }
   }
 
-  // --- render ---------------------------------------------------------------
   function write() {
     const n = els.length;
     for (let i = 0; i < n; i++) {
@@ -400,7 +384,6 @@
     }
   }
 
-  // --- connection -------------------------------------------------------------
   function send(obj) {
     if (socket && socket.readyState === 1) socket.send(JSON.stringify(obj));
   }
@@ -439,5 +422,5 @@
       onMessage
     };
   }
-  if (!qs.has('offline')) connect();
+  connect();
 })();

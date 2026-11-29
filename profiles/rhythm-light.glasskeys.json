@@ -40,9 +40,7 @@
         "buttons": {
           "m1": true,
           "m2": true,
-          "scroll": false,
-          "m4": false,
-          "m5": false
+          "scroll": false
         },
         "wheel": false,
         "counters": true,

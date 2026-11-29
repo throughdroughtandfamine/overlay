@@ -1,6 +1,5 @@
 node_modules/
 dist/
-native/rawinput/build/
 config.json
 *.log
 # Reference codebases (cloned for study, not part of this project)

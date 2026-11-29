@@ -1,15 +1,6 @@
-// hub.js - coalesces input into at most one message per client frame.
-//
-// Each connected overlay reports its display refresh rate; its batch is sent
-// at most once per frame of that rate. The first event after a quiet period is
-// sent immediately (no added latency). Mouse motion is read from input.js only
-// when a client is about to send, so a 1000 Hz mouse costs one read per frame.
-//
-// PRIVACY: a batch lives for at most one frame and is cleared when sent. Only
-// keys listed in the active layout are forwarded (setFilter), so typing that
-// the overlay does not display never leaves the main process. `down` holds the
-// keys currently held (current state, needed to drop OS auto-repeat), never a
-// history.
+// Coalesces input into at most one message per client frame (each overlay reports
+// its refresh rate); the first event after a quiet period goes out at once.
+// Only keys the layout shows are forwarded, and a batch is dropped once sent.
 
 const MAX_BATCH = 256;
 const DEFAULT_HZ = 60;
@@ -122,8 +113,7 @@ function createHub({ readMotion, now = () => performance.now(), timers = { setTi
           clients.delete(c);
         }
       };
-    },
-    clientCount: () => clients.size
+    }
   };
 }
 

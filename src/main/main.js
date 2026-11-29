@@ -1,9 +1,5 @@
-// main.js - GlassKeys Electron entry point: tray, hotkeys, settings window,
-// optional overlay window, around the Electron-free core.
-//
-// PRIVACY: no telemetry, no update checks, no outbound connections. Input goes
-// only to local overlay clients (see core.js). The only files written are the
-// config (config.js) and profiles the user explicitly exports.
+// Electron entry: tray, hotkeys, settings window and optional overlay window
+// around core.js. No telemetry, no update checks, no outbound connections.
 const path = require('path');
 const { app, BrowserWindow, Tray, Menu, nativeImage, globalShortcut } = require('electron');
 const { createCore } = require('./core');
@@ -16,8 +12,7 @@ const FIREWALL_SCRIPT = app.isPackaged
   ? path.join(process.resourcesPath, 'app.asar.unpacked', 'scripts', 'fix-firewall.ps1')
   : path.join(ROOT, 'scripts', 'fix-firewall.ps1');
 
-// GLASSKEYS_CONFIG_DIR moves everything (config and Chromium's own profile
-// data) to one folder: used by tests, also handy for a portable setup.
+// Tests point GLASSKEYS_CONFIG_DIR at a temp folder (config and Chromium data).
 if (process.env.GLASSKEYS_CONFIG_DIR) app.setPath('userData', process.env.GLASSKEYS_CONFIG_DIR);
 
 if (!app.requestSingleInstanceLock()) {

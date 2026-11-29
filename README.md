@@ -74,14 +74,14 @@ Change them in **Settings → Output → Hotkeys** (Electron accelerator syntax,
 
 | Settings tab | What's there |
 |---|---|
-| **Layout** | Drag keys on a snap grid (¼, ½ or 1 key unit) and drag the corner to resize. *Press a key…* assigns any key or mouse button. Add keys, combos (e.g. Ctrl+C) and per-key colours. Arrow keys nudge, Delete removes, Ctrl+D duplicates. |
+| **Layout** | Drag keys on a ¼-key snap grid and drag the corner to resize. *Press a key…* assigns any key or mouse button. Add keys and combos (e.g. Ctrl+C). Arrow keys nudge, Delete removes, Ctrl+D duplicates. |
 | **Theme** | Theme, key size, gap, corner radius, scale, opacity, border, font, label size, colours, glass blur. Includes a live preview. |
-| **Mouse** | Panel buttons (M1, M2, scroll/middle, side buttons), scroll flash, click counters, movement style and tuning, with a live preview that responds to your real input. |
+| **Mouse** | Panel buttons (M1, M2, scroll/middle), scroll flash, click counters, movement style and tuning, with a live preview that responds to your real input. |
 | **Animation** | Presets **Smooth / Snappy / Instant**, plus fade-in, minimum visible time, release fade and easing, press scale, spring stiffness and damping, glow. |
 | **Output** | OBS URL, port, LAN access, on-screen window, input capture mode, hotkeys, status, config files. |
 | **Games** | Per-game profiles: `cs2.exe → CS2` switches automatically while that game is focused. |
 
-A **live preview of the real overlay** is docked at the bottom of every tab. It responds to your actual keys, clicks and mouse movement, so you can see it working before you go live. Switch its background between Dark, Light and Checker, or hide it.
+A **live preview of the real overlay** is docked at the bottom of every tab. It responds to your actual keys, clicks and mouse movement, so you can see it working before you go live.
 
 Every change applies live, to OBS too, with no restart.
 
@@ -100,8 +100,8 @@ All settings live in one human-readable file: `%APPDATA%\GlassKeys\config.json` 
 | `gameProfiles` | `[]` | `[{ "process": "cs2.exe", "profile": "CS2" }]` |
 | `profiles.<name>.theme` | `"glass-dark"` | Theme file name |
 | `profiles.<name>.themeOverrides` | `{}` | Any theme field (see below), e.g. `{ "keySize": 64, "colors": { "pressed": "#ff4d6d" } }` |
-| `profiles.<name>.layout.keys[]` | 13 keys | `{ "label", "codes": ["w"], "x", "y", "w", "h", "combo", "style" }`, positions in key units |
-| `profiles.<name>.layout.mouse` | right of keys | `{ "show", "x", "y", "w", "h", "buttons": { "m1", "m2", "scroll", "m4", "m5" }, "wheel", "counters", "movement" }` |
+| `profiles.<name>.layout.keys[]` | 13 keys | `{ "label", "codes": ["w"], "x", "y", "w", "h", "combo" }`, positions in key units |
+| `profiles.<name>.layout.mouse` | right of keys | `{ "show", "x", "y", "w", "h", "buttons": { "m1", "m2", "scroll" }, "wheel", "counters", "movement" }` |
 | `…mouse.movement` | spring | `style` (`spring`/`arrow`/`trail`), `sensitivity` (0.1–5), `curve` (0.2–1.5), `smoothingMs`, `stiffness`, `damping` (1 = critically damped), `overshoot`, `trailMs` |
 | `profiles.<name>.animation` | `{ "preset": "smooth" }` | `preset` (`smooth`/`snappy`/`instant`) plus optional `attackMs`, `minHoldMs`, `releaseMs`, `releaseEase`, `pressScale`, `stiffness`, `damping`, `glow`, `glowMs` |
 
@@ -209,7 +209,7 @@ npm run bench
 
 `npm run bench` needs Playwright with Chromium (`npm i -g playwright`, then `npx playwright install chromium`). The scripts in `tools/e2e/` drive the real app on Linux under Xvfb with xdotool.
 
-The native module (`native/rawinput`, Raw Input plus foreground-app lookup) resolves N-API at runtime, so one prebuilt binary works with any Electron or Node version. To rebuild it, run `npm run build-native` (Windows, VS Build Tools) or `npm run build-native:mingw` (Linux or WSL with mingw-w64).
+The native module (`native/rawinput`, Raw Input plus foreground-app lookup) resolves N-API at runtime, so one prebuilt binary works with any Electron or Node version. To rebuild it, run `npm run build-native` (Linux or WSL with mingw-w64).
 
 ```
 src/main/      input.js (capture) → hub.js (≤1 message per client frame) → server.js (HTTP+WS)

@@ -10,8 +10,7 @@
     "start": "electron .",
     "test": "node --test test/*.test.js",
     "bench": "node tools/bench/sim.js && node tools/bench/browser.js",
-    "build-native": "node-gyp rebuild -C native/rawinput",
-    "build-native:mingw": "sh native/rawinput/build-mingw.sh",
+    "build-native": "sh native/rawinput/build-mingw.sh",
     "dist": "electron-builder --win --x64",
     "make-icon": "node tools/make-icon.js"
   },
@@ -36,7 +35,6 @@
       "src/**/*",
       "scripts/**/*",
       "native/rawinput/prebuilt/**/*",
-      "native/rawinput/build/Release/rawinput.node",
       "LICENSE",
       "NOTICE.md",
       "package.json",
@@ -46,7 +44,6 @@
     ],
     "asarUnpack": [
       "scripts/**",
-      "native/**/*.node",
       "**/*.node"
     ],
     "npmRebuild": false,

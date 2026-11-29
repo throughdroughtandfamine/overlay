@@ -1,8 +1,4 @@
-// config.js - the one human-readable JSON config, hot-reloaded.
-//
-// PRIVACY: this is the only module that writes files, and it writes settings
-// only (config.json, a copy of the schema, exported profiles the user asked
-// for). It never receives input data.
+// The one JSON config: atomic saves and hot reload. Writes settings only, never input.
 const fs = require('fs');
 const path = require('path');
 const { normalize } = require('./schema');
@@ -149,7 +145,7 @@ function createConfigStore({ dir, onChange = () => {}, onError = () => {} }) {
   };
 }
 
-// ---- profile helpers (pure: take a config, return a new one) ----------------
+// Profile helpers: take a config, return a new one.
 
 function uniqueName(config, wanted) {
   const base = String(wanted || 'Profile').trim() || 'Profile';
@@ -203,4 +199,4 @@ function importProfile(config, data, fallbackName) {
   return { config: c, name, warnings };
 }
 
-module.exports = { createConfigStore, clean, createProfile, renameProfile, deleteProfile, exportProfile, importProfile, uniqueName };
+module.exports = { createConfigStore, clean, createProfile, renameProfile, deleteProfile, exportProfile, importProfile };
