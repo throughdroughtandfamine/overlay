@@ -1,0 +1,39 @@
+name: Windows build
+
+on:
+  push:
+    paths-ignore: ['**.md', 'docs/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GlassKeys-windows
+          path: dist/*.exe
+      # One rolling release so the download link never changes.
+      - name: Publish to the "latest" release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest --cleanup-tag --yes || true
+          gh release create latest dist/*.exe --target "$GITHUB_SHA" --prerelease \
+            --title "GlassKeys (latest build)" \
+            --notes "Built from ${GITHUB_SHA::7} on ${GITHUB_REF_NAME}. Unsigned: if SmartScreen warns, choose More info > Run anyway."
+      # Checks after publishing, so a failure here never withholds the download.
+      - name: Smoke-test the raw input module on real Windows
+        run: node -e "const r=require('./native/rawinput/prebuilt/win32-x64/rawinput.node'); console.log('exports', Object.keys(r).join(',')); console.log('start', r.start(()=>{}, true)); console.log('foreground', r.foregroundProcess()); r.stop()"
+      - run: npm test
