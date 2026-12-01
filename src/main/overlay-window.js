@@ -1,6 +1,5 @@
-// Optional on-screen overlay, position remembered per monitor; loads the page OBS loads.
-// No key colour: transparent, always on top, click-through except in edit mode.
-// Key colour: a normal solid-colour window for OBS Window Capture + Color Key.
+// Optional on-screen overlay: transparent, always on top, click-through except in
+// edit mode, position remembered per monitor. Loads the same page OBS loads.
 const { BrowserWindow, screen } = require('electron');
 const GKLayout = require('../shared/layout');
 
@@ -12,7 +11,6 @@ function displayKey(d) {
 function createOverlayWindow(core) {
   let win = null;
   let saveTimer = null;
-  let builtFor = null; // key colour the window was created with (transparency is fixed at creation)
   let loadedPort = null;
 
   const cfg = () => core.store.get().overlayWindow;
@@ -52,7 +50,7 @@ function createOverlayWindow(core) {
   }
 
   function applyMouseMode() {
-    if (!win || builtFor) return;
+    if (!win) return;
     const editing = core.isEdit();
     win.setIgnoreMouseEvents(!editing && cfg().clickThrough, { forward: false });
     win.setFocusable(editing);
@@ -61,26 +59,24 @@ function createOverlayWindow(core) {
   function create() {
     const sz = size();
     const pos = initialPosition(sz);
-    const key = core.keyColor();
-    builtFor = key;
     win = new BrowserWindow({
       x: pos.x,
       y: pos.y,
       width: sz.width,
       height: sz.height,
-      transparent: !key,
+      transparent: true,
       frame: false,
       resizable: false,
       maximizable: false,
       minimizable: false,
       fullscreenable: false,
-      skipTaskbar: !key, // OBS Window Capture only lists taskbar windows
-      focusable: Boolean(key),
+      skipTaskbar: true,
+      focusable: false,
       hasShadow: false,
       show: false,
-      alwaysOnTop: !key,
-      backgroundColor: key || '#00000000',
-      title: key ? 'GlassKeys Capture' : 'GlassKeys Overlay',
+      alwaysOnTop: true,
+      backgroundColor: '#00000000',
+      title: 'GlassKeys Overlay',
       webPreferences: {
         backgroundThrottling: false, // never throttle rAF: the window is never focused
         contextIsolation: true,
@@ -89,8 +85,7 @@ function createOverlayWindow(core) {
         spellcheck: false
       }
     });
-    if (!key) win.setAlwaysOnTop(true, 'screen-saver');
-    win.on('page-title-updated', (e) => e.preventDefault()); // keep the title OBS was pointed at
+    win.setAlwaysOnTop(true, 'screen-saver');
     win.webContents.on('will-navigate', (e) => e.preventDefault());
     win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     win.on('moved', () => {
@@ -115,7 +110,7 @@ function createOverlayWindow(core) {
   function sync() {
     const wanted = cfg().enabled && core.server.status().listening;
     if (!wanted) return destroy();
-    if (win && (builtFor !== core.keyColor() || loadedPort !== core.server.status().port)) destroy(); // new port: reload
+    if (win && loadedPort !== core.server.status().port) destroy(); // new port: reload
     if (!win) return create();
     const sz = size();
     const [w, h] = win.getSize();
@@ -123,7 +118,7 @@ function createOverlayWindow(core) {
       const [x, y] = win.getPosition();
       win.setBounds({ x, y, width: sz.width, height: sz.height });
     }
-    if (core.isHidden() && !builtFor) win.hide(); // a capture window stays; the page hides the keys
+    if (core.isHidden()) win.hide();
     else if (!win.isVisible()) win.showInactive();
     applyMouseMode();
   }

@@ -44,15 +44,9 @@ function createCore({ configDir, createInput = require('./input').createInput })
     return resolveTheme(themes, p.theme, p.themeOverrides);
   }
 
-  // '' = transparent overlay window; '#rrggbb' = solid colour-key window.
-  function keyColor() {
-    const k = store.get().overlayWindow.keyColor;
-    return /^#[0-9a-f]{6}$/i.test(k) ? k : '';
-  }
-
   function configMessage() {
     const p = profile();
-    return { t: 'config', name: profileName(), profile: { layout: p.layout, animation: p.animation }, theme: theme(), edit, hidden, keyColor: keyColor() };
+    return { t: 'config', name: profileName(), profile: { layout: p.layout, animation: p.animation }, theme: theme(), edit, hidden };
   }
 
   const server = createServer({ srcDir: SRC_DIR, hub, getConfigMessage: configMessage });
@@ -176,7 +170,6 @@ function createCore({ configDir, createInput = require('./input').createInput })
     saveQuiet(next) {
       return store.save(next);
     },
-    keyColor,
     setEdit(on) {
       edit = Boolean(on);
       server.broadcastConfig();

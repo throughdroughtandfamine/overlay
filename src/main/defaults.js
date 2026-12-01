@@ -14,7 +14,8 @@ function defaultLayout() {
     ],
     mouse: {
       show: true,
-      x: 5.5, y: 0, w: 2.6, h: 3,
+      shape: 'mouse',
+      x: 5.5, y: 0, w: 2.2, h: 3,
       buttons: { m1: true, m2: true, scroll: true },
       wheel: true,
       counters: false,
@@ -49,7 +50,7 @@ function defaultConfig() {
     activeProfile: 'Default',
     server: { port: 8766, lan: false },
     input: { capture: 'auto' },
-    overlayWindow: { enabled: false, clickThrough: true, keyColor: '', positions: {} },
+    overlayWindow: { enabled: false, clickThrough: true, positions: {} },
     hotkeys: { toggleEdit: 'CommandOrControl+Alt+Shift+E', toggleOverlay: 'CommandOrControl+Alt+Shift+H' },
     gameProfiles: [],
     profiles: { Default: defaultProfile() }

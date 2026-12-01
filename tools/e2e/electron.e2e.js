@@ -1,13 +1,13 @@
 // Linux dev check (Xvfb + xdotool + Playwright): drives the real Electron app.
 // Run: xvfb-run -a node tools/e2e/<file> <screenshot-prefix>
 // Drives the real GlassKeys Electron app: settings window, overlay window,
-// live config, key capture, tabs. Screenshots go to argv[2].
+// live config, key capture, tabs. Screenshots go to argv[2] (default: the temp folder).
 const { _electron: electron } = require('playwright');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { execSync } = require('child_process');
-const OUT = process.argv[2];
+const OUT = process.argv[2] || path.join(os.tmpdir(), 'glasskeys-e2e'); // screenshot prefix
 const ROOT = path.join(__dirname, '..', '..');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 (async () => {

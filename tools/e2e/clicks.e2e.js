@@ -63,17 +63,20 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     }
   }
 
-  // Setup: capture method both ways; Look: a theme tile and the See-through slider.
-  await win.click('.side >> text=Setup');
+  // Idle fade survives a preset change.
+  await win.click('.side >> text=Animation');
   await sleep(400);
-  await win.locator('.method:not(.sel)').click();
+  const fade = win.locator('main .row', { hasText: 'Fade after' }).locator('input[type=number]');
+  await fade.fill('5');
+  await fade.press('Tab');
+  await sleep(500);
+  await win.locator('main .seg button:not(.on)', { hasText: 'Snappy' }).click();
   await sleep(500);
   checked++;
-  if (JSON.parse(read()).overlayWindow.keyColor !== '#00ff00') failures.push('Setup > Window Capture + Color Key');
-  await win.locator('.method:not(.sel)').click();
-  await sleep(500);
-  checked++;
-  if (JSON.parse(read()).overlayWindow.keyColor !== '') failures.push('Setup > back to Browser Source');
+  const anim = JSON.parse(read()).profiles.Default.animation;
+  if (anim.idleFadeSec !== 5 || anim.preset !== 'snappy') failures.push('Animation > idle fade kept across presets');
+
+  // Look: a theme tile and the See-through slider.
   await win.click('.side >> text=Look');
   await sleep(400);
   await win.locator('.tile:not(.sel)').first().click();

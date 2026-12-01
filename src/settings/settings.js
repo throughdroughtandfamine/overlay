@@ -228,7 +228,7 @@
 
   function slider(label, get, set, min, max, step) {
     const val = h('input', { type: 'number', class: 'val', min, max, step, value: round(get(), step) });
-    const r = h('input', { type: 'range', min, max, step, value: get() });
+    const r = rangeFill(h('input', { type: 'range', min, max, step, value: get() }));
     r.oninput = () => {
       val.value = round(+r.value, step);
       edit(() => set(+r.value));
@@ -236,11 +236,19 @@
     val.onchange = () => {
       const v = Math.min(max, Math.max(min, +val.value));
       r.value = v;
+      rangeFill(r);
       val.value = round(v, step);
       edit(() => set(v));
     };
     return row(label, r, val);
   }
+
+  // Track fill up to the thumb (CSS --p); a document listener keeps it current while dragging.
+  function rangeFill(r) {
+    r.style.setProperty('--p', ((r.value - r.min) / (r.max - r.min)) * 100 + '%');
+    return r;
+  }
+  document.addEventListener('input', (e) => e.target.type === 'range' && rangeFill(e.target));
 
   function round(v, step) {
     const d = String(step).includes('.') ? String(step).split('.')[1].length : 0;
@@ -286,7 +294,7 @@
   function colorRow(label, get, set) {
     const c = parseColor(get());
     const pick = h('input', { type: 'color', value: c.hex });
-    const alpha = h('input', { type: 'range', min: 0, max: 1, step: 0.01, value: c.a, title: 'Opacity' });
+    const alpha = rangeFill(h('input', { type: 'range', min: 0, max: 1, step: 0.01, value: c.a, title: 'Opacity' }));
     const text = h('input', { type: 'text', value: get() });
     const apply = () => {
       const v = toCss(pick.value, +alpha.value);
@@ -299,6 +307,7 @@
       const p = parseColor(text.value);
       pick.value = p.hex;
       alpha.value = p.a;
+      rangeFill(alpha);
       edit(() => set(text.value.trim()));
     };
     return row(label, h('div', { class: 'color' }, pick, alpha, text));
@@ -369,7 +378,7 @@
     });
     if (L.mouse.show) {
       const m = L.mouse;
-      const e = h('div', { class: 'ek mouse' + (sel && sel.kind === 'mouse' ? ' sel' : ''), text: 'MOUSE' }, h('div', { class: 'h' }));
+      const e = h('div', { class: 'ek mouse' + (m.shape === 'panel' ? '' : ' shaped') + (sel && sel.kind === 'mouse' ? ' sel' : ''), text: 'MOUSE' }, h('div', { class: 'h' }));
       place(e, m);
       e.dataset.mouse = '1';
       editor.append(e);
@@ -554,13 +563,13 @@
     if (!sel) {
       return card('Layout', h('p', { text: 'Select a key to edit it, or add one.' }),
         h('p', { text: `${L.keys.length} keys in this layout.` }),
-        toggle('Mouse panel', () => L.mouse.show, (v) => (L.mouse.show = v), { rerender: true }));
+        toggle('Mouse', () => L.mouse.show, (v) => (L.mouse.show = v), { rerender: true }));
     }
     if (sel.kind === 'mouse') {
-      return card('Mouse panel',
+      return card('Mouse',
         sizeInputs(L.mouse),
         h('p', { text: 'Buttons, scroll and movement style are in the Mouse tab.' }),
-        h('button', { text: 'Hide mouse panel', onclick: () => edit(() => { L.mouse.show = false; sel = null; }, { now: true, rerender: true }) }));
+        h('button', { text: 'Hide mouse', onclick: () => edit(() => { L.mouse.show = false; sel = null; }, { now: true, rerender: true }) }));
     }
     const k = L.keys[sel.i];
     const label = h('input', { id: 'inspLabel', value: k.label });
@@ -677,7 +686,7 @@
           colorRow('Pressed', () => t.colors.pressed, setC('pressed')),
           colorRow('Pressed text', () => t.colors.pressedText, setC('pressedText')),
           colorRow('Glow', () => t.colors.glow, setC('glow')),
-          colorRow('Mouse panel', () => t.colors.panel, setC('panel')),
+          colorRow('Mouse body', () => t.colors.panel, setC('panel')),
           colorRow('Indicator', () => t.colors.indicator, setC('indicator')),
           toggle('Background blur', () => t.blur, setO('blur'), { note: 'only blurs content inside the overlay' }),
           slider('Blur amount', () => t.blurPx, setO('blurPx'), 0, 30, 1)),
@@ -691,8 +700,9 @@
     const mv = m.movement;
     const b = m.buttons;
     const left = h('div', { class: 'cards' },
-      card('Panel',
-        toggle('Show mouse panel', () => m.show, (v) => (m.show = v), { rerender: true }),
+      card('Mouse',
+        toggle('Show mouse', () => m.show, (v) => (m.show = v), { rerender: true }),
+        h('div', { class: 'row' }, h('label', { text: 'Shape' }), seg([['mouse', 'Mouse'], ['panel', 'Panel']], m.shape, (v) => edit(() => (m.shape = v), { now: true, rerender: true }))),
         toggle('M1 (left)', () => b.m1, (v) => (b.m1 = v)),
         toggle('M2 (right)', () => b.m2, (v) => (b.m2 = v)),
         toggle('Scroll / middle', () => b.scroll, (v) => (b.scroll = v)),
@@ -719,17 +729,27 @@
   const PRESETS = GKAnim.PRESETS;
   const ANIM_KEYS = Object.keys(PRESETS.smooth);
 
+  // Switching preset drops the per-value tweaks but keeps the idle fade.
+  function toPreset(p) {
+    const a = prof().animation;
+    for (const k of ANIM_KEYS) delete a[k];
+    a.preset = p;
+  }
+
   function renderAnimation() {
     const a = prof().animation;
     const v = (k) => (a[k] !== undefined ? a[k] : PRESETS[a.preset][k]);
     const set = (k) => (x) => (a[k] = x);
     const custom = ANIM_KEYS.some((k) => a[k] !== undefined);
-    const left = h('div', { class: 'cards' },
+    const idle = card('Idle fade',
+      slider('Fade after (s)', () => a.idleFadeSec || 0, set('idleFadeSec'), 0, 60, 1),
+      slider('Faded opacity', () => a.idleOpacity ?? 0.25, set('idleOpacity'), 0, 1, 0.05),
+      h('p', { text: 'Dims the overlay when you stop pressing keys and lights it up again on the next input. 0 seconds keeps it always on.' }));
+    main.append(h('div', { class: 'cards' }, h('div', { class: 'stack' },
       card('Preset',
-        h('div', { class: 'row' }, seg([['smooth', 'Smooth'], ['snappy', 'Snappy'], ['instant', 'Instant']], a.preset, (p) => edit(() => {
-          prof().animation = { preset: p };
-        }, { now: true, rerender: true }))),
-        h('p', { text: custom ? 'Preset with your adjustments below.' : 'Instant turns all animation off (keys still stay lit for a minimum time so taps are visible).' })),
+        h('div', { class: 'row' }, seg([['smooth', 'Smooth'], ['snappy', 'Snappy'], ['instant', 'Instant']], a.preset, (p) => edit(() => toPreset(p), { now: true, rerender: true }))),
+        h('p', { text: custom ? 'Preset with your adjustments.' : 'Instant turns all animation off (keys still stay lit for a minimum time so taps are visible).' })),
+      idle),
       card('Key press',
         slider('Fade in (ms)', () => v('attackMs'), set('attackMs'), 0, 300, 1),
         slider('Min visible (ms)', () => v('minHoldMs'), set('minHoldMs'), 0, 300, 1),
@@ -740,8 +760,7 @@
         slider('Spring damping', () => v('damping'), set('damping'), 0.1, 2, 0.05),
         slider('Glow', () => v('glow'), set('glow'), 0, 1, 0.05),
         slider('Glow length (ms)', () => v('glowMs'), set('glowMs'), 0, 1500, 10),
-        custom ? h('div', { class: 'row end' }, h('button', { class: 'ghost', text: 'Back to preset', onclick: () => edit(() => (prof().animation = { preset: a.preset }), { now: true, rerender: true }) })) : null));
-    main.append(left);
+        custom ? h('div', { class: 'row end' }, h('button', { class: 'ghost', text: 'Back to preset', onclick: () => edit(() => toPreset(a.preset), { now: true, rerender: true }) })) : null)));
   }
 
   function copyRow(text) {
@@ -755,55 +774,29 @@
   function renderSetup() {
     const st = S.status;
     const ow = cfg.overlayWindow;
-    const method = ow.enabled && ow.keyColor ? 'key' : 'browser';
     const size = GKLayout.outerSize(prof().layout, resolvedTheme());
-    const pick = (m) => edit(() => {
-      if (m === 'key') {
-        ow.enabled = true;
-        ow.keyColor = ow.keyColor || '#00ff00';
-      } else {
-        if (method === 'key') ow.enabled = false; // that window was only the capture source
-        ow.keyColor = '';
-      }
-    }, { now: true, rerender: true });
-    const tile = (m, title, sub, badge) => h('button', { class: 'method' + (method === m ? ' sel' : ''), onclick: () => pick(m) },
-      h('span', { class: 'mtitle' }, title, badge ? h('em', { text: badge }) : null), h('span', { class: 'msub', text: sub }));
     const connected = st.sources > 0;
-
-    const browserSteps = card('Add it to OBS',
-      steps(
-        ['In OBS: ', h('b', { text: 'Sources → + → Browser' }), ', then OK.'],
-        ['Paste this URL:', copyRow(S.urls.local)],
-        ['Width ', h('b', { text: String(size.width) }), ' and height ', h('b', { text: String(size.height) }), '. Any size works: the overlay fills it and stays sharp.'],
-        ['Leave "Shutdown source when not visible" off. That is it: the background is transparent.']));
-    const keyColor = h('input', { type: 'color', value: ow.keyColor || '#00ff00' });
-    keyColor.onchange = () => edit(() => (ow.keyColor = keyColor.value), { now: true });
-    const keySteps = card('Add it to OBS',
-      steps(
-        ['In OBS: ', h('b', { text: 'Sources → + → Window Capture' }), ', window ', h('b', { text: '[GlassKeys.exe]: GlassKeys Capture' }), '.'],
-        ['Right-click the source → ', h('b', { text: 'Filters → + → Color Key' }), ', Custom colour:', h('div', { class: 'row' }, keyColor, h('span', { class: 'muted', text: ow.keyColor || '#00ff00' }))],
-        ['Keep the GlassKeys Capture window open. It can sit behind your game, but not minimized. Drag it anywhere.']));
-    const onScreen = card('Also on my screen',
-      toggle('Show the overlay on top of my games', () => ow.enabled, (v) => (ow.enabled = v), { rerender: true }),
-      ow.enabled ? [
-        toggle('Click-through', () => ow.clickThrough, (v) => (ow.clickThrough = v)),
-        h('div', { class: 'row' }, h('button', { class: S.edit ? 'on' : '', text: S.edit ? 'Done moving' : 'Move it…', onclick: async () => {
-          await gk.setEdit(!S.edit);
-          onExternalState(await gk.getState());
-          render();
-        } }), h('span', { class: 'muted', text: 'Its position is saved per monitor.' }))
-      ] : h('p', { text: 'Only for you: OBS uses the Browser Source above.' }));
-
-    main.append(h('div', { class: 'stack' },
+    main.append(h('div', { class: 'stack narrow' },
       h('div', { class: 'hero' },
-        h('div', {}, h('h2', { text: 'Put your keys on stream' }), h('p', { text: 'Pick how OBS captures GlassKeys, follow the steps, then make it look the way you want.' })),
+        h('div', {}, h('h2', { text: 'Put your keys on stream' }), h('p', { text: 'Add GlassKeys to OBS as a Browser Source: real transparency, glass and glow, no filters.' })),
         h('span', { class: 'badge ' + (connected ? 'ok' : st.listening ? 'wait' : 'bad'), text: connected ? `OBS connected · ${st.sources} source${st.sources > 1 ? 's' : ''}` : st.listening ? 'Waiting for OBS…' : 'Server not running' })),
-      h('div', { class: 'methods' },
-        tile('browser', 'Browser Source', 'Real transparency, glass and glow. No filters.', 'Recommended'),
-        tile('key', 'Window Capture + Color Key', 'NohBoard style: keys on a solid colour that OBS removes.')),
-      method === 'key' ? keySteps : browserSteps,
-      card('Look', themeGallery(), seeThrough(), h('div', { class: 'row end' }, h('button', { class: 'ghost', text: 'More options in Look', onclick: () => go('look') }))),
-      method === 'browser' ? onScreen : null));
+      card('Add it to OBS',
+        steps(
+          ['In OBS: ', h('b', { text: 'Sources → + → Browser' }), ', then OK.'],
+          ['Paste this URL:', copyRow(S.urls.local)],
+          ['Width ', h('b', { text: String(size.width) }), ' and height ', h('b', { text: String(size.height) }), '. Any size works: the overlay fills it and stays sharp.'],
+          ['Leave "Shutdown source when not visible" off. The background is transparent.'])),
+      card('Look', themeGallery(), seeThrough(), h('div', { class: 'row end' }, h('button', { class: 'ghost', text: 'More in Look →', onclick: () => go('look') }))),
+      card('Also on my screen',
+        toggle('Show the overlay on top of my games', () => ow.enabled, (v) => (ow.enabled = v), { rerender: true }),
+        ow.enabled ? [
+          toggle('Click-through', () => ow.clickThrough, (v) => (ow.clickThrough = v)),
+          h('div', { class: 'row' }, h('button', { class: S.edit ? 'on' : '', text: S.edit ? 'Done moving' : 'Move it…', onclick: async () => {
+            await gk.setEdit(!S.edit);
+            onExternalState(await gk.getState());
+            render();
+          } }), h('span', { class: 'muted', text: 'Its position is saved per monitor.' }))
+        ] : h('p', { text: 'Only for you. Your stream uses the Browser Source above.' }))));
   }
 
   // Hotkey recorder: click the field, press the combination.

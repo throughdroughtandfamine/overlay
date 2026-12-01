@@ -33,6 +33,7 @@
       ],
       "mouse": {
         "show": true,
+        "shape": "panel",
         "x": 3,
         "y": 0,
         "w": 2.4,

@@ -92,6 +92,15 @@
   }
 
   let lastMsg = null;
+
+  // Fade when idle: a class toggled by one timer; the opacity transition runs on the compositor.
+  let fadeAfter = 0;
+  let fadeTimer = 0;
+  function activity() {
+    clearTimeout(fadeTimer);
+    stage.classList.remove('idle');
+    if (fadeAfter > 0 && !held.size) fadeTimer = setTimeout(() => stage.classList.add('idle'), fadeAfter); // never while a key is held
+  }
   function build(msg) {
     lastMsg = msg;
     const profile = msg.profile;
@@ -100,10 +109,11 @@
     const vars = cssVars(theme);
     for (const k of Object.keys(vars)) stage.style.setProperty(k, vars[k]);
     stage.style.transform = `translate(${theme.pad}px, ${theme.pad}px)`;
-    const chroma = role === 'window' && msg.keyColor;
-    document.body.style.background = chroma || '';
-    document.body.classList.toggle('chroma', Boolean(chroma));
-    stage.style.opacity = chroma ? '1' : String(theme.opacity); // OBS keying needs opaque pixels
+    stage.style.opacity = String(theme.opacity);
+    const anim = profile.animation || {};
+    fadeAfter = (anim.idleFadeSec || 0) * 1000;
+    stage.style.setProperty('--idle-opacity', String(theme.opacity * (anim.idleOpacity ?? 0.25)));
+    activity();
     stage.style.visibility = msg.hidden ? 'hidden' : '';
     stage.style.width = layout.width + 'px';
     stage.style.height = layout.height + 'px';
@@ -120,7 +130,8 @@
     if (layout.panel) {
       panelEl = el('div', 'mp', stage);
       place(panelEl, layout.panel);
-      el('div', 'mp-base', panelEl);
+      const pb = el('div', 'mp-base', panelEl);
+      if (layout.panel.radius) pb.style.borderRadius = layout.panel.radius; // mouse silhouette
     }
 
     layout.items.forEach((it, i) => {
@@ -144,6 +155,7 @@
 
       const k = el('div', 'k', stage);
       place(k, it);
+      if (it.radius) k.style.setProperty('--r', it.radius);
       const inner = el('div', 'k-in', k);
       const base = el('div', 'k-base', inner);
       const glow = el('div', 'k-glow', inner);
@@ -177,7 +189,7 @@
     lastG = new Float32Array(n).fill(-1);
     lastDot = lastArrow = '';
     applyHeld();
-    document.body.classList.toggle('edit', Boolean(msg.edit) && role === 'window' && !msg.keyColor); // never into a captured window
+    document.body.classList.toggle('edit', Boolean(msg.edit) && role === 'window');
     measure();
   }
 
@@ -264,6 +276,7 @@
   function onMessage(msg) {
     if (msg.t === 'in') {
       if (msg.e) for (const ev of msg.e) onEvent(ev);
+      if (fadeAfter > 0) activity();
       if (msg.m) engine.addMotion(msg.m[0], msg.m[1]);
       wake();
     } else if (msg.t === 'config') {
@@ -275,7 +288,7 @@
       applyHeld();
       wake();
     } else if (msg.t === 'edit') {
-      document.body.classList.toggle('edit', Boolean(msg.on) && role === 'window' && !document.body.classList.contains('chroma'));
+      document.body.classList.toggle('edit', Boolean(msg.on) && role === 'window');
     }
   }
 

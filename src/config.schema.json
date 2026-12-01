@@ -68,11 +68,6 @@
           "default": true,
           "description": "Mouse clicks pass through the overlay window (except in edit mode)."
         },
-        "keyColor": {
-          "type": "string",
-          "default": "",
-          "description": "Empty: transparent overlay. A colour like \"#00ff00\": a solid-colour window \"GlassKeys Capture\" for OBS Window Capture + Color Key (NohBoard-style)."
-        },
         "positions": {
           "type": "object",
           "default": {},
@@ -296,9 +291,10 @@
             ],
             "mouse": {
               "show": true,
+              "shape": "mouse",
               "x": 5.5,
               "y": 0,
-              "w": 2.6,
+              "w": 2.2,
               "h": 3,
               "buttons": {
                 "m1": true,
@@ -609,9 +605,10 @@
           "$ref": "#/definitions/mouse",
           "default": {
             "show": true,
+            "shape": "mouse",
             "x": 5.5,
             "y": 0,
-            "w": 2.6,
+            "w": 2.2,
             "h": 3,
             "buttons": {
               "m1": true,
@@ -696,6 +693,15 @@
           "type": "boolean",
           "default": true
         },
+        "shape": {
+          "type": "string",
+          "enum": [
+            "mouse",
+            "panel"
+          ],
+          "default": "mouse",
+          "description": "mouse: a mouse silhouette with the movement indicator in its body. panel: a rounded panel with the buttons along the bottom."
+        },
         "x": {
           "type": "number",
           "minimum": 0,
@@ -712,7 +718,7 @@
           "type": "number",
           "minimum": 1,
           "maximum": 30,
-          "default": 2.6
+          "default": 2.2
         },
         "h": {
           "type": "number",
@@ -883,6 +889,20 @@
           "type": "number",
           "minimum": 0,
           "maximum": 1500
+        },
+        "idleFadeSec": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 120,
+          "default": 0,
+          "description": "Fade the overlay after this many seconds without input (0 = never)."
+        },
+        "idleOpacity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0.25,
+          "description": "Opacity while faded."
         }
       },
       "additionalProperties": false

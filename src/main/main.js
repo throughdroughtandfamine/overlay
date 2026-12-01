@@ -28,9 +28,6 @@ function overlayWindowWanted() {
 const gpuOff = !overlayWindowWanted();
 if (gpuOff) app.disableHardwareAcceleration();
 
-// A colour-key window is captured by OBS while covered; Chromium must keep painting it.
-app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
-app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
@@ -140,7 +137,7 @@ function buildTrayMenu() {
         core.save(next);
       }
     },
-    { label: 'Edit overlay position', type: 'checkbox', checked: core.isEdit(), enabled: c.overlayWindow.enabled && !core.keyColor(), accelerator: c.hotkeys.toggleEdit || undefined, click: (item) => setEdit(item.checked) },
+    { label: 'Edit overlay position', type: 'checkbox', checked: core.isEdit(), enabled: c.overlayWindow.enabled, accelerator: c.hotkeys.toggleEdit || undefined, click: (item) => setEdit(item.checked) },
     { label: 'Hide overlay', type: 'checkbox', checked: core.isHidden(), accelerator: c.hotkeys.toggleOverlay || undefined, click: () => toggleOverlay() },
     { type: 'separator' },
     { label: 'Settings…', click: () => showSettings() },

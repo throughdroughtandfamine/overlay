@@ -5,9 +5,9 @@ A smooth, minimal keyboard and mouse input overlay for streaming and recording o
 ![GlassKeys, Clear Glass theme over a game](docs/hero.png)
 
 - **Smooth by design.** The animation runs on a fixed physics step, independent of frame rate (60, 144 and 240 Hz look the same). It only changes GPU-composited `transform` and `opacity`, and the render loop **stops completely** when nothing moves.
-- **Mouse movement indicator**: a spring dot (optional overshoot), a velocity arrow, or a fading trail. A nonlinear response curve makes slow aim and fast flicks both readable.
+- **A mouse that looks like a mouse.** M1 and M2 follow the shell, the wheel lights up per scroll direction, and the movement indicator lives inside the body: a spring dot (optional overshoot), a velocity arrow, or a fading trail. A nonlinear response curve makes slow aim and fast flicks both readable. Prefer a flat panel? Switch **Mouse → Shape**.
 - **Light on your PC.** On Windows, keys, buttons, wheel and motion come from **Raw Input**. No hooks are inserted into Windows' input path, and mouse moves never reach JavaScript. Idle CPU is 0%.
-- **Minimal UI, powerful underneath.** One JSON config with a schema, hot-reloaded. A layout editor with a snap grid. Four themes. Profiles with import/export and per-game switching.
+- **Minimal UI, powerful underneath.** One JSON config with a schema, hot-reloaded. A layout editor with a snap grid. Seven glass themes. Optional idle fade. Profiles with import/export and per-game switching.
 - **Private.** Keystrokes are never stored, logged or sent anywhere except the overlay pages on your PC. Only the keys your layout shows are forwarded. No telemetry and no update checks.
 
 ## Install
@@ -56,8 +56,6 @@ GlassKeys opens on its **Setup** tab, which walks you through it and shows when 
 
 **See-through keys:** drag **See-through %** (Setup or Look tab) up. At 100% only the outlines and labels remain and the game shows through every key; pressed keys still light up.
 
-**Window Capture + Color Key (NohBoard style):** pick it on the Setup tab. GlassKeys shows a window called *GlassKeys Capture* on a solid colour (green by default), with every key drawn opaque over a dark backing so nothing is tinted. In OBS: **Window Capture** of `[GlassKeys.exe]: GlassKeys Capture`, then **Filters → + → Color Key** with that colour. Keep the window open (it can sit behind the game, but not minimized). In this mode see-through is either on (≥ 50%) or off.
-
 **2-PC setups:** turn on **Advanced → Allow other PCs (LAN)** and use the LAN URL shown there on the streaming PC. LAN access is off by default. If the streaming PC can't connect, click **Fix firewall (admin)…**. That's the only thing in GlassKeys that asks for administrator rights, and it only runs when you click it.
 
 ## On-screen overlay
@@ -83,10 +81,10 @@ Change them in **Advanced → Hotkeys**: click a field and press the combination
 | Settings tab | What's there |
 |---|---|
 | **Layout** | Start from a template (WASD, MOBA, Rhythm, Shortcuts) or drag keys on a ¼-key snap grid; drag the corner to resize. Undo/redo with Ctrl+Z / Ctrl+Y. *Press a key…* assigns any key or mouse button. Add keys and combos (e.g. Ctrl+C). Arrow keys nudge, Delete removes, Ctrl+D duplicates. |
-| **Setup** | How OBS captures GlassKeys (Browser Source or Color Key), step by step, with live connection status. |
+| **Setup** | Adding the Browser Source to OBS step by step, with live connection status, a quick theme pick and the on-screen overlay switch. |
 | **Look** | Seven glass themes as live tiles, See-through %, key size, gap, roundness, border, font, label shadow, fine-tune colours. |
-| **Mouse** | Panel buttons (M1, M2, scroll/middle), scroll flash, click counters, movement style and tuning, with a live preview that responds to your real input. |
-| **Animation** | Presets **Smooth / Snappy / Instant**, plus fade-in, minimum visible time, release fade and easing, press scale, spring stiffness and damping, glow. |
+| **Mouse** | Shape (*Mouse* silhouette or flat *Panel*), buttons (M1, M2, scroll/middle), scroll flash, click counters, movement style and tuning. |
+| **Animation** | Presets **Smooth / Snappy / Instant**, plus fade-in, minimum visible time, release fade and easing, press scale, spring stiffness and damping, glow. **Idle fade** dims the overlay after a few seconds without input (never while a key is held) and brings it back on the next press. |
 | **Advanced** | Hotkey recorder, port, LAN access, input capture mode, status, config files. |
 | **Games** | Per-game profiles: `cs2.exe → CS2` switches automatically while that game is focused. *Detect game…* fills in the name for you. |
 
@@ -96,7 +94,7 @@ Every change applies live, to OBS too, with no restart.
 
 ### config.json
 
-All settings live in one human-readable file: `%APPDATA%\GlassKeys\config.json` (**Advanced → Show config.json**). `config.schema.json` sits next to it, so VS Code and other editors autocomplete and validate. Saving the file applies the change immediately (hot reload). If the JSON is broken, GlassKeys keeps the last good settings and says so in the status bar; it never overwrites your file. Values out of range are clamped, and the fixes are listed in **Output → Status**.
+All settings live in one human-readable file: `%APPDATA%\GlassKeys\config.json` (**Advanced → Show config.json**). `config.schema.json` sits next to it, so VS Code and other editors autocomplete and validate. Saving the file applies the change immediately (hot reload). If the JSON is broken, GlassKeys keeps the last good settings and says so in the status bar; it never overwrites your file. Values out of range are clamped, and the fixes are listed in **Advanced → Status**.
 
 | Setting | Default | Meaning |
 |---|---|---|
@@ -105,15 +103,14 @@ All settings live in one human-readable file: `%APPDATA%\GlassKeys\config.json` 
 | `server.lan` | `false` | Allow other PCs on your LAN |
 | `input.capture` | `"auto"` | `auto` = Windows Raw Input (no hooks); `hook` = uiohook compatibility mode |
 | `overlayWindow.enabled` / `.clickThrough` | `false` / `true` | On-screen window |
-| `overlayWindow.keyColor` | `""` | `""` = transparent window; `"#00ff00"` = colour-key window for OBS Window Capture |
 | `hotkeys.toggleEdit` / `.toggleOverlay` | see above | Global hotkeys |
 | `gameProfiles` | `[]` | `[{ "process": "cs2.exe", "profile": "CS2" }]` |
 | `profiles.<name>.theme` | `"clear-glass"` | Theme file name |
 | `profiles.<name>.themeOverrides` | `{}` | Any theme field (see below), e.g. `{ "keySize": 64, "colors": { "pressed": "#ff4d6d" } }` |
 | `profiles.<name>.layout.keys[]` | 13 keys | `{ "label", "codes": ["w"], "x", "y", "w", "h", "combo" }`, positions in key units |
-| `profiles.<name>.layout.mouse` | right of keys | `{ "show", "x", "y", "w", "h", "buttons": { "m1", "m2", "scroll" }, "wheel", "counters", "movement" }` |
+| `profiles.<name>.layout.mouse` | right of keys | `{ "show", "shape" ("mouse"/"panel"), "x", "y", "w", "h", "buttons": { "m1", "m2", "scroll" }, "wheel", "counters", "movement" }` |
 | `…mouse.movement` | spring | `style` (`spring`/`arrow`/`trail`), `sensitivity` (0.1–5), `curve` (0.2–1.5), `smoothingMs`, `stiffness`, `damping` (1 = critically damped), `overshoot`, `trailMs` |
-| `profiles.<name>.animation` | `{ "preset": "smooth" }` | `preset` (`smooth`/`snappy`/`instant`) plus optional `attackMs`, `minHoldMs`, `releaseMs`, `releaseEase`, `pressScale`, `stiffness`, `damping`, `glow`, `glowMs` |
+| `profiles.<name>.animation` | `{ "preset": "smooth" }` | `preset` (`smooth`/`snappy`/`instant`) plus optional `attackMs`, `minHoldMs`, `releaseMs`, `releaseEase`, `pressScale`, `stiffness`, `damping`, `glow`, `glowMs`; `idleFadeSec` (0 = off) and `idleOpacity` |
 
 **Key names:** `a`–`z`, `0`–`9`, `f1`–`f24`, `space tab enter escape backspace capslock`, `lshift rshift lctrl rctrl lalt ralt lmeta rmeta`, the aliases `shift ctrl alt meta` (either side), `up down left right insert delete home end pageup pagedown`, `semicolon equal comma minus period slash backquote bracketleft backslash bracketright quote`, `numpad0`–`numpad9` and `numpadadd …`, mouse `m1`–`m5`, `wheelup wheeldown`. A key lights up when **any** of its codes is held. With `"combo": true` it lights only while **all** of them are held.
 
@@ -204,8 +201,8 @@ The only file writes are `config.json` (settings), a copy of the schema, and pro
 
 - **Keys don't show in one game.** If the game runs as administrator, Windows doesn't deliver its input to normal apps (NohBoard has the same limit). Start GlassKeys as administrator yourself only if you need it.
 - **Some keys are missing or wrong.** Switch **Advanced → Input capture** to *Compatibility*.
-- **OBS shows nothing.** Open `http://127.0.0.1:8766/` in a browser on the same PC. If that's blank too, check **Output → Status**; the port may be taken, so pick another.
-- **The movement dot doesn't move in a game.** **Output → Status → Mouse movement** should say *Raw Input*.
+- **OBS shows nothing.** Open `http://127.0.0.1:8766/` in a browser on the same PC. If that's blank too, check **Advanced → Status**; the port may be taken, so pick another.
+- **The movement dot doesn't move in a game.** **Advanced → Status → Mouse movement** should say *Raw Input*.
 
 ## Development
 
