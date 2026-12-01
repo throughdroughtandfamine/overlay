@@ -1,0 +1,32 @@
+{
+  "name": "Outline",
+  "keySize": 58,
+  "gap": 7,
+  "radius": 14,
+  "borderWidth": 1.5,
+  "font": "Inter, 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif",
+  "fontWeight": 650,
+  "fontSize": 0.25,
+  "scale": 1,
+  "opacity": 1,
+  "blur": false,
+  "blurPx": 14,
+  "fill": 1,
+  "shadow": "none",
+  "textShadow": "0 1px 3px rgba(0, 0, 0, 0.6)",
+  "colors": {
+    "idle": "transparent",
+    "idleBorder": "rgba(255, 255, 255, 0.75)",
+    "idleText": "#ffffff",
+    "highlight": "transparent",
+    "highlightEdge": "transparent",
+    "pressed": "#ffffff",
+    "pressedBorder": "#ffffff",
+    "pressedText": "#0b0d12",
+    "glow": "rgba(255, 255, 255, 0.6)",
+    "panel": "transparent",
+    "ring": "rgba(255, 255, 255, 0.35)",
+    "indicator": "#ffffff",
+    "indicatorGlow": "rgba(255, 255, 255, 0.7)"
+  }
+}

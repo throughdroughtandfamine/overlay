@@ -55,6 +55,7 @@
       '--ring': c.ring,
       '--ind': c.indicator,
       '--ind-glow': c.indicatorGlow,
+      '--text-shadow': theme.textShadow || 'none',
       '--chev-on': c.pressed,
       '--fill': String(theme.fill ?? 1),
       '--shadow': (theme.fill ?? 1) < 1 ? 'none' : theme.shadow || 'none', // a shadow under see-through keys reads as a dark smudge
@@ -176,7 +177,7 @@
     lastG = new Float32Array(n).fill(-1);
     lastDot = lastArrow = '';
     applyHeld();
-    document.body.classList.toggle('edit', Boolean(msg.edit) && role === 'window');
+    document.body.classList.toggle('edit', Boolean(msg.edit) && role === 'window' && !msg.keyColor); // never into a captured window
     measure();
   }
 
@@ -274,7 +275,7 @@
       applyHeld();
       wake();
     } else if (msg.t === 'edit') {
-      document.body.classList.toggle('edit', Boolean(msg.on) && role === 'window');
+      document.body.classList.toggle('edit', Boolean(msg.on) && role === 'window' && !document.body.classList.contains('chroma'));
     }
   }
 
@@ -296,6 +297,7 @@
         const g = out.glow[i];
         if (g !== lastG[i] && (Math.abs(g - lastG[i]) > 0.003 || g === 0)) {
           e.glow.style.opacity = g === 0 ? '0' : g.toFixed(3);
+          e.glow.style.transform = g === 0 ? 'none' : 'scale(' + (1.09 - 0.09 * Math.min(1, g / 0.6)).toFixed(4) + ')';
           lastG[i] = g;
         }
       }

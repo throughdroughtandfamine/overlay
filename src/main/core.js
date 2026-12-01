@@ -189,6 +189,7 @@ function createCore({ configDir, createInput = require('./input').createInput })
     isHidden: () => hidden,
     // Next key/button name pressed (layout editor "Press a key…"), or null after the timeout.
     captureNext(timeoutMs = 8000) {
+      if (capture) capture(null); // a newer request replaces a pending one
       return new Promise((resolve) => {
         const timer = setTimeout(() => {
           capture = null;
@@ -201,6 +202,7 @@ function createCore({ configDir, createInput = require('./input').createInput })
       });
     },
     configMessage,
+    foregroundProcess: () => (input ? input.foregroundProcess() : null),
     profileName,
     profile,
     theme,

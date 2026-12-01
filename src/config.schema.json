@@ -152,8 +152,8 @@
       "properties": {
         "theme": {
           "type": "string",
-          "default": "glass-dark",
-          "description": "Built-in: glass-dark, mono-light, neon-outline, flat-dark, or a file name from the user themes folder."
+          "default": "clear-glass",
+          "description": "Built-in: clear-glass, smoke-glass, frost, outline, neon-glass, aurora, ember, or a file name from the user themes folder."
         },
         "themeOverrides": {
           "$ref": "#/definitions/themeOverrides",
@@ -406,6 +406,10 @@
           "type": "string",
           "description": "CSS box-shadow for keys, or \"none\". Painted once, never animated."
         },
+        "textShadow": {
+          "type": "string",
+          "description": "CSS text-shadow for idle labels (keeps them readable over bright games), or \"none\"."
+        },
         "colors": {
           "type": "object",
           "description": "CSS colours (any CSS colour value).",
@@ -530,6 +534,10 @@
         "shadow": {
           "type": "string",
           "description": "CSS box-shadow for keys, or \"none\". Painted once, never animated."
+        },
+        "textShadow": {
+          "type": "string",
+          "description": "CSS text-shadow for idle labels (keeps them readable over bright games), or \"none\"."
         },
         "colors": {
           "type": "object",

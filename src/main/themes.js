@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 
 const BUILTIN_DIR = path.join(__dirname, '..', 'themes');
+const DEFAULT_THEME = 'clear-glass';
 
 function readThemes(dir) {
   const out = {};
@@ -30,12 +31,12 @@ function loadThemes(userDir) {
 
 // Base theme + per-profile overrides (colors merged key by key).
 function resolveTheme(themes, id, overrides) {
-  const base = themes[id] || themes['glass-dark'];
+  const base = themes[id] || themes[DEFAULT_THEME];
   const o = overrides || {};
   const t = Object.assign({}, base, o);
   t.colors = Object.assign({}, base.colors, o.colors || {});
-  t.id = themes[id] ? id : 'glass-dark';
+  t.id = themes[id] ? id : DEFAULT_THEME;
   return t;
 }
 
-module.exports = { loadThemes, resolveTheme };
+module.exports = { loadThemes, resolveTheme, DEFAULT_THEME };

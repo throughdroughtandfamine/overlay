@@ -1,0 +1,32 @@
+{
+  "name": "Clear Glass",
+  "keySize": 58,
+  "gap": 7,
+  "radius": 14,
+  "borderWidth": 1.25,
+  "font": "Inter, 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif",
+  "fontWeight": 650,
+  "fontSize": 0.25,
+  "scale": 1,
+  "opacity": 1,
+  "blur": false,
+  "blurPx": 14,
+  "fill": 1,
+  "shadow": "none",
+  "textShadow": "0 1px 3px rgba(0, 0, 0, 0.55)",
+  "colors": {
+    "idle": "rgba(255, 255, 255, 0.07)",
+    "idleBorder": "rgba(255, 255, 255, 0.38)",
+    "idleText": "rgba(255, 255, 255, 0.95)",
+    "highlight": "rgba(255, 255, 255, 0.12)",
+    "highlightEdge": "rgba(255, 255, 255, 0.35)",
+    "pressed": "#f5f7fb",
+    "pressedBorder": "#ffffff",
+    "pressedText": "#0b0d12",
+    "glow": "rgba(255, 255, 255, 0.65)",
+    "panel": "rgba(255, 255, 255, 0.05)",
+    "ring": "rgba(255, 255, 255, 0.22)",
+    "indicator": "#ffffff",
+    "indicatorGlow": "rgba(255, 255, 255, 0.7)"
+  }
+}

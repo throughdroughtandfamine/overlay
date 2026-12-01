@@ -27,6 +27,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const errors = [];
   win.on('pageerror', (e) => errors.push(e.message));
   await win.setViewportSize({ width: 1080, height: 720 });
+  await win.waitForSelector('.hero'); // opens on Setup
+  await win.click('.side >> text=Layout');
   await win.waitForSelector('.editor .ek');
   const read = () => fs.readFileSync(file, 'utf8');
   const failures = [];
@@ -40,13 +42,15 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     if (read() === before) failures.push(label);
   }
 
-  for (const tab of ['Theme', 'Mouse', 'Animation', 'Output']) {
+  for (const tab of ['Setup', 'Look', 'Mouse', 'Animation', 'Advanced']) {
     await win.click(`.side >> text=${tab}`);
     await sleep(500);
+    await win.evaluate(() => document.querySelectorAll('main details').forEach((d) => (d.open = true)));
     const switches = await win.locator('main .switch input').count();
     for (let i = 0; i < switches; i++) {
       const sw = win.locator('main .switch input').nth(i);
       const label = await win.locator('main .row:has(.switch)').nth(i).locator('label').innerText();
+      if (process.env.DEBUG_CLICKS) console.log('clicking', tab, label);
       await clickAndCheck(sw, `${tab} > switch "${label}"`);
       await clickAndCheck(win.locator('main .switch input').nth(i), `${tab} > switch "${label}" (back)`);
     }
@@ -59,8 +63,32 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     }
   }
 
+  // Setup: capture method both ways; Look: a theme tile and the See-through slider.
+  await win.click('.side >> text=Setup');
+  await sleep(400);
+  await win.locator('.method:not(.sel)').click();
+  await sleep(500);
+  checked++;
+  if (JSON.parse(read()).overlayWindow.keyColor !== '#00ff00') failures.push('Setup > Window Capture + Color Key');
+  await win.locator('.method:not(.sel)').click();
+  await sleep(500);
+  checked++;
+  if (JSON.parse(read()).overlayWindow.keyColor !== '') failures.push('Setup > back to Browser Source');
+  await win.click('.side >> text=Look');
+  await sleep(400);
+  await win.locator('.tile:not(.sel)').first().click();
+  await sleep(500);
+  checked++;
+  if (JSON.parse(read()).profiles.Default.theme === 'clear-glass') failures.push('Look > theme tile');
+  const see = win.locator('main .row', { hasText: 'See-through' }).first().locator('input[type=number]');
+  await see.fill('100');
+  await see.press('Tab');
+  await sleep(500);
+  checked++;
+  if (JSON.parse(read()).profiles.Default.themeOverrides.fill !== 0) failures.push('Look > See-through 100%');
+
   // Two slider edits in a row, then typing a key label one character at a time.
-  await win.click('.side >> text=Theme');
+  await win.click('.side >> text=Look');
   await sleep(400);
   for (const v of ['60', '66']) {
     const box = win.locator('main .row', { hasText: 'Key size' }).locator('input[type=number]');
@@ -79,6 +107,26 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await sleep(600);
   checked++;
   if (!JSON.parse(read()).profiles.Default.layout.keys.some((k) => k.label === 'ABIL')) failures.push('Layout > typing a key label');
+
+  // Undo brings the label back; a template replaces the layout (confirm dialog accepted).
+  await win.locator('text=↶ Undo').click();
+  await sleep(500);
+  checked++;
+  if (!JSON.parse(read()).profiles.Default.layout.keys.some((k) => k.label === 'Q')) failures.push('Layout > Undo');
+  win.once('dialog', (d) => d.accept());
+  await win.locator('.toolbar select').selectOption({ label: 'WASD Minimal' });
+  await sleep(600);
+  checked++;
+  if (JSON.parse(read()).profiles.Default.layout.keys.length !== 5) failures.push('Layout > Start from WASD Minimal');
+
+  // Hotkey recorder: click the field, press the combination.
+  await win.click('.side >> text=Advanced');
+  await sleep(400);
+  await win.locator('.hk').first().click();
+  await win.keyboard.press('Control+Alt+K');
+  await sleep(500);
+  checked++;
+  if (JSON.parse(read()).hotkeys.toggleEdit !== 'CommandOrControl+Alt+K') failures.push('Advanced > record hotkey');
 
   // New profile: type a name and press Enter.
   await win.click('#profileMenuBtn');

@@ -2,7 +2,7 @@
   "glasskeysProfile": 1,
   "name": "Rhythm Light",
   "profile": {
-    "theme": "mono-light",
+    "theme": "frost",
     "themeOverrides": {
       "keySize": 64
     },

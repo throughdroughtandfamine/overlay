@@ -1,0 +1,32 @@
+{
+  "name": "Neon Glass",
+  "keySize": 58,
+  "gap": 7,
+  "radius": 14,
+  "borderWidth": 1.25,
+  "font": "Inter, 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif",
+  "fontWeight": 650,
+  "fontSize": 0.25,
+  "scale": 1,
+  "opacity": 1,
+  "blur": false,
+  "blurPx": 14,
+  "fill": 1,
+  "shadow": "none",
+  "textShadow": "0 0 6px rgba(0, 229, 255, 0.55)",
+  "colors": {
+    "idle": "rgba(0, 229, 255, 0.06)",
+    "idleBorder": "rgba(0, 229, 255, 0.75)",
+    "idleText": "#8ff4ff",
+    "highlight": "rgba(0, 229, 255, 0.1)",
+    "highlightEdge": "rgba(160, 250, 255, 0.5)",
+    "pressed": "#22e6ff",
+    "pressedBorder": "#9ff8ff",
+    "pressedText": "#021318",
+    "glow": "rgba(0, 229, 255, 0.9)",
+    "panel": "rgba(0, 229, 255, 0.04)",
+    "ring": "rgba(0, 229, 255, 0.3)",
+    "indicator": "#3ff0ff",
+    "indicatorGlow": "rgba(0, 229, 255, 0.9)"
+  }
+}

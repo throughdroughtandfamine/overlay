@@ -2,7 +2,7 @@
   "glasskeysProfile": 1,
   "name": "WASD Minimal",
   "profile": {
-    "theme": "flat-dark",
+    "theme": "outline",
     "themeOverrides": {
       "keySize": 52
     },

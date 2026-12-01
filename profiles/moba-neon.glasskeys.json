@@ -2,7 +2,7 @@
   "glasskeysProfile": 1,
   "name": "MOBA Neon",
   "profile": {
-    "theme": "neon-outline",
+    "theme": "neon-glass",
     "themeOverrides": {},
     "layout": {
       "keys": [

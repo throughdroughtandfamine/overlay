@@ -140,7 +140,7 @@ function buildTrayMenu() {
         core.save(next);
       }
     },
-    { label: 'Edit overlay position', type: 'checkbox', checked: core.isEdit(), enabled: c.overlayWindow.enabled, accelerator: c.hotkeys.toggleEdit || undefined, click: (item) => setEdit(item.checked) },
+    { label: 'Edit overlay position', type: 'checkbox', checked: core.isEdit(), enabled: c.overlayWindow.enabled && !core.keyColor(), accelerator: c.hotkeys.toggleEdit || undefined, click: (item) => setEdit(item.checked) },
     { label: 'Hide overlay', type: 'checkbox', checked: core.isHidden(), accelerator: c.hotkeys.toggleOverlay || undefined, click: () => toggleOverlay() },
     { type: 'separator' },
     { label: 'Settings…', click: () => showSettings() },

@@ -9,7 +9,7 @@
 
   let S = null; // last state from the main process
   let cfg = null; // working copy of the config
-  let tab = 'layout';
+  let tab = 'setup';
   let saveTimer = null;
   let dragging = false;
   let sel = null; // { kind: 'key', i } | { kind: 'mouse' }
@@ -53,7 +53,39 @@
     });
   }
 
+  // Layout undo: snapshots taken before an edit; quick successive edits (typing) share one.
+  let undo = [];
+  let redo = [];
+  let lastSnap = 0;
+  function snapshot(force) {
+    const now = Date.now();
+    if (!force && now - lastSnap < 700) return;
+    lastSnap = now;
+    const s = JSON.stringify(prof().layout);
+    if (undo[undo.length - 1] !== s) undo.push(s);
+    if (undo.length > 100) undo.shift();
+    redo = [];
+    refreshUndo();
+  }
+  function refreshUndo() {
+    const u = $('#undoBtn');
+    const r = $('#redoBtn');
+    if (u) u.disabled = !undo.length;
+    if (r) r.disabled = !redo.length;
+  }
+  function undoRedo(from, to) {
+    if (!from.length) return;
+    const cur = prof().layout;
+    to.push(JSON.stringify(cur));
+    const next = JSON.parse(from.pop());
+    // Undo restores keys and the panel's place; movement/button settings (Mouse tab) stay.
+    const mouse = Object.assign({}, cur.mouse, { show: next.mouse.show, x: next.mouse.x, y: next.mouse.y, w: next.mouse.w, h: next.mouse.h });
+    sel = null;
+    edit(() => (prof().layout = { keys: next.keys, mouse }), { now: true, rerender: true, noUndo: true });
+  }
+
   function edit(fn, opts = {}) {
+    if (tab === 'layout' && !opts.noUndo) snapshot(false);
     fn();
     clearTimeout(saveTimer);
     saveTimer = setTimeout(flush, opts.now ? 0 : 160);
@@ -102,10 +134,11 @@
     const json = JSON.stringify(st.config);
     const changed = json !== lastJson;
     const profileSwitched = st.config.activeProfile !== cfg.activeProfile;
+    if (profileSwitched) undo = redo = [];
     lastJson = json;
     sync(cfg, st.config);
     const typing = document.activeElement && main.contains(document.activeElement) && /INPUT|SELECT/.test(document.activeElement.tagName);
-    if (profileSwitched || ((changed || tab === 'output') && !typing)) render();
+    if (profileSwitched || ((changed || tab === 'setup' || tab === 'advanced') && !typing)) render();
   }
 
   function renderHeader() {
@@ -181,13 +214,13 @@
     render();
   };
 
-  for (const b of document.querySelectorAll('.side > button')) {
-    b.onclick = () => {
-      tab = b.dataset.tab;
-      for (const x of document.querySelectorAll('.side > button')) x.classList.toggle('active', x === b);
-      render();
-    };
+  function go(t) {
+    tab = t;
+    for (const x of document.querySelectorAll('.side > button')) x.classList.toggle('active', x.dataset.tab === t);
+    render();
+    main.scrollTop = 0;
   }
+  for (const b of document.querySelectorAll('.side > button')) b.onclick = () => go(b.dataset.tab);
 
   function row(label, ...ctrl) {
     return h('div', { class: 'row' }, h('label', { text: label }), ...ctrl);
@@ -277,7 +310,7 @@
 
   // Live preview docked under every tab: the real overlay page, responding to
   // real input. Built once so switching tabs never reloads it.
-  const PREVIEW_MAX_H = 210;
+  const PREVIEW_MAX_H = 170;
   const pv = { root: $('#preview'), frame: $('#previewFrame'), holder: $('#previewHolder'), note: $('#previewNote') };
   window.addEventListener('resize', () => updatePreview());
 
@@ -291,14 +324,14 @@
     pv.frame.style.height = size.height + 'px';
     pv.frame.style.transform = `scale(${k})`;
     pv.holder.style.height = Math.ceil(size.height * k) + 'px';
-    pv.note.textContent = !S.status.listening ? 'Preview unavailable: the overlay server is not running (see Output)'
+    pv.note.textContent = !S.status.listening ? 'Preview unavailable: the overlay server is not running (see Advanced)'
       : S.hidden ? 'Overlay hidden by hotkey'
         : 'Live overlay · press keys and move the mouse';
   }
 
   function resolvedTheme() {
     const p = prof();
-    const base = S.themes[p.theme] || S.themes['glass-dark'];
+    const base = S.themes[p.theme] || S.themes[S.defaultTheme];
     const o = p.themeOverrides || {};
     return Object.assign({}, base, o, { colors: Object.assign({}, base.colors, o.colors || {}) });
   }
@@ -306,7 +339,7 @@
   function render() {
     main.textContent = '';
     if (!cfg) return;
-    ({ layout: renderLayout, theme: renderTheme, mouse: renderMouse, animation: renderAnimation, output: renderOutput, games: renderGames })[tab]();
+    ({ setup: renderSetup, look: renderLook, layout: renderLayout, mouse: renderMouse, animation: renderAnimation, games: renderGames, advanced: renderAdvanced })[tab]();
   }
 
   const EU = 46;
@@ -356,18 +389,27 @@
       }
     };
 
+    const templates = [['', 'Start from…'], ['default', 'Default (TAB QWER…)']].concat(S.templates.map((t, i) => [String(i), t.name]));
+    const tpl = h('select', {}, templates.map(([v, t]) => h('option', { value: v, text: t })));
+    tpl.onchange = () => {
+      const v = tpl.value;
+      tpl.value = '';
+      if (!v || !confirm('Replace this layout? You can undo it.')) return;
+      snapshot(true);
+      edit(() => (prof().layout = clone(v === 'default' ? S.defaultLayout : S.templates[+v].layout)), { now: true, rerender: true, noUndo: true });
+    };
     const toolbar = h('div', { class: 'toolbar' },
       h('button', { class: 'primary', text: '+ Key', onclick: addKey }),
       h('button', { text: '+ Combo', onclick: addCombo }),
       h('button', { text: 'Duplicate', disabled: !(sel && sel.kind === 'key'), onclick: duplicateKey }),
       h('button', { text: 'Delete', disabled: !(sel && sel.kind === 'key'), onclick: deleteKey }),
       h('span', { class: 'sp' }),
-      h('button', { class: 'ghost', text: 'Reset layout', onclick: () => {
-        if (confirm('Replace this profile\'s layout with the default layout?')) edit(() => (prof().layout = clone(S.defaultLayout)), { now: true, rerender: true });
-      } }));
+      h('button', { id: 'undoBtn', class: 'ghost', text: '↶ Undo', title: 'Ctrl+Z', disabled: !undo.length, onclick: () => undoRedo(undo, redo) }),
+      h('button', { id: 'redoBtn', class: 'ghost', text: '↷ Redo', title: 'Ctrl+Y', disabled: !redo.length, onclick: () => undoRedo(redo, undo) }),
+      tpl);
 
     main.append(h('div', { class: 'editor-wrap' },
-      h('div', {}, toolbar, editor, h('p', { class: 'muted', text: 'Drag to move, drag the corner to resize, double-click to rename. Arrow keys nudge, Delete removes, Ctrl+D duplicates.' })),
+      h('div', {}, toolbar, editor, h('p', { class: 'muted', text: 'Drag to move, drag the corner to resize, double-click to rename. Arrow keys nudge, Delete removes, Ctrl+D duplicates, Ctrl+Z undoes.' })),
       inspector()));
   }
 
@@ -405,6 +447,7 @@
       const du = (ev.clientX - start.x) / (EU + EG);
       const dv = (ev.clientY - start.y) / (EU + EG);
       if (!moved && Math.abs(ev.clientX - start.x) + Math.abs(ev.clientY - start.y) < 3) return;
+      if (!moved) snapshot(true); // the layout as it was before this drag
       moved = true;
       if (resizing) {
         t.obj.w = Math.max(t.kind === 'mouse' ? 1 : 0.5, snapTo(start.ow + du));
@@ -418,7 +461,7 @@
     el.onpointerup = () => {
       el.onpointermove = el.onpointerup = null;
       dragging = false;
-      if (moved) edit(() => {}, { now: true });
+      if (moved) edit(() => {}, { now: true, noUndo: true });
       render();
       const ed = $('.editor');
       if (ed) ed.focus({ preventScroll: true });
@@ -426,7 +469,15 @@
   }
 
   function editorKeys(e) {
-    if (!sel || /INPUT|SELECT/.test(document.activeElement.tagName)) return;
+    if (/INPUT|SELECT/.test(document.activeElement.tagName)) return;
+    const ctrl = e.ctrlKey || e.metaKey;
+    if (ctrl && (e.key === 'z' || e.key === 'Z' || e.key === 'y')) {
+      e.preventDefault();
+      if (e.key === 'y' || e.shiftKey) undoRedo(redo, undo);
+      else undoRedo(undo, redo);
+      return;
+    }
+    if (!sel) return;
     const L = prof().layout;
     const obj = sel.kind === 'mouse' ? L.mouse : L.keys[sel.i];
     const step = e.shiftKey ? 1 : SNAP;
@@ -520,7 +571,7 @@
     });
     const chips = h('div', { class: 'chips' }, k.codes.map((c, ci) => h('span', { class: 'chip' }, c,
       h('button', { text: '×', title: 'Remove', disabled: k.codes.length <= 1, onclick: () => edit(() => k.codes.splice(ci, 1), { now: true, rerender: true }) }))));
-    const codeInput = h('input', { placeholder: 'key name, e.g. lshift', list: 'keyNames', class: 'grow' });
+    const codeInput = h('input', { placeholder: 'key name', list: 'keyNames', class: 'grow' });
     codeInput.setAttribute('list', 'keyNames');
     const addCode = (name) => {
       name = String(name || '').trim().toLowerCase();
@@ -556,7 +607,40 @@
     return h('div', { class: 'grid4' }, f('x', 0), f('y', 0), f('w', 0.25), f('h', 0.25));
   }
 
-  function renderTheme() {
+  // Theme tile: three mini keys (one pressed) in the theme's own colours over a game-like scene.
+  function themeTile(id, th, selected, onPick) {
+    const c = th.colors;
+    const key = (label, pressed) => h('span', {
+      class: 'mk',
+      text: label,
+      style: pressed
+        ? `background:${c.pressed};color:${c.pressedText};border-color:${c.pressedBorder};box-shadow:0 0 14px ${c.glow}`
+        : `background:${c.idle};color:${c.idleText};border-color:${c.idleBorder};text-shadow:${th.textShadow || 'none'}`
+    });
+    return h('button', { class: 'tile' + (selected ? ' sel' : ''), onclick: onPick, title: th.name || id },
+      h('div', { class: 'mini scene' }, key('W', false), key('A', true), key('D', false)),
+      h('span', { class: 'tname', text: th.name || id }));
+  }
+
+  function themeGallery() {
+    const p = prof();
+    const current = S.themes[p.theme] ? p.theme : S.defaultTheme;
+    return h('div', { class: 'gallery' }, Object.entries(S.themes).map(([id, th]) => themeTile(id, th, id === current, () => edit(() => {
+      p.theme = id;
+      // keep the see-through level the user chose; drop the rest of the old theme's tweaks
+      p.themeOverrides = p.themeOverrides && p.themeOverrides.fill !== undefined ? { fill: p.themeOverrides.fill } : {};
+    }, { now: true, rerender: true }))));
+  }
+
+  function seeThrough() {
+    const p = prof();
+    const t = resolvedTheme();
+    return slider('See-through %', () => Math.round((1 - (t.fill ?? 1)) * 100), (v) => {
+      p.themeOverrides = Object.assign({}, p.themeOverrides, { fill: (100 - v) / 100 });
+    }, 0, 100, 5);
+  }
+
+  function renderLook() {
     const p = prof();
     const t = resolvedTheme();
     const o = () => (p.themeOverrides = p.themeOverrides || {});
@@ -564,46 +648,42 @@
     const setC = (k) => (v) => {
       o().colors = Object.assign({}, o().colors, { [k]: v });
     };
-    const themeOptions = Object.entries(S.themes).map(([id, th]) => [id, th.name || id]);
-    const left = h('div', { class: 'cards' },
-      card('Theme',
-        select('Theme', themeOptions, () => p.theme, (v) => {
-          p.theme = v;
-          p.themeOverrides = {};
-        }, { rerender: true }),
+    main.append(h('div', { class: 'stack' },
+      card('Theme', themeGallery(),
+        seeThrough(),
+        h('p', { text: 'See-through 100% leaves only the outlines and labels, so the game shows through every key. Pressed keys still light up.' })),
+      h('div', { class: 'cards' },
+        card('Size',
+          slider('Key size', () => t.keySize, setO('keySize'), 24, 120, 1),
+          slider('Gap', () => t.gap, setO('gap'), 0, 24, 1),
+          slider('Roundness', () => t.radius, setO('radius'), 0, 40, 1),
+          slider('Border', () => t.borderWidth, setO('borderWidth'), 0, 4, 0.25),
+          slider('Opacity', () => t.opacity, setO('opacity'), 0.05, 1, 0.01)),
+        card('Text',
+          row('Font', (() => {
+            const i = h('input', { class: 'grow', value: t.font });
+            i.onchange = () => edit(() => setO('font')(i.value));
+            return i;
+          })()),
+          slider('Label size', () => t.fontSize, setO('fontSize'), 0.1, 0.5, 0.01),
+          slider('Weight', () => t.fontWeight, setO('fontWeight'), 100, 900, 50),
+          toggle('Label shadow', () => t.textShadow !== 'none' && Boolean(t.textShadow), (v) => setO('textShadow')(v ? '0 1px 3px rgba(0, 0, 0, 0.55)' : 'none'), { note: 'readable on bright games' }))),
+      card('Fine-tune colours',
+        h('details', {},
+          h('summary', { text: 'Show colour settings' }),
+          colorRow('Key', () => t.colors.idle, setC('idle')),
+          colorRow('Key border', () => t.colors.idleBorder, setC('idleBorder')),
+          colorRow('Text', () => t.colors.idleText, setC('idleText')),
+          colorRow('Pressed', () => t.colors.pressed, setC('pressed')),
+          colorRow('Pressed text', () => t.colors.pressedText, setC('pressedText')),
+          colorRow('Glow', () => t.colors.glow, setC('glow')),
+          colorRow('Mouse panel', () => t.colors.panel, setC('panel')),
+          colorRow('Indicator', () => t.colors.indicator, setC('indicator')),
+          toggle('Background blur', () => t.blur, setO('blur'), { note: 'only blurs content inside the overlay' }),
+          slider('Blur amount', () => t.blurPx, setO('blurPx'), 0, 30, 1)),
         h('div', { class: 'row end' },
           h('button', { class: 'ghost', text: 'Open themes folder', onclick: () => gk.openThemes() }),
-          h('button', { class: 'ghost', text: 'Reset to theme', onclick: () => edit(() => (p.themeOverrides = {}), { now: true, rerender: true }) }))),
-      card('Size',
-        slider('Key size', () => t.keySize, setO('keySize'), 24, 120, 1),
-        slider('Gap', () => t.gap, setO('gap'), 0, 24, 1),
-        slider('Corner radius', () => t.radius, setO('radius'), 0, 40, 1),
-        slider('Scale', () => t.scale, setO('scale'), 0.25, 3, 0.05),
-        slider('Opacity', () => t.opacity, setO('opacity'), 0.05, 1, 0.01),
-        slider('Border width', () => t.borderWidth, setO('borderWidth'), 0, 4, 0.5)),
-      card('Text',
-        row('Font', (() => {
-          const i = h('input', { class: 'grow', value: t.font });
-          i.onchange = () => edit(() => setO('font')(i.value));
-          return i;
-        })()),
-        slider('Label size', () => t.fontSize, setO('fontSize'), 0.1, 0.5, 0.01),
-        slider('Weight', () => t.fontWeight, setO('fontWeight'), 100, 900, 50)),
-      card('Colours',
-        slider('Key fill', () => t.fill ?? 1, setO('fill'), 0, 1, 0.05),
-        colorRow('Key', () => t.colors.idle, setC('idle')),
-        colorRow('Key border', () => t.colors.idleBorder, setC('idleBorder')),
-        colorRow('Text', () => t.colors.idleText, setC('idleText')),
-        colorRow('Pressed', () => t.colors.pressed, setC('pressed')),
-        colorRow('Pressed text', () => t.colors.pressedText, setC('pressedText')),
-        colorRow('Glow', () => t.colors.glow, setC('glow')),
-        colorRow('Mouse panel', () => t.colors.panel, setC('panel')),
-        colorRow('Indicator', () => t.colors.indicator, setC('indicator'))),
-      card('Glass',
-        toggle('Background blur', () => t.blur, setO('blur'), { note: 'GPU cost' }),
-        slider('Blur amount', () => t.blurPx, setO('blurPx'), 0, 30, 1),
-        h('p', { text: 'A browser source cannot see the game behind it, so blur only affects content inside the overlay. The glass look comes from translucency and the highlight; leave blur off unless you use it.' })));
-    main.append(left);
+          h('button', { class: 'ghost', text: 'Reset to theme', onclick: () => edit(() => (p.themeOverrides = {}), { now: true, rerender: true }) })))));
   }
 
   function renderMouse() {
@@ -622,13 +702,17 @@
         toggle('Show movement', () => mv.show, (v) => (mv.show = v), { rerender: true }),
         h('div', { class: 'row' }, h('label', { text: 'Style' }), seg([['spring', 'Spring'], ['arrow', 'Arrow'], ['trail', 'Trail']], mv.style, (v) => edit(() => (mv.style = v), { now: true, rerender: true }))),
         slider('Sensitivity', () => mv.sensitivity, (v) => (mv.sensitivity = v), 0.1, 5, 0.05),
-        slider('Response curve', () => mv.curve, (v) => (mv.curve = v), 0.2, 1.5, 0.05),
+        slider('Curve', () => mv.curve, (v) => (mv.curve = v), 0.2, 1.5, 0.05),
         slider('Smoothing (ms)', () => mv.smoothingMs, (v) => (mv.smoothingMs = v), 0, 200, 1),
-        slider('Spring stiffness', () => mv.stiffness, (v) => (mv.stiffness = v), 20, 2000, 10),
-        slider('Damping', () => mv.damping, (v) => (mv.damping = v), 0.2, 2, 0.05),
-        toggle('Overshoot', () => mv.overshoot, (v) => (mv.overshoot = v), { note: 'slight bounce' }),
+        slider('Snappiness', () => mv.stiffness, (v) => (mv.stiffness = v), 20, 2000, 10),
+        slider('Settling', () => mv.damping, (v) => (mv.damping = v), 0.2, 2, 0.05),
+        toggle('Bounce', () => mv.overshoot, (v) => (mv.overshoot = v), { note: 'a little overshoot' }),
         mv.style === 'trail' ? slider('Trail length (ms)', () => mv.trailMs, (v) => (mv.trailMs = v), 50, 1000, 10) : null,
-        h('p', { text: 'Lower curve values make slow aim more visible; fast flicks always saturate smoothly.' })));
+        h('p', { text: 'Curve: lower shows slow aim more. Snappiness: how fast the dot follows. Settling: 1 stops without wobble.' }),
+        h('div', { class: 'row end' }, h('button', { class: 'ghost', text: 'Reset movement', onclick: () => edit(() => {
+          const d = S.defaultLayout.mouse.movement;
+          for (const k of ['sensitivity', 'curve', 'smoothingMs', 'stiffness', 'damping', 'overshoot', 'trailMs']) mv[k] = d[k];
+        }, { now: true, rerender: true }) }))));
     main.append(left);
   }
 
@@ -660,54 +744,121 @@
     main.append(left);
   }
 
-  function renderOutput() {
+  function copyRow(text) {
+    return h('div', { class: 'copy' }, h('span', { class: 'mono grow', text }), h('button', { class: 'primary', text: 'Copy', onclick: () => gk.copy(text).then(() => toast('Copied')) }));
+  }
+
+  function steps(...items) {
+    return h('ol', { class: 'steps' }, items.map((it) => h('li', {}, it)));
+  }
+
+  function renderSetup() {
     const st = S.status;
+    const ow = cfg.overlayWindow;
+    const method = ow.enabled && ow.keyColor ? 'key' : 'browser';
     const size = GKLayout.outerSize(prof().layout, resolvedTheme());
+    const pick = (m) => edit(() => {
+      if (m === 'key') {
+        ow.enabled = true;
+        ow.keyColor = ow.keyColor || '#00ff00';
+      } else {
+        if (method === 'key') ow.enabled = false; // that window was only the capture source
+        ow.keyColor = '';
+      }
+    }, { now: true, rerender: true });
+    const tile = (m, title, sub, badge) => h('button', { class: 'method' + (method === m ? ' sel' : ''), onclick: () => pick(m) },
+      h('span', { class: 'mtitle' }, title, badge ? h('em', { text: badge }) : null), h('span', { class: 'msub', text: sub }));
+    const connected = st.sources > 0;
+
+    const browserSteps = card('Add it to OBS',
+      steps(
+        ['In OBS: ', h('b', { text: 'Sources → + → Browser' }), ', then OK.'],
+        ['Paste this URL:', copyRow(S.urls.local)],
+        ['Width ', h('b', { text: String(size.width) }), ' and height ', h('b', { text: String(size.height) }), '. Any size works: the overlay fills it and stays sharp.'],
+        ['Leave "Shutdown source when not visible" off. That is it: the background is transparent.']));
+    const keyColor = h('input', { type: 'color', value: ow.keyColor || '#00ff00' });
+    keyColor.onchange = () => edit(() => (ow.keyColor = keyColor.value), { now: true });
+    const keySteps = card('Add it to OBS',
+      steps(
+        ['In OBS: ', h('b', { text: 'Sources → + → Window Capture' }), ', window ', h('b', { text: '[GlassKeys.exe]: GlassKeys Capture' }), '.'],
+        ['Right-click the source → ', h('b', { text: 'Filters → + → Color Key' }), ', Custom colour:', h('div', { class: 'row' }, keyColor, h('span', { class: 'muted', text: ow.keyColor || '#00ff00' }))],
+        ['Keep the GlassKeys Capture window open. It can sit behind your game, but not minimized. Drag it anywhere.']));
+    const onScreen = card('Also on my screen',
+      toggle('Show the overlay on top of my games', () => ow.enabled, (v) => (ow.enabled = v), { rerender: true }),
+      ow.enabled ? [
+        toggle('Click-through', () => ow.clickThrough, (v) => (ow.clickThrough = v)),
+        h('div', { class: 'row' }, h('button', { class: S.edit ? 'on' : '', text: S.edit ? 'Done moving' : 'Move it…', onclick: async () => {
+          await gk.setEdit(!S.edit);
+          onExternalState(await gk.getState());
+          render();
+        } }), h('span', { class: 'muted', text: 'Its position is saved per monitor.' }))
+      ] : h('p', { text: 'Only for you: OBS uses the Browser Source above.' }));
+
+    main.append(h('div', { class: 'stack' },
+      h('div', { class: 'hero' },
+        h('div', {}, h('h2', { text: 'Put your keys on stream' }), h('p', { text: 'Pick how OBS captures GlassKeys, follow the steps, then make it look the way you want.' })),
+        h('span', { class: 'badge ' + (connected ? 'ok' : st.listening ? 'wait' : 'bad'), text: connected ? `OBS connected · ${st.sources} source${st.sources > 1 ? 's' : ''}` : st.listening ? 'Waiting for OBS…' : 'Server not running' })),
+      h('div', { class: 'methods' },
+        tile('browser', 'Browser Source', 'Real transparency, glass and glow. No filters.', 'Recommended'),
+        tile('key', 'Window Capture + Color Key', 'NohBoard style: keys on a solid colour that OBS removes.')),
+      method === 'key' ? keySteps : browserSteps,
+      card('Look', themeGallery(), seeThrough(), h('div', { class: 'row end' }, h('button', { class: 'ghost', text: 'More options in Look', onclick: () => go('look') }))),
+      method === 'browser' ? onScreen : null));
+  }
+
+  // Hotkey recorder: click the field, press the combination.
+  const KEY_NAMES = { Space: 'Space', Tab: 'Tab', Enter: 'Return', ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right', Home: 'Home', End: 'End', PageUp: 'PageUp', PageDown: 'PageDown', Insert: 'Insert', Delete: 'Delete', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', Backslash: '\\', Backquote: '`' };
+  function accelerator(e) {
+    const c = e.code;
+    const key = /^Key[A-Z]$/.test(c) ? c.slice(3) : /^Digit\d$/.test(c) ? c.slice(5) : /^F\d{1,2}$/.test(c) ? c : /^Numpad\d$/.test(c) ? 'num' + c.slice(6) : KEY_NAMES[c];
+    if (!key) return null; // a modifier on its own
+    const mods = [e.ctrlKey && 'CommandOrControl', e.altKey && 'Alt', e.shiftKey && 'Shift', e.metaKey && 'Super'].filter(Boolean);
+    if (!mods.length && !/^F\d/.test(key)) return null; // a plain key would be swallowed in every game
+    return mods.concat(key).join('+');
+  }
+  const prettyKeys = (a) => (a ? a.replace('CommandOrControl', 'Ctrl').split('+').join(' + ') : 'Not set');
+
+  function hotkeyRow(label, key) {
+    const i = h('input', { class: 'grow hk', readOnly: true, value: prettyKeys(cfg.hotkeys[key]) });
+    i.onfocus = () => (i.value = 'Press the keys… (Esc cancels, Backspace clears)');
+    i.onblur = () => (i.value = prettyKeys(cfg.hotkeys[key]));
+    i.onkeydown = (e) => {
+      e.preventDefault();
+      if (e.key === 'Escape') return i.blur();
+      if (e.key === 'Backspace') {
+        edit(() => (cfg.hotkeys[key] = ''), { now: true });
+        return i.blur();
+      }
+      const acc = accelerator(e);
+      if (!acc) return;
+      edit(() => (cfg.hotkeys[key] = acc), { now: true });
+      i.blur();
+    };
+    return row(label, i);
+  }
+
+  function renderAdvanced() {
+    const st = S.status;
     const port = h('input', { type: 'number', min: 1024, max: 65535, value: cfg.server.port, style: 'width:110px' });
     port.onchange = () => edit(() => (cfg.server.port = Math.round(+port.value)), { now: true });
-    const hk = (key, label) => {
-      const i = h('input', { class: 'grow', value: cfg.hotkeys[key], placeholder: 'e.g. CommandOrControl+Alt+Shift+E' });
-      i.onchange = () => edit(() => (cfg.hotkeys[key] = i.value.trim()), { now: true });
-      return row(label, i);
-    };
-    const left = h('div', { class: 'stack' },
-      card('OBS Browser Source',
-        h('div', { class: 'row' }, h('span', { class: 'mono grow', text: S.urls.local }), h('button', { text: 'Copy', onclick: () => gk.copy(S.urls.local).then(() => toast('Copied')) })),
-        h('p', {}, 'In OBS: Sources → + → Browser. Paste the URL, set width ', h('b', { text: String(size.width) }), ' and height ', h('b', { text: String(size.height) }), ' (any size works: the overlay fills it and stays sharp). Leave "Shutdown source when not visible" off.'),
-        row('Port', port, st.error ? h('span', { class: 'err', text: st.error }) : h('span', { class: 'muted', text: st.listening ? 'listening' : '' }))),
-      card('LAN access (2-PC setups)',
-        toggle('Allow other PCs', () => cfg.server.lan, (v) => (cfg.server.lan = v), { rerender: true }),
-        h('p', { text: 'Off: only this PC can load the overlay. On: devices on your local network can open it and see the keys it shows.' }),
-        cfg.server.lan ? h('div', { class: 'list' }, S.urls.lan.map((u) => h('div', { class: 'row' }, h('span', { class: 'mono grow', text: u }), h('button', { text: 'Copy', onclick: () => gk.copy(u).then(() => toast('Copied')) })))) : null,
+    const warnings = st.warnings || [];
+    main.append(h('div', { class: 'cards' },
+      card('Hotkeys',
+        hotkeyRow('Move overlay', 'toggleEdit'),
+        hotkeyRow('Show / hide', 'toggleOverlay'),
+        h('p', { text: 'Click a field and press the combination. Hide also stops sending input to every overlay (handy before typing a password).' })),
+      card('Server',
+        row('Port', port, st.error ? h('span', { class: 'err', text: st.error }) : h('span', { class: 'muted', text: st.listening ? 'listening' : '' })),
+        toggle('Allow other PCs (LAN)', () => cfg.server.lan, (v) => (cfg.server.lan = v), { rerender: true }),
+        h('p', { text: 'Off: only this PC can load the overlay. On: devices on your network can open it (2-PC setups).' }),
+        cfg.server.lan ? S.urls.lan.map((u) => copyRow(u)) : null,
         cfg.server.lan && S.platform === 'win32' ? h('div', { class: 'row' }, h('button', { text: 'Fix firewall (admin)…', onclick: async () => {
           const r = await gk.fixFirewall();
           toast(r.started ? 'Firewall helper started (approve the Windows prompt)' : r.reason);
         } }), h('span', { class: 'muted', text: 'Only if the streaming PC cannot connect.' })) : null),
-      card('Overlay window',
-        toggle('Show overlay window', () => cfg.overlayWindow.enabled, (v) => (cfg.overlayWindow.enabled = v), { rerender: true }),
-        h('div', { class: 'row' }, h('label', { text: 'Background' }), seg([['', 'Transparent'], ['key', 'Colour key']], cfg.overlayWindow.keyColor ? 'key' : '', (v) => edit(() => (cfg.overlayWindow.keyColor = v ? '#00ff00' : ''), { now: true, rerender: true }))),
-        cfg.overlayWindow.keyColor ? [
-          row('Key colour', (() => {
-            const i = h('input', { type: 'color', value: cfg.overlayWindow.keyColor });
-            i.onchange = () => edit(() => (cfg.overlayWindow.keyColor = i.value), { now: true });
-            return i;
-          })()),
-          h('p', { text: 'Like NohBoard: in OBS add a Window Capture of "[GlassKeys.exe]: GlassKeys Capture", then Filters → + → Color Key → Custom colour = this colour. Keep the window open (it can sit behind your game, not minimized) and drag it anywhere.' })
-        ] : [
-          toggle('Click-through', () => cfg.overlayWindow.clickThrough, (v) => (cfg.overlayWindow.clickThrough = v)),
-          h('div', { class: 'row' }, h('button', { class: S.edit ? 'on' : '', disabled: !cfg.overlayWindow.enabled, text: S.edit ? 'Done moving' : 'Move overlay…', onclick: async () => {
-            await gk.setEdit(!S.edit);
-            onExternalState(await gk.getState());
-            render();
-          } }), h('span', { class: 'muted', text: 'Drag it anywhere; the position is saved per monitor.' }))
-        ]),
       card('Input capture',
         select('Capture', [['auto', 'Raw Input (recommended)'], ['hook', 'Compatibility (hooks)']], () => cfg.input.capture, (v) => (cfg.input.capture = v)),
-        h('p', { text: 'Raw Input is passive: no hooks are added to Windows\' input path and mouse movement costs almost nothing. Use Compatibility only if keys do not show up.' })),
-      card('Hotkeys', hk('toggleEdit', 'Edit mode'), hk('toggleOverlay', 'Show / hide'),
-        h('p', { text: 'Hide also stops sending input to every overlay (handy before typing a password).' })));
-    const warnings = st.warnings || [];
-    const right = h('div', { class: 'stack' },
+        h('p', { text: 'Raw Input adds nothing to Windows\' input path and mouse movement costs almost nothing. Use Compatibility only if keys do not show up.' })),
       card('Status',
         row('Server', h('span', { text: st.listening ? `127.0.0.1:${st.port}${st.lan ? ' + LAN' : ''}` : 'not running' })),
         row('OBS sources', h('span', { text: String(st.sources) })),
@@ -719,8 +870,7 @@
         h('div', { class: 'row' }, h('button', { text: 'Show config.json', onclick: () => gk.openConfig() }), h('button', { text: 'Open themes folder', onclick: () => gk.openThemes() })),
         h('p', { text: 'config.json is plain JSON with a schema; edits apply live.' })),
       card('Privacy',
-        h('p', { text: 'Keystrokes are never stored, logged or sent anywhere except the overlay pages on this PC (or your LAN, if you allow it). Only keys shown in the layout are forwarded. No telemetry, no update checks.' })));
-    main.append(h('div', { class: 'cols' }, left, right));
+        h('p', { text: 'Keystrokes are never stored, logged or sent anywhere except the overlay pages on this PC (or your LAN, if you allow it). Only keys shown in the layout are forwarded. No telemetry, no update checks.' }))));
   }
 
   function renderGames() {
@@ -738,7 +888,15 @@
       card('Per-game profiles',
         h('p', { text: 'While a listed game is the focused window, its profile is used. Otherwise the selected profile is used.' }),
         list,
-        h('div', { class: 'row' }, h('button', { text: '+ Add rule', onclick: () => edit(() => rules.push({ process: 'game.exe', profile: cfg.activeProfile }), { now: true, rerender: true }) })),
+        h('div', { class: 'row' },
+          h('button', { text: '+ Add rule', onclick: () => edit(() => rules.push({ process: 'game.exe', profile: cfg.activeProfile }), { now: true, rerender: true }) }),
+          h('button', { text: 'Detect game…', disabled: S.status.gameSwitching === false, onclick: async () => {
+            toast('Switch to your game now (4 seconds)…');
+            const exe = await gk.detectGame();
+            if (!exe) return toast('No game detected');
+            edit(() => rules.push({ process: exe, profile: cfg.activeProfile }), { now: true, rerender: true });
+            toast(`Added ${exe}`);
+          } })),
         S.status.gameSwitching === false ? h('p', { class: 'warn', text: 'Needs the Windows raw input module (included in the installer).' }) : null))));
   }
 

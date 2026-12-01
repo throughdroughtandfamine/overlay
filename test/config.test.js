@@ -19,7 +19,7 @@ test('schema layout default matches defaults.js', () => {
 
 test('a minimal profile is filled from schema defaults', () => {
   const w = [];
-  const c = clean({ profiles: { Mine: { theme: 'neon-outline' } } }, w);
+  const c = clean({ profiles: { Mine: { theme: 'neon-glass' } } }, w);
   assert.strictEqual(c.activeProfile, 'Mine');
   assert.strictEqual(c.server.port, 8766);
   assert.strictEqual(c.server.lan, false, 'LAN access is off by default');
@@ -52,7 +52,7 @@ test('default config is valid without warnings', () => {
 
 test('built-in themes are complete and valid', () => {
   const themes = loadThemes();
-  assert.deepStrictEqual(Object.keys(themes).sort(), ['flat-dark', 'glass-dark', 'mono-light', 'neon-outline']);
+  assert.deepStrictEqual(Object.keys(themes).sort(), ['aurora', 'clear-glass', 'ember', 'frost', 'neon-glass', 'outline', 'smoke-glass']);
   for (const [id, t] of Object.entries(themes)) {
     const w = [];
     normalize(t, { $ref: '#/definitions/theme' }, id, w);
@@ -95,22 +95,22 @@ test('hot reload: editing config.json updates connected overlays live; broken JS
     ws.on('message', (d) => msgs.push(JSON.parse(d)));
     await new Promise((r) => ws.on('open', r));
     await wait(100);
-    assert.strictEqual(msgs[0].theme.id, 'glass-dark');
+    assert.strictEqual(msgs[0].theme.id, 'clear-glass');
 
     const file = path.join(dir, 'config.json');
     const cfg = JSON.parse(fs.readFileSync(file, 'utf8'));
-    cfg.profiles.Default.theme = 'neon-outline';
+    cfg.profiles.Default.theme = 'neon-glass';
     cfg.profiles.Default.themeOverrides = { keySize: 70 };
     fs.writeFileSync(file, JSON.stringify(cfg, null, 2));
     await wait(600);
     const last = msgs.filter((m) => m.t === 'config').pop();
-    assert.strictEqual(last.theme.id, 'neon-outline');
+    assert.strictEqual(last.theme.id, 'neon-glass');
     assert.strictEqual(last.theme.keySize, 70);
 
     fs.writeFileSync(file, '{ "profiles": ');
     await wait(600);
     assert.ok(errors.some((e) => /not valid JSON/.test(e)), errors.join());
-    assert.strictEqual(core.theme().id, 'neon-outline', 'kept the last good settings');
+    assert.strictEqual(core.theme().id, 'neon-glass', 'kept the last good settings');
     assert.strictEqual(fs.readFileSync(file, 'utf8'), '{ "profiles": ', 'never overwrites the user file');
     ws.close();
   } finally {
@@ -141,11 +141,11 @@ test('a settings save never overwrites the overlay window position saved meanwhi
     const moved = JSON.parse(JSON.stringify(core.store.get()));
     moved.overlayWindow.positions['0,0,1920x1080'] = { x: 50, y: 60 };
     core.saveQuiet(moved); // user dragged the overlay window
-    stale.profiles.Default.theme = 'flat-dark';
+    stale.profiles.Default.theme = 'frost';
     core.save(stale);
     const saved = JSON.parse(fs.readFileSync(path.join(dir, 'config.json'), 'utf8'));
     assert.deepStrictEqual(saved.overlayWindow.positions['0,0,1920x1080'], { x: 50, y: 60 });
-    assert.strictEqual(saved.profiles.Default.theme, 'flat-dark');
+    assert.strictEqual(saved.profiles.Default.theme, 'frost');
   } finally {
     await core.stop();
   }

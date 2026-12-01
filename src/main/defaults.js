@@ -35,7 +35,7 @@ function defaultLayout() {
 
 function defaultProfile() {
   return {
-    theme: 'glass-dark',
+    theme: 'clear-glass',
     themeOverrides: {},
     layout: defaultLayout(),
     animation: { preset: 'smooth' }

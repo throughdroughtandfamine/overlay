@@ -2,7 +2,7 @@
 
 A smooth, minimal keyboard and mouse input overlay for streaming and recording on Windows. Use it as an **OBS Browser Source** or as a click-through **on-screen window**.
 
-![GlassKeys, Glass Dark theme](docs/glass-dark.png)
+![GlassKeys, Clear Glass theme over a game](docs/hero.png)
 
 - **Smooth by design.** The animation runs on a fixed physics step, independent of frame rate (60, 144 and 240 Hz look the same). It only changes GPU-composited `transform` and `opacity`, and the render loop **stops completely** when nothing moves.
 - **Mouse movement indicator**: a spring dot (optional overshoot), a velocity arrow, or a fading trail. A nonlinear response curve makes slow aim and fast flicks both readable.
@@ -43,22 +43,26 @@ The builds are unsigned, so Windows SmartScreen may warn the first time: choose 
 
 ## OBS setup
 
-1. Start GlassKeys. It lives in the system tray, and the settings window opens on launch.
-2. Go to **Settings → Output** and click **Copy** next to the URL (default `http://127.0.0.1:8766/`).
-3. In OBS: **Sources → + → Browser**. Paste the URL and set the **width and height** shown under the URL (default 556 × 289). Any size works: the overlay scales to fill the source and stays sharp, so make the source bigger rather than stretching it in OBS.
-4. Leave **"Shutdown source when not visible"** off, so the overlay is ready when you switch scenes.
+GlassKeys opens on its **Setup** tab, which walks you through it and shows when OBS is connected.
 
-That's it: no custom CSS, and the background is transparent.
+![Setup tab](docs/settings-setup.png)
 
-**See-through keys:** the Browser Source has real transparency. To let the game show through the keys themselves (like NohBoard with a Color Key filter), lower **Settings → Theme → Key fill**: 0% leaves only the outline and label, and pressed keys still light up solid.
+**Browser Source (recommended):** real transparency, glass and glow, no filters.
 
-**NohBoard-style colour key:** if you prefer Window Capture, set **Settings → Output → Overlay window → Background** to *Colour key*. GlassKeys then shows a window called *GlassKeys Capture* on a solid colour (green by default), with every key drawn opaque so nothing is tinted. In OBS: **Window Capture** of `[GlassKeys.exe]: GlassKeys Capture`, then **Filters → + → Color Key** with that colour. Keep the window open (it can sit behind the game, but not minimized). In this mode Key fill is either on (≥ 50%) or off.
+1. In OBS: **Sources → + → Browser**.
+2. Paste the URL from the Setup tab (default `http://127.0.0.1:8766/`).
+3. Set the width and height shown there. Any size works: the overlay scales to fill the source and stays sharp, so make the source bigger rather than stretching it in OBS.
+4. Leave **"Shutdown source when not visible"** off.
 
-**2-PC setups:** turn on **Settings → Output → LAN access** and use the LAN URL shown there on the streaming PC. LAN access is off by default. If the streaming PC can't connect, click **Fix firewall (admin)…**. That's the only thing in GlassKeys that asks for administrator rights, and it only runs when you click it.
+**See-through keys:** drag **See-through %** (Setup or Look tab) up. At 100% only the outlines and labels remain and the game shows through every key; pressed keys still light up.
+
+**Window Capture + Color Key (NohBoard style):** pick it on the Setup tab. GlassKeys shows a window called *GlassKeys Capture* on a solid colour (green by default), with every key drawn opaque over a dark backing so nothing is tinted. In OBS: **Window Capture** of `[GlassKeys.exe]: GlassKeys Capture`, then **Filters → + → Color Key** with that colour. Keep the window open (it can sit behind the game, but not minimized). In this mode see-through is either on (≥ 50%) or off.
+
+**2-PC setups:** turn on **Advanced → Allow other PCs (LAN)** and use the LAN URL shown there on the streaming PC. LAN access is off by default. If the streaming PC can't connect, click **Fix firewall (admin)…**. That's the only thing in GlassKeys that asks for administrator rights, and it only runs when you click it.
 
 ## On-screen overlay
 
-Turn on **Settings → Output → Show overlay window**. The window is transparent, frameless, always on top and click-through.
+Turn on **Setup → Also on my screen**. The window is transparent, frameless, always on top and click-through.
 
 - **Move it:** press **Ctrl+Alt+Shift+E** (or click *Move overlay…*), drag it, then press the hotkey again. The position is remembered per monitor.
 - It shows over windowed and borderless games. Games in *exclusive* fullscreen draw over every window, so use the OBS source for those.
@@ -70,20 +74,21 @@ Turn on **Settings → Output → Show overlay window**. The window is transpare
 | `Ctrl+Alt+Shift+E` | Edit mode (move the on-screen overlay) |
 | `Ctrl+Alt+Shift+H` | Show / hide the overlay everywhere. While hidden, **no input is forwarded at all** (handy before typing a password). |
 
-Change them in **Settings → Output → Hotkeys** (Electron accelerator syntax, e.g. `CommandOrControl+Shift+F9`; empty disables). The tray menu switches profiles, toggles the on-screen overlay, edit mode and hide, and opens settings. Start with `GlassKeys.exe --background` to go straight to the tray (useful for autostart).
+Change them in **Advanced → Hotkeys**: click a field and press the combination (Backspace clears). The tray menu switches profiles, toggles the on-screen overlay, edit mode and hide, and opens settings. Start with `GlassKeys.exe --background` to go straight to the tray (useful for autostart).
 
 ## Customising
 
-![Layout editor](docs/settings-layout.png)
+![Look tab: seven glass themes](docs/settings-look.png)
 
 | Settings tab | What's there |
 |---|---|
-| **Layout** | Drag keys on a ¼-key snap grid and drag the corner to resize. *Press a key…* assigns any key or mouse button. Add keys and combos (e.g. Ctrl+C). Arrow keys nudge, Delete removes, Ctrl+D duplicates. |
-| **Theme** | Theme, key size, gap, corner radius, scale, opacity, border, font, label size, colours, glass blur. Includes a live preview. |
+| **Layout** | Start from a template (WASD, MOBA, Rhythm, Shortcuts) or drag keys on a ¼-key snap grid; drag the corner to resize. Undo/redo with Ctrl+Z / Ctrl+Y. *Press a key…* assigns any key or mouse button. Add keys and combos (e.g. Ctrl+C). Arrow keys nudge, Delete removes, Ctrl+D duplicates. |
+| **Setup** | How OBS captures GlassKeys (Browser Source or Color Key), step by step, with live connection status. |
+| **Look** | Seven glass themes as live tiles, See-through %, key size, gap, roundness, border, font, label shadow, fine-tune colours. |
 | **Mouse** | Panel buttons (M1, M2, scroll/middle), scroll flash, click counters, movement style and tuning, with a live preview that responds to your real input. |
 | **Animation** | Presets **Smooth / Snappy / Instant**, plus fade-in, minimum visible time, release fade and easing, press scale, spring stiffness and damping, glow. |
-| **Output** | OBS URL, port, LAN access, on-screen window, input capture mode, hotkeys, status, config files. |
-| **Games** | Per-game profiles: `cs2.exe → CS2` switches automatically while that game is focused. |
+| **Advanced** | Hotkey recorder, port, LAN access, input capture mode, status, config files. |
+| **Games** | Per-game profiles: `cs2.exe → CS2` switches automatically while that game is focused. *Detect game…* fills in the name for you. |
 
 A **live preview of the real overlay** is docked at the bottom of every tab. It responds to your actual keys, clicks and mouse movement, so you can see it working before you go live.
 
@@ -91,7 +96,7 @@ Every change applies live, to OBS too, with no restart.
 
 ### config.json
 
-All settings live in one human-readable file: `%APPDATA%\GlassKeys\config.json` (**Settings → Output → Show config.json**). `config.schema.json` sits next to it, so VS Code and other editors autocomplete and validate. Saving the file applies the change immediately (hot reload). If the JSON is broken, GlassKeys keeps the last good settings and says so in the status bar; it never overwrites your file. Values out of range are clamped, and the fixes are listed in **Output → Status**.
+All settings live in one human-readable file: `%APPDATA%\GlassKeys\config.json` (**Advanced → Show config.json**). `config.schema.json` sits next to it, so VS Code and other editors autocomplete and validate. Saving the file applies the change immediately (hot reload). If the JSON is broken, GlassKeys keeps the last good settings and says so in the status bar; it never overwrites your file. Values out of range are clamped, and the fixes are listed in **Output → Status**.
 
 | Setting | Default | Meaning |
 |---|---|---|
@@ -103,7 +108,7 @@ All settings live in one human-readable file: `%APPDATA%\GlassKeys\config.json` 
 | `overlayWindow.keyColor` | `""` | `""` = transparent window; `"#00ff00"` = colour-key window for OBS Window Capture |
 | `hotkeys.toggleEdit` / `.toggleOverlay` | see above | Global hotkeys |
 | `gameProfiles` | `[]` | `[{ "process": "cs2.exe", "profile": "CS2" }]` |
-| `profiles.<name>.theme` | `"glass-dark"` | Theme file name |
+| `profiles.<name>.theme` | `"clear-glass"` | Theme file name |
 | `profiles.<name>.themeOverrides` | `{}` | Any theme field (see below), e.g. `{ "keySize": 64, "colors": { "pressed": "#ff4d6d" } }` |
 | `profiles.<name>.layout.keys[]` | 13 keys | `{ "label", "codes": ["w"], "x", "y", "w", "h", "combo" }`, positions in key units |
 | `profiles.<name>.layout.mouse` | right of keys | `{ "show", "x", "y", "w", "h", "buttons": { "m1", "m2", "scroll" }, "wheel", "counters", "movement" }` |
@@ -114,8 +119,8 @@ All settings live in one human-readable file: `%APPDATA%\GlassKeys\config.json` 
 
 ### Making a theme
 
-1. Open **Settings → Theme → Open themes folder** (`%APPDATA%\GlassKeys\themes`).
-2. Copy [`src/themes/glass-dark.json`](src/themes/glass-dark.json) into it as `my-theme.json`.
+1. Open **Look → Fine-tune colours → Open themes folder** (`%APPDATA%\GlassKeys\themes`).
+2. Copy [`src/themes/clear-glass.json`](src/themes/clear-glass.json) into it as `my-theme.json`.
 3. Edit it. It appears in the Theme list immediately, and saving it updates the overlay live.
 
 | Field | Meaning |
@@ -126,6 +131,7 @@ All settings live in one human-readable file: `%APPDATA%\GlassKeys\config.json` 
 | `scale`, `opacity` | Whole-overlay scale and opacity |
 | `fill` | Key and mouse-panel fill, 0–1 (1 = as designed, 0 = see-through keys) |
 | `shadow` | CSS `box-shadow` for keys, or `"none"` |
+| `textShadow` | CSS `text-shadow` for idle labels, keeps them readable over bright games |
 | `blur`, `blurPx` | Backdrop blur. A browser source can't see the game behind it, so this only blurs content inside the overlay. It costs GPU and is off by default. |
 | `colors.idle / idleBorder / idleText` | Key at rest |
 | `colors.highlight / highlightEdge` | Glass top sheen and top edge |
@@ -135,11 +141,11 @@ All settings live in one human-readable file: `%APPDATA%\GlassKeys\config.json` 
 
 Colours are any CSS colour (`#fff`, `rgba(…)`, `transparent`). Shadows, gradients and blur are painted once, so they never affect animation smoothness.
 
-![Themes: Glass Dark, Mono Light, Neon Outline, Flat Dark](docs/themes.png)
+![Themes: Clear Glass, Smoke Glass, Frost, Outline, Neon Glass, Aurora, Ember](docs/themes.png)
 
 ### Profiles
 
-Use the **⋯** menu next to the profile picker to create, duplicate, rename, delete, **import** and **export** profiles (`*.glasskeys.json`). Examples are in [`profiles/`](profiles): *WASD Minimal* (Flat Dark, arrow indicator), *MOBA Neon* (QWER, abilities, click counters), *Rhythm Light* (Z/X plus mouse buttons, instant animation) and *Shortcuts* (combo keys, no mouse).
+Use the **⋯** menu next to the profile picker to create, duplicate, rename, delete, **import** and **export** profiles (`*.glasskeys.json`). Examples are in [`profiles/`](profiles): *WASD Minimal* (Outline, arrow indicator), *MOBA Neon* (Neon Glass, QWER, click counters), *Rhythm Light* (Frost, Z/X plus mouse buttons, instant animation) and *Shortcuts* (Smoke Glass, combo keys, no mouse). They are also offered under **Layout → Start from…**.
 
 ## Performance
 
@@ -197,7 +203,7 @@ The only file writes are `config.json` (settings), a copy of the schema, and pro
 ## Troubleshooting
 
 - **Keys don't show in one game.** If the game runs as administrator, Windows doesn't deliver its input to normal apps (NohBoard has the same limit). Start GlassKeys as administrator yourself only if you need it.
-- **Some keys are missing or wrong.** Switch **Settings → Output → Input capture** to *Compatibility*.
+- **Some keys are missing or wrong.** Switch **Advanced → Input capture** to *Compatibility*.
 - **OBS shows nothing.** Open `http://127.0.0.1:8766/` in a browser on the same PC. If that's blank too, check **Output → Status**; the port may be taken, so pick another.
 - **The movement dot doesn't move in a game.** **Output → Status → Mouse movement** should say *Raw Input*.
 

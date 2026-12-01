@@ -30,6 +30,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   win.on('pageerror', (e) => errors.push(e.message));
   win.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   await win.setViewportSize({ width: 1080, height: 720 });
+  await win.waitForSelector('.hero'); // opens on Setup
+  await win.click('.side >> text=Layout');
   await win.waitForSelector('.editor .ek');
   await sleep(500);
   await win.screenshot({ path: OUT + '-layout.png' });
@@ -56,14 +58,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   console.log('added key:', JSON.stringify(saved2.profiles.Default.layout.keys.slice(-1)[0]));
   await win.screenshot({ path: OUT + '-layout2.png' });
 
-  for (const tab of ['Theme', 'Mouse', 'Animation', 'Output', 'Games']) {
+  for (const tab of ['Setup', 'Look', 'Mouse', 'Animation', 'Games', 'Advanced']) {
     await win.click(`.side >> text=${tab}`);
-    await sleep(tab === 'Theme' || tab === 'Mouse' ? 1200 : 400);
+    await sleep(800);
     await win.screenshot({ path: OUT + '-' + tab.toLowerCase() + '.png' });
   }
 
   // enable the on-screen overlay window from Output
-  await win.click('.side >> text=Output');
+  await win.click('.side >> text=Setup');
   await sleep(300);
   await sleep(1500);
   const windows = app.windows();
@@ -80,7 +82,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   // hot reload from file: change theme
   const file = path.join(cfgDir, 'config.json');
   const c = JSON.parse(fs.readFileSync(file, 'utf8'));
-  c.profiles.Default.theme = 'neon-outline';
+  c.profiles.Default.theme = 'neon-glass';
   fs.writeFileSync(file, JSON.stringify(c, null, 2));
   await sleep(800);
   if (ov) await ov.screenshot({ path: OUT + '-overlaywin-neon.png' });

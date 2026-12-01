@@ -6,6 +6,20 @@ const { spawn } = require('child_process');
 const { app, ipcMain, dialog, shell, clipboard, BrowserWindow } = require('electron');
 const { createProfile, renameProfile, deleteProfile, exportProfile, importProfile } = require('./config');
 const { defaultLayout } = require('./defaults');
+const { DEFAULT_THEME } = require('./themes');
+
+// Starting layouts for "Start from template" (the example profiles).
+function loadTemplates() {
+  const dir = path.join(__dirname, '..', '..', 'profiles');
+  try {
+    return fs.readdirSync(dir).filter((f) => f.endsWith('.glasskeys.json')).map((f) => {
+      const d = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
+      return { name: d.name, layout: d.profile.layout };
+    });
+  } catch (err) {
+    return [];
+  }
+}
 
 function lanAddresses() {
   const out = [];
@@ -16,6 +30,7 @@ function lanAddresses() {
 }
 
 function registerIpc(core, { firewallScript, setEdit }) {
+  const templates = loadTemplates();
   const state = () => {
     const s = core.status();
     const port = s.port || core.store.get().server.port;
@@ -27,6 +42,8 @@ function registerIpc(core, { firewallScript, setEdit }) {
       themes: core.themes(),
       urls: { local: `http://127.0.0.1:${port}/`, lan: s.lan ? lanAddresses().map((ip) => `http://${ip}:${port}/`) : [] },
       defaultLayout: defaultLayout(),
+      templates,
+      defaultTheme: DEFAULT_THEME,
       version: app.getVersion(),
       platform: process.platform
     };
@@ -81,6 +98,8 @@ function registerIpc(core, { firewallScript, setEdit }) {
     return { name: res.name, warnings: res.warnings };
   });
   ipcMain.handle('key:capture', () => core.captureNext());
+  // Settings > Games > Detect: the user switches to the game within a few seconds.
+  ipcMain.handle('game:detect', () => new Promise((r) => setTimeout(() => r(core.foregroundProcess()), 4000)));
   ipcMain.handle('edit:set', (e, on) => setEdit(on));
   ipcMain.handle('shell:config', () => shell.showItemInFolder(core.store.file));
   ipcMain.handle('shell:themes', () => shell.openPath(core.store.themesDir));

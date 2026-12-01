@@ -1,0 +1,32 @@
+{
+  "name": "Aurora",
+  "keySize": 58,
+  "gap": 7,
+  "radius": 14,
+  "borderWidth": 1.25,
+  "font": "Inter, 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif",
+  "fontWeight": 650,
+  "fontSize": 0.25,
+  "scale": 1,
+  "opacity": 1,
+  "blur": false,
+  "blurPx": 14,
+  "fill": 1,
+  "shadow": "none",
+  "textShadow": "0 1px 3px rgba(40, 0, 60, 0.6)",
+  "colors": {
+    "idle": "rgba(150, 110, 255, 0.1)",
+    "idleBorder": "rgba(214, 170, 255, 0.6)",
+    "idleText": "#f1e6ff",
+    "highlight": "rgba(255, 200, 255, 0.14)",
+    "highlightEdge": "rgba(255, 220, 255, 0.45)",
+    "pressed": "linear-gradient(135deg, #ff8ad8, #8f7bff)",
+    "pressedBorder": "#ffd3f4",
+    "pressedText": "#ffffff",
+    "glow": "rgba(200, 140, 255, 0.8)",
+    "panel": "rgba(150, 110, 255, 0.08)",
+    "ring": "rgba(214, 170, 255, 0.3)",
+    "indicator": "#ffb3ec",
+    "indicatorGlow": "rgba(255, 140, 220, 0.8)"
+  }
+}

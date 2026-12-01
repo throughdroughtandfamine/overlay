@@ -13,6 +13,7 @@ function createOverlayWindow(core) {
   let win = null;
   let saveTimer = null;
   let builtFor = null; // key colour the window was created with (transparency is fixed at creation)
+  let loadedPort = null;
 
   const cfg = () => core.store.get().overlayWindow;
 
@@ -100,7 +101,8 @@ function createOverlayWindow(core) {
       win = null;
     });
     applyMouseMode();
-    win.loadURL(`http://127.0.0.1:${core.server.status().port}/?role=window`);
+    loadedPort = core.server.status().port;
+    win.loadURL(`http://127.0.0.1:${loadedPort}/?role=window`);
     win.once('ready-to-show', () => win && win.showInactive());
   }
 
@@ -113,7 +115,7 @@ function createOverlayWindow(core) {
   function sync() {
     const wanted = cfg().enabled && core.server.status().listening;
     if (!wanted) return destroy();
-    if (win && builtFor !== core.keyColor()) destroy();
+    if (win && (builtFor !== core.keyColor() || loadedPort !== core.server.status().port)) destroy(); // new port: reload
     if (!win) return create();
     const sz = size();
     const [w, h] = win.getSize();
