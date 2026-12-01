@@ -2,16 +2,18 @@
 // edit mode, position remembered per monitor. Loads the same page OBS loads.
 const { BrowserWindow, screen } = require('electron');
 const GKLayout = require('../shared/layout');
+const { ANCHORS, SNAP, anchorPos, snapTo, anchorOf, keepSide } = require('./placement');
 
 function displayKey(d) {
   const b = d.bounds;
   return `${b.x},${b.y},${b.width}x${b.height}`;
 }
 
-function createOverlayWindow(core) {
+function createOverlayWindow(core, { onMoved = () => {} } = {}) {
   let win = null;
   let saveTimer = null;
   let loadedPort = null;
+  let mapDrag = false; // settings is dragging the window: no snapping until it lets go
 
   const cfg = () => core.store.get().overlayWindow;
 
@@ -36,7 +38,7 @@ function createOverlayWindow(core) {
       if (d) return clampTo(d, positions[k], sz);
     }
     const wa = screen.getPrimaryDisplay().workArea;
-    return { x: wa.x + wa.width - sz.width - 40, y: wa.y + wa.height - sz.height - 80 };
+    return anchorPos(wa, sz, 'br');
   }
 
   function savePosition() {
@@ -47,6 +49,44 @@ function createOverlayWindow(core) {
     delete c.overlayWindow.positions[k]; // re-insert so it becomes the most recent
     c.overlayWindow.positions[k] = { x, y };
     core.saveQuiet(c);
+    onMoved();
+  }
+
+  function displayById(id) {
+    return screen.getAllDisplays().find((d) => d.id === id) || (win ? screen.getDisplayMatching(win.getBounds()) : screen.getPrimaryDisplay());
+  }
+
+  // Settings > Setup screen map. final: snap, save and stop the live drag.
+  function moveTo(displayId, x, y, final) {
+    if (!win || !Number.isFinite(x) || !Number.isFinite(y)) return null;
+    const wa = displayById(displayId).workArea;
+    const [w, h] = win.getSize();
+    let pos = {
+      x: Math.round(Math.min(Math.max(x, wa.x), wa.x + wa.width - w)),
+      y: Math.round(Math.min(Math.max(y, wa.y), wa.y + wa.height - h))
+    };
+    pos = snapTo(pos, wa, { width: w, height: h }, final ? SNAP * 2 : SNAP);
+    mapDrag = !final;
+    win.setPosition(pos.x, pos.y);
+    if (final) savePosition();
+    return info();
+  }
+
+  function place(displayId, anchor) {
+    if (!win || !ANCHORS.includes(anchor)) return null;
+    const [w, h] = win.getSize();
+    const p = anchorPos(displayById(displayId).workArea, { width: w, height: h }, anchor);
+    win.setPosition(p.x, p.y);
+    savePosition();
+    return info();
+  }
+
+  function info() {
+    const displays = screen.getAllDisplays().map((d, i) => ({ id: d.id, name: `Display ${i + 1}`, primary: d.id === screen.getPrimaryDisplay().id, workArea: d.workArea }));
+    if (!win) return { displays, window: null };
+    const b = win.getBounds();
+    const d = screen.getDisplayMatching(b);
+    return { displays, window: Object.assign({ displayId: d.id, anchor: anchorOf(b, d.workArea) }, b) };
   }
 
   function applyMouseMode() {
@@ -88,9 +128,17 @@ function createOverlayWindow(core) {
     win.setAlwaysOnTop(true, 'screen-saver');
     win.webContents.on('will-navigate', (e) => e.preventDefault());
     win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    // Dragged on screen (edit mode): snap onto a corner or edge line when close, then save.
     win.on('moved', () => {
+      if (mapDrag || !win) return;
       clearTimeout(saveTimer);
-      saveTimer = setTimeout(savePosition, 300);
+      saveTimer = setTimeout(() => {
+        if (!win) return;
+        const b = win.getBounds();
+        const p = snapTo(b, screen.getDisplayMatching(b).workArea, b, SNAP);
+        if (p.x !== b.x || p.y !== b.y) win.setPosition(p.x, p.y);
+        savePosition();
+      }, 300);
     });
     win.on('closed', () => {
       win = null;
@@ -115,15 +163,17 @@ function createOverlayWindow(core) {
     const sz = size();
     const [w, h] = win.getSize();
     if (w !== sz.width || h !== sz.height) {
-      const [x, y] = win.getPosition();
-      win.setBounds({ x, y, width: sz.width, height: sz.height });
+      const b = win.getBounds();
+      const p = keepSide(b, sz, screen.getDisplayMatching(b).workArea);
+      win.setBounds({ x: p.x, y: p.y, width: sz.width, height: sz.height });
+      if (p.x !== b.x || p.y !== b.y) savePosition();
     }
     if (core.isHidden()) win.hide();
     else if (!win.isVisible()) win.showInactive();
     applyMouseMode();
   }
 
-  return { sync, destroy };
+  return { sync, destroy, info, moveTo, place };
 }
 
 module.exports = { createOverlayWindow };

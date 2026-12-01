@@ -1,0 +1,32 @@
+{
+  "name": "Crimson",
+  "keySize": 58,
+  "gap": 7,
+  "radius": 14,
+  "borderWidth": 1.25,
+  "font": "Inter, 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif",
+  "fontWeight": 650,
+  "fontSize": 0.25,
+  "scale": 1,
+  "opacity": 1,
+  "blur": false,
+  "blurPx": 14,
+  "fill": 1,
+  "shadow": "none",
+  "textShadow": "0 1px 3px rgba(60, 0, 10, 0.6)",
+  "colors": {
+    "idle": "rgba(255, 60, 90, 0.09)",
+    "idleBorder": "rgba(255, 120, 140, 0.6)",
+    "idleText": "#ffe1e6",
+    "highlight": "rgba(255, 180, 190, 0.14)",
+    "highlightEdge": "rgba(255, 200, 210, 0.45)",
+    "pressed": "linear-gradient(160deg, #ff8a9b 0%, #e2193f 100%)",
+    "pressedBorder": "#ffd0d8",
+    "pressedText": "#ffffff",
+    "glow": "rgba(255, 60, 90, 0.85)",
+    "panel": "rgba(255, 60, 90, 0.07)",
+    "ring": "rgba(255, 120, 140, 0.3)",
+    "indicator": "#ff9aaa",
+    "indicatorGlow": "rgba(255, 60, 90, 0.9)"
+  }
+}

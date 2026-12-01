@@ -30,7 +30,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   win.on('pageerror', (e) => errors.push(e.message));
   win.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   await win.setViewportSize({ width: 1080, height: 720 });
-  await win.waitForSelector('.hero'); // opens on Setup
+  await win.waitForSelector('.setup-head'); // opens on Setup
   await win.click('.side >> text=Layout');
   await win.waitForSelector('.editor .ek');
   await sleep(500);

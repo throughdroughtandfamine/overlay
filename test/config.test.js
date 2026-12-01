@@ -52,7 +52,7 @@ test('default config is valid without warnings', () => {
 
 test('built-in themes are complete and valid', () => {
   const themes = loadThemes();
-  assert.deepStrictEqual(Object.keys(themes).sort(), ['aurora', 'clear-glass', 'ember', 'frost', 'neon-glass', 'outline', 'smoke-glass']);
+  assert.deepStrictEqual(Object.keys(themes).sort(), ['aurora', 'champagne', 'clear-glass', 'crimson', 'ember', 'frost', 'holo', 'midnight', 'mint', 'neon-glass', 'ocean', 'outline', 'sakura', 'smoke-glass']);
   for (const [id, t] of Object.entries(themes)) {
     const w = [];
     normalize(t, { $ref: '#/definitions/theme' }, id, w);

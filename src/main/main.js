@@ -48,12 +48,12 @@ let hotkeys = { toggleEdit: '', toggleOverlay: '' };
 
 async function start() {
   core = createCore({ configDir: app.getPath('userData') });
-  overlay = createOverlayWindow(core);
+  overlay = createOverlayWindow(core, { onMoved: () => pushState() });
   core.events.on('change', onChange);
   core.events.on('error', () => pushState());
   await core.start();
 
-  ipc = registerIpc(core, { firewallScript: FIREWALL_SCRIPT, setEdit });
+  ipc = registerIpc(core, { firewallScript: FIREWALL_SCRIPT, setEdit, overlay });
   tray = new Tray(nativeImage.createFromPath(path.join(ASSETS, 'tray.png')));
   tray.setToolTip('GlassKeys');
   tray.on('click', () => showSettings());

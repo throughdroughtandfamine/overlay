@@ -1,0 +1,32 @@
+{
+  "name": "Holo",
+  "keySize": 58,
+  "gap": 7,
+  "radius": 14,
+  "borderWidth": 1.25,
+  "font": "Inter, 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif",
+  "fontWeight": 650,
+  "fontSize": 0.25,
+  "scale": 1,
+  "opacity": 1,
+  "blur": false,
+  "blurPx": 14,
+  "fill": 1,
+  "shadow": "none",
+  "textShadow": "0 1px 3px rgba(30, 10, 60, 0.55)",
+  "colors": {
+    "idle": "rgba(255, 255, 255, 0.08)",
+    "idleBorder": "rgba(225, 220, 255, 0.6)",
+    "idleText": "#f6f2ff",
+    "highlight": "rgba(255, 255, 255, 0.14)",
+    "highlightEdge": "rgba(255, 255, 255, 0.45)",
+    "pressed": "linear-gradient(125deg, #9ff3ff 0%, #c2b2ff 34%, #ffb3e4 66%, #ffe9a6 100%)",
+    "pressedBorder": "#ffffff",
+    "pressedText": "#23133d",
+    "glow": "rgba(200, 180, 255, 0.8)",
+    "panel": "rgba(255, 255, 255, 0.06)",
+    "ring": "rgba(225, 220, 255, 0.3)",
+    "indicator": "#e3d9ff",
+    "indicatorGlow": "rgba(200, 170, 255, 0.85)"
+  }
+}

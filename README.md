@@ -1,13 +1,13 @@
 # GlassKeys
 
-A smooth, minimal keyboard and mouse input overlay for streaming and recording on Windows. Use it as an **OBS Browser Source** or as a click-through **on-screen window**.
+A smooth, minimal keyboard and mouse input overlay for streaming and recording on Windows. Use it as an **OBS Browser Source**, or on screen for **NVIDIA (ShadowPlay) clips**.
 
 ![GlassKeys, Clear Glass theme over a game](docs/hero.png)
 
 - **Smooth by design.** The animation runs on a fixed physics step, independent of frame rate (60, 144 and 240 Hz look the same). It only changes GPU-composited `transform` and `opacity`, and the render loop **stops completely** when nothing moves.
 - **A mouse that looks like a mouse.** M1 and M2 follow the shell, the wheel lights up per scroll direction, and the movement indicator lives inside the body: a spring dot (optional overshoot), a velocity arrow, or a fading trail. A nonlinear response curve makes slow aim and fast flicks both readable. Prefer a flat panel? Switch **Mouse → Shape**.
 - **Light on your PC.** On Windows, keys, buttons, wheel and motion come from **Raw Input**. No hooks are inserted into Windows' input path, and mouse moves never reach JavaScript. Idle CPU is 0%.
-- **Minimal UI, powerful underneath.** One JSON config with a schema, hot-reloaded. A layout editor with a snap grid. Seven glass themes. Optional idle fade. Profiles with import/export and per-game switching.
+- **Minimal UI, powerful underneath.** One JSON config with a schema, hot-reloaded. A layout editor with a snap grid. Fourteen glass themes, accent colours and a full colour picker. Optional idle fade. Profiles with import/export and per-game switching.
 - **Private.** Keystrokes are never stored, logged or sent anywhere except the overlay pages on your PC. Only the keys your layout shows are forwarded. No telemetry and no update checks.
 
 ## Install
@@ -43,7 +43,7 @@ The builds are unsigned, so Windows SmartScreen may warn the first time: choose 
 
 ## OBS setup
 
-GlassKeys opens on its **Setup** tab, which walks you through it and shows when OBS is connected.
+GlassKeys opens on its **Setup** tab. Pick **OBS** or **NVIDIA** at the top; it shows the steps and whether it's connected.
 
 ![Setup tab](docs/settings-setup.png)
 
@@ -54,16 +54,22 @@ GlassKeys opens on its **Setup** tab, which walks you through it and shows when 
 3. Set the width and height shown there. Any size works: the overlay scales to fill the source and stays sharp, so make the source bigger rather than stretching it in OBS.
 4. Leave **"Shutdown source when not visible"** off.
 
-**See-through keys:** drag **See-through %** (Setup or Look tab) up. At 100% only the outlines and labels remain and the game shows through every key; pressed keys still light up.
+**See-through keys:** drag **See-through %** (Setup or Look) up. At 100% only the outlines and labels remain and the game shows through every key; pressed keys still light up.
 
 **2-PC setups:** turn on **Advanced → Allow other PCs (LAN)** and use the LAN URL shown there on the streaming PC. LAN access is off by default. If the streaming PC can't connect, click **Fix firewall (admin)…**. That's the only thing in GlassKeys that asks for administrator rights, and it only runs when you click it.
 
-## On-screen overlay
+## NVIDIA recording (and on-screen overlay)
 
-Turn on **Setup → Also on my screen**. The window is transparent, frameless, always on top and click-through.
+NVIDIA's recorder (NVIDIA App / ShadowPlay) records your screen, so the overlay has to be on your screen too. **Setup → NVIDIA**:
 
-- **Move it:** press **Ctrl+Alt+Shift+E** (or click *Move overlay…*), drag it, then press the hotkey again. The position is remembered per monitor.
-- It shows over windowed and borderless games. Games in *exclusive* fullscreen draw over every window, so use the OBS source for those.
+1. Turn on **Overlay on screen** (GlassKeys restarts once to switch on the GPU).
+2. Run the game in **Borderless** or **Windowed** mode. Exclusive fullscreen covers every other window, so the overlay wouldn't show or be recorded.
+3. In **NVIDIA App → Settings → Privacy control**, turn on **Desktop capture**.
+4. Record with **Alt+F9** or save an Instant Replay with **Alt+F10**. The keys are in the clip.
+
+**Placing it:** the **Position** card shows your monitor to scale. Drag the overlay on it (the real one moves with it), or click one of the nine spots for a corner, an edge or the centre. Close to an edge or the centre line it snaps into place. **Size %** scales it, and it stays in its corner when it grows. You can also press **Ctrl+Alt+Shift+E** (or click *Drag on screen*) and drag the real window; it snaps the same way. Position is remembered per monitor. With several monitors, pick one under **Display**.
+
+The window is transparent, frameless, always on top and click-through. You see it too: that's how screen recorders pick it up. Xbox Game Bar records only the game window, so it won't include the overlay.
 
 ## Hotkeys and tray
 
@@ -76,13 +82,13 @@ Change them in **Advanced → Hotkeys**: click a field and press the combination
 
 ## Customising
 
-![Look tab: seven glass themes](docs/settings-look.png)
+![Look tab: fourteen glass themes](docs/settings-look.png)
 
 | Settings tab | What's there |
 |---|---|
 | **Layout** | Start from a template (WASD, MOBA, Rhythm, Shortcuts) or drag keys on a ¼-key snap grid; drag the corner to resize. Undo/redo with Ctrl+Z / Ctrl+Y. *Press a key…* assigns any key or mouse button. Add keys and combos (e.g. Ctrl+C). Arrow keys nudge, Delete removes, Ctrl+D duplicates. |
-| **Setup** | Adding the Browser Source to OBS step by step, with live connection status, a quick theme pick and the on-screen overlay switch. |
-| **Look** | Seven glass themes as live tiles, See-through %, key size, gap, roundness, border, font, label shadow, fine-tune colours. |
+| **Setup** | **OBS**: the Browser Source steps and connection status. **NVIDIA**: the on-screen overlay, the screen map for placing it, size and click-through. Both have a quick theme pick. |
+| **Look** | Fourteen glass themes as live tiles, See-through %, **Accent** (one click recolours pressed keys, glow and the movement dot), every colour with a picker (saturation/brightness, hue, opacity, hex, swatches and an eyedropper), key size, gap, roundness, border, font, label shadow, blur. |
 | **Mouse** | Shape (*Mouse* silhouette or flat *Panel*), buttons (M1, M2, scroll/middle), scroll flash, click counters, movement style and tuning. |
 | **Animation** | Presets **Smooth / Snappy / Instant**, plus fade-in, minimum visible time, release fade and easing, press scale, spring stiffness and damping, glow. **Idle fade** dims the overlay after a few seconds without input (never while a key is held) and brings it back on the next press. |
 | **Advanced** | Hotkey recorder, port, LAN access, input capture mode, status, config files. |
@@ -116,7 +122,7 @@ All settings live in one human-readable file: `%APPDATA%\GlassKeys\config.json` 
 
 ### Making a theme
 
-1. Open **Look → Fine-tune colours → Open themes folder** (`%APPDATA%\GlassKeys\themes`).
+1. Open **Advanced → Files → Open themes folder** (`%APPDATA%\GlassKeys\themes`).
 2. Copy [`src/themes/clear-glass.json`](src/themes/clear-glass.json) into it as `my-theme.json`.
 3. Edit it. It appears in the Theme list immediately, and saving it updates the overlay live.
 
@@ -138,7 +144,9 @@ All settings live in one human-readable file: `%APPDATA%\GlassKeys\config.json` 
 
 Colours are any CSS colour (`#fff`, `rgba(…)`, `transparent`). Shadows, gradients and blur are painted once, so they never affect animation smoothness.
 
-![Themes: Clear Glass, Smoke Glass, Frost, Outline, Neon Glass, Aurora, Ember](docs/themes.png)
+![Themes: Clear Glass, Frost, Smoke Glass, Outline, Holo, Midnight, Neon Glass, Ocean, Aurora, Sakura, Mint, Champagne, Ember, Crimson, and the flat mouse panel](docs/themes.png)
+
+![Colour picker](docs/settings-colours.png)
 
 ### Profiles
 

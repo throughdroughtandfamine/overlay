@@ -13,20 +13,20 @@
   "blurPx": 14,
   "fill": 1,
   "shadow": "none",
-  "textShadow": "0 1px 3px rgba(0, 0, 0, 0.5)",
+  "textShadow": "0 1px 3px rgba(0, 25, 50, 0.5)",
   "colors": {
-    "idle": "rgba(255, 255, 255, 0.16)",
-    "idleBorder": "rgba(255, 255, 255, 0.55)",
-    "idleText": "#ffffff",
-    "highlight": "rgba(255, 255, 255, 0.28)",
-    "highlightEdge": "rgba(255, 255, 255, 0.7)",
-    "pressed": "#ffffff",
+    "idle": "rgba(205, 232, 255, 0.14)",
+    "idleBorder": "rgba(215, 238, 255, 0.6)",
+    "idleText": "#f4faff",
+    "highlight": "rgba(230, 245, 255, 0.26)",
+    "highlightEdge": "rgba(240, 250, 255, 0.7)",
+    "pressed": "linear-gradient(180deg, #ffffff 0%, #d4ebff 100%)",
     "pressedBorder": "#ffffff",
-    "pressedText": "#10131a",
-    "glow": "rgba(255, 255, 255, 0.8)",
-    "panel": "rgba(255, 255, 255, 0.12)",
-    "ring": "rgba(255, 255, 255, 0.35)",
-    "indicator": "#ffffff",
-    "indicatorGlow": "rgba(255, 255, 255, 0.8)"
+    "pressedText": "#0c2238",
+    "glow": "rgba(170, 215, 255, 0.85)",
+    "panel": "rgba(205, 232, 255, 0.1)",
+    "ring": "rgba(215, 238, 255, 0.35)",
+    "indicator": "#e8f5ff",
+    "indicatorGlow": "rgba(170, 215, 255, 0.85)"
   }
 }

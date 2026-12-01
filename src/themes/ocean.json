@@ -1,0 +1,32 @@
+{
+  "name": "Ocean",
+  "keySize": 58,
+  "gap": 7,
+  "radius": 14,
+  "borderWidth": 1.25,
+  "font": "Inter, 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif",
+  "fontWeight": 650,
+  "fontSize": 0.25,
+  "scale": 1,
+  "opacity": 1,
+  "blur": false,
+  "blurPx": 14,
+  "fill": 1,
+  "shadow": "none",
+  "textShadow": "0 1px 3px rgba(0, 20, 60, 0.6)",
+  "colors": {
+    "idle": "rgba(80, 170, 255, 0.1)",
+    "idleBorder": "rgba(130, 200, 255, 0.6)",
+    "idleText": "#e4f3ff",
+    "highlight": "rgba(170, 220, 255, 0.15)",
+    "highlightEdge": "rgba(190, 230, 255, 0.45)",
+    "pressed": "linear-gradient(160deg, #7ae8ff 0%, #3a7bfd 100%)",
+    "pressedBorder": "#d2f3ff",
+    "pressedText": "#ffffff",
+    "glow": "rgba(70, 160, 255, 0.85)",
+    "panel": "rgba(80, 170, 255, 0.08)",
+    "ring": "rgba(130, 200, 255, 0.3)",
+    "indicator": "#8fdcff",
+    "indicatorGlow": "rgba(70, 170, 255, 0.9)"
+  }
+}

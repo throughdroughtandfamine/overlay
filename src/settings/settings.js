@@ -170,7 +170,7 @@
     }
     pill.textContent = text;
     pill.style.setProperty('--dot', color);
-    $('#foot').textContent = `v${S.version} · no telemetry · input never stored`;
+    $('#foot').textContent = `v${S.version}`;
   }
 
   $('#profileSelect').onchange = async (e) => {
@@ -259,7 +259,7 @@
     const i = h('input', { type: 'checkbox' });
     i.checked = Boolean(get());
     i.onchange = () => edit(() => set(i.checked), { now: true, rerender: opts.rerender });
-    return row(label, h('div', { class: 'switch' }, i, h('span')), opts.note ? h('span', { class: 'muted', text: opts.note }) : null);
+    return row(label, h('div', { class: 'switch' }, i, h('span')));
   }
 
   function seg(options, value, onPick) {
@@ -273,44 +273,55 @@
     return row(label, s);
   }
 
-  // Any CSS colour -> {hex, a} using the canvas parser.
-  const cctx = document.createElement('canvas').getContext('2d');
-  function parseColor(str) {
-    cctx.fillStyle = '#000';
-    cctx.fillStyle = str;
-    const v = cctx.fillStyle;
-    if (v.startsWith('#')) return { hex: v, a: str === 'transparent' ? 0 : 1 };
-    const m = v.match(/rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?\)/);
-    if (!m) return { hex: '#000000', a: 1 };
-    const hex = '#' + [m[1], m[2], m[3]].map((x) => Number(x).toString(16).padStart(2, '0')).join('');
-    return { hex, a: m[4] === undefined ? 1 : +m[4] };
-  }
-  function toCss(hex, a) {
-    if (a >= 1) return hex;
-    const n = parseInt(hex.slice(1), 16);
-    return `rgba(${n >> 16}, ${(n >> 8) & 255}, ${n & 255}, ${+a.toFixed(3)})`;
+  // Swatch + value; clicking opens the colour picker. Works for gradients too (the swatch shows them).
+  function colorRow(label, get, set) {
+    const fill = h('i');
+    const val = h('span', { class: 'cval' });
+    const show = (v) => {
+      fill.style.background = v;
+      const c = GKPicker.parse(v);
+      val.textContent = !c ? v : /gradient/.test(v) ? 'Gradient' : GKPicker.hex(c).toUpperCase() + (c.a < 1 ? `  ${Math.round(c.a * 100)}%` : '');
+    };
+    show(get());
+    const sw = h('button', { class: 'csw checker', title: label, onclick: () => GKPicker.open(sw, get(), (v) => {
+      show(v);
+      edit(() => set(v));
+    }) }, fill);
+    return h('div', { class: 'crow' }, sw, h('span', { class: 'clabel', text: label }), val);
   }
 
-  function colorRow(label, get, set) {
-    const c = parseColor(get());
-    const pick = h('input', { type: 'color', value: c.hex });
-    const alpha = rangeFill(h('input', { type: 'range', min: 0, max: 1, step: 0.01, value: c.a, title: 'Opacity' }));
-    const text = h('input', { type: 'text', value: get() });
-    const apply = () => {
-      const v = toCss(pick.value, +alpha.value);
-      text.value = v;
-      edit(() => set(v));
+  // One pick recolours the pressed state, glow, scroll arrows and movement indicator.
+  const ACCENTS = ['#ffffff', '#22e6ff', '#3a7bfd', '#7b5cff', '#c77dff', '#ff7ac8', '#ff5f6d', '#ff9f43', '#ffd166', '#3ee089'];
+  function accentColors(css) {
+    const c = GKPicker.parse(css);
+    const mix = (k) => GKPicker.hex({ r: c.r + (255 - c.r) * k, g: c.g + (255 - c.g) * k, b: c.b + (255 - c.b) * k });
+    const rgba = (al) => `rgba(${c.r}, ${c.g}, ${c.b}, ${al})`;
+    const lum = (0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b) / 255;
+    return {
+      pressed: `linear-gradient(160deg, ${mix(0.45)} 0%, ${GKPicker.hex(c)} 100%)`,
+      pressedBorder: mix(0.6),
+      pressedText: lum > 0.6 ? '#0b0d12' : '#ffffff',
+      glow: rgba(0.8),
+      indicator: mix(0.3),
+      indicatorGlow: rgba(0.85)
     };
-    pick.oninput = apply;
-    alpha.oninput = apply;
-    text.onchange = () => {
-      const p = parseColor(text.value);
-      pick.value = p.hex;
-      alpha.value = p.a;
-      rangeFill(alpha);
-      edit(() => set(text.value.trim()));
-    };
-    return row(label, h('div', { class: 'color' }, pick, alpha, text));
+  }
+
+  function accentRow(p) {
+    const current = (p.themeOverrides && p.themeOverrides.colors && p.themeOverrides.colors.pressed) || '';
+    const apply = (css) => edit(() => {
+      p.themeOverrides = p.themeOverrides || {};
+      p.themeOverrides.colors = Object.assign({}, p.themeOverrides.colors, accentColors(css));
+    }, { now: true, rerender: true });
+    const dots = ACCENTS.map((c) => h('button', { class: 'dot' + (current === accentColors(c).pressed ? ' sel' : ''), title: c, style: `--c:${c}`, onclick: () => apply(c) }));
+    const stops = current.match(/#[0-9a-f]{6}/gi); // the accent is the gradient's last stop
+    const custom = h('button', { class: 'dot custom', title: 'Custom', onclick: () => GKPicker.open(custom, stops ? stops[stops.length - 1] : '#ffffff', (v) => {
+      edit(() => {
+        p.themeOverrides = p.themeOverrides || {};
+        p.themeOverrides.colors = Object.assign({}, p.themeOverrides.colors, accentColors(v));
+      });
+    }) });
+    return h('div', { class: 'row' }, h('label', { text: 'Accent' }), h('div', { class: 'dots' }, dots, custom));
   }
 
   function card(title, ...kids) {
@@ -333,9 +344,7 @@
     pv.frame.style.height = size.height + 'px';
     pv.frame.style.transform = `scale(${k})`;
     pv.holder.style.height = Math.ceil(size.height * k) + 'px';
-    pv.note.textContent = !S.status.listening ? 'Preview unavailable: the overlay server is not running (see Advanced)'
-      : S.hidden ? 'Overlay hidden by hotkey'
-        : 'Live overlay · press keys and move the mouse';
+    pv.note.textContent = !S.status.listening ? 'Server not running' : S.hidden ? 'Hidden' : 'Preview';
   }
 
   function resolvedTheme() {
@@ -418,7 +427,7 @@
       tpl);
 
     main.append(h('div', { class: 'editor-wrap' },
-      h('div', {}, toolbar, editor, h('p', { class: 'muted', text: 'Drag to move, drag the corner to resize, double-click to rename. Arrow keys nudge, Delete removes, Ctrl+D duplicates, Ctrl+Z undoes.' })),
+      h('div', {}, toolbar, editor),
       inspector()));
   }
 
@@ -561,14 +570,12 @@
   function inspector() {
     const L = prof().layout;
     if (!sel) {
-      return card('Layout', h('p', { text: 'Select a key to edit it, or add one.' }),
-        h('p', { text: `${L.keys.length} keys in this layout.` }),
+      return card('Layout',
         toggle('Mouse', () => L.mouse.show, (v) => (L.mouse.show = v), { rerender: true }));
     }
     if (sel.kind === 'mouse') {
       return card('Mouse',
         sizeInputs(L.mouse),
-        h('p', { text: 'Buttons, scroll and movement style are in the Mouse tab.' }),
         h('button', { text: 'Hide mouse', onclick: () => edit(() => { L.mouse.show = false; sel = null; }, { now: true, rerender: true }) }));
     }
     const k = L.keys[sel.i];
@@ -602,7 +609,7 @@
         } }),
         codeInput,
         h('button', { text: 'Add', onclick: () => addCode(codeInput.value) })),
-      toggle('Combo', () => k.combo, (v) => (k.combo = v), { note: 'all codes held', rerender: true }),
+      toggle('Combo', () => k.combo, (v) => (k.combo = v), { rerender: true }),
       sizeInputs(k),
       h('div', { class: 'row end' }, h('button', { class: 'danger', text: 'Delete key', onclick: deleteKey })));
   }
@@ -631,10 +638,11 @@
       h('span', { class: 'tname', text: th.name || id }));
   }
 
-  function themeGallery() {
+  function themeGallery(compact) {
     const p = prof();
     const current = S.themes[p.theme] ? p.theme : S.defaultTheme;
-    return h('div', { class: 'gallery' }, Object.entries(S.themes).map(([id, th]) => themeTile(id, th, id === current, () => edit(() => {
+    const entries = Object.entries(S.themes).sort(([a], [b]) => (b === S.defaultTheme) - (a === S.defaultTheme));
+    return h('div', { class: 'gallery' + (compact ? ' compact' : '') }, entries.map(([id, th]) => themeTile(id, th, id === current, () => edit(() => {
       p.theme = id;
       // keep the see-through level the user chose; drop the rest of the old theme's tweaks
       p.themeOverrides = p.themeOverrides && p.themeOverrides.fill !== undefined ? { fill: p.themeOverrides.fill } : {};
@@ -658,9 +666,23 @@
       o().colors = Object.assign({}, o().colors, { [k]: v });
     };
     main.append(h('div', { class: 'stack' },
-      card('Theme', themeGallery(),
-        seeThrough(),
-        h('p', { text: 'See-through 100% leaves only the outlines and labels, so the game shows through every key. Pressed keys still light up.' })),
+      card('Theme', themeGallery(), seeThrough()),
+      card('Colours',
+        accentRow(p),
+        h('div', { class: 'cgrid' },
+          colorRow('Key', () => t.colors.idle, setC('idle')),
+          colorRow('Pressed', () => t.colors.pressed, setC('pressed')),
+          colorRow('Key border', () => t.colors.idleBorder, setC('idleBorder')),
+          colorRow('Pressed border', () => t.colors.pressedBorder, setC('pressedBorder')),
+          colorRow('Text', () => t.colors.idleText, setC('idleText')),
+          colorRow('Pressed text', () => t.colors.pressedText, setC('pressedText')),
+          colorRow('Mouse body', () => t.colors.panel, setC('panel')),
+          colorRow('Glow', () => t.colors.glow, setC('glow')),
+          colorRow('Movement ring', () => t.colors.ring, setC('ring')),
+          colorRow('Indicator', () => t.colors.indicator, setC('indicator'))),
+        h('div', { class: 'row end' },
+          h('button', { class: 'ghost', text: 'Reset colours', onclick: () => edit(() => delete o().colors, { now: true, rerender: true }) }),
+          h('button', { class: 'ghost', text: 'Reset all', onclick: () => edit(() => (p.themeOverrides = {}), { now: true, rerender: true }) }))),
       h('div', { class: 'cards' },
         card('Size',
           slider('Key size', () => t.keySize, setO('keySize'), 24, 120, 1),
@@ -676,23 +698,9 @@
           })()),
           slider('Label size', () => t.fontSize, setO('fontSize'), 0.1, 0.5, 0.01),
           slider('Weight', () => t.fontWeight, setO('fontWeight'), 100, 900, 50),
-          toggle('Label shadow', () => t.textShadow !== 'none' && Boolean(t.textShadow), (v) => setO('textShadow')(v ? '0 1px 3px rgba(0, 0, 0, 0.55)' : 'none'), { note: 'readable on bright games' }))),
-      card('Fine-tune colours',
-        h('details', {},
-          h('summary', { text: 'Show colour settings' }),
-          colorRow('Key', () => t.colors.idle, setC('idle')),
-          colorRow('Key border', () => t.colors.idleBorder, setC('idleBorder')),
-          colorRow('Text', () => t.colors.idleText, setC('idleText')),
-          colorRow('Pressed', () => t.colors.pressed, setC('pressed')),
-          colorRow('Pressed text', () => t.colors.pressedText, setC('pressedText')),
-          colorRow('Glow', () => t.colors.glow, setC('glow')),
-          colorRow('Mouse body', () => t.colors.panel, setC('panel')),
-          colorRow('Indicator', () => t.colors.indicator, setC('indicator')),
-          toggle('Background blur', () => t.blur, setO('blur'), { note: 'only blurs content inside the overlay' }),
-          slider('Blur amount', () => t.blurPx, setO('blurPx'), 0, 30, 1)),
-        h('div', { class: 'row end' },
-          h('button', { class: 'ghost', text: 'Open themes folder', onclick: () => gk.openThemes() }),
-          h('button', { class: 'ghost', text: 'Reset to theme', onclick: () => edit(() => (p.themeOverrides = {}), { now: true, rerender: true }) })))));
+          toggle('Label shadow', () => t.textShadow !== 'none' && Boolean(t.textShadow), (v) => setO('textShadow')(v ? '0 1px 3px rgba(0, 0, 0, 0.55)' : 'none')),
+          toggle('Background blur', () => t.blur, setO('blur'), { rerender: true }),
+          t.blur ? slider('Blur amount', () => t.blurPx, setO('blurPx'), 0, 30, 1) : null))));
   }
 
   function renderMouse() {
@@ -707,7 +715,7 @@
         toggle('M2 (right)', () => b.m2, (v) => (b.m2 = v)),
         toggle('Scroll / middle', () => b.scroll, (v) => (b.scroll = v)),
         toggle('Scroll flash', () => m.wheel, (v) => (m.wheel = v)),
-        toggle('Click counters', () => m.counters, (v) => (m.counters = v), { note: 'memory only' })),
+        toggle('Click counters', () => m.counters, (v) => (m.counters = v))),
       card('Movement',
         toggle('Show movement', () => mv.show, (v) => (mv.show = v), { rerender: true }),
         h('div', { class: 'row' }, h('label', { text: 'Style' }), seg([['spring', 'Spring'], ['arrow', 'Arrow'], ['trail', 'Trail']], mv.style, (v) => edit(() => (mv.style = v), { now: true, rerender: true }))),
@@ -716,9 +724,8 @@
         slider('Smoothing (ms)', () => mv.smoothingMs, (v) => (mv.smoothingMs = v), 0, 200, 1),
         slider('Snappiness', () => mv.stiffness, (v) => (mv.stiffness = v), 20, 2000, 10),
         slider('Settling', () => mv.damping, (v) => (mv.damping = v), 0.2, 2, 0.05),
-        toggle('Bounce', () => mv.overshoot, (v) => (mv.overshoot = v), { note: 'a little overshoot' }),
+        toggle('Bounce', () => mv.overshoot, (v) => (mv.overshoot = v)),
         mv.style === 'trail' ? slider('Trail length (ms)', () => mv.trailMs, (v) => (mv.trailMs = v), 50, 1000, 10) : null,
-        h('p', { text: 'Curve: lower shows slow aim more. Snappiness: how fast the dot follows. Settling: 1 stops without wobble.' }),
         h('div', { class: 'row end' }, h('button', { class: 'ghost', text: 'Reset movement', onclick: () => edit(() => {
           const d = S.defaultLayout.mouse.movement;
           for (const k of ['sensitivity', 'curve', 'smoothingMs', 'stiffness', 'damping', 'overshoot', 'trailMs']) mv[k] = d[k];
@@ -743,12 +750,10 @@
     const custom = ANIM_KEYS.some((k) => a[k] !== undefined);
     const idle = card('Idle fade',
       slider('Fade after (s)', () => a.idleFadeSec || 0, set('idleFadeSec'), 0, 60, 1),
-      slider('Faded opacity', () => a.idleOpacity ?? 0.25, set('idleOpacity'), 0, 1, 0.05),
-      h('p', { text: 'Dims the overlay when you stop pressing keys and lights it up again on the next input. 0 seconds keeps it always on.' }));
+      slider('Faded opacity', () => a.idleOpacity ?? 0.25, set('idleOpacity'), 0, 1, 0.05));
     main.append(h('div', { class: 'cards' }, h('div', { class: 'stack' },
       card('Preset',
-        h('div', { class: 'row' }, seg([['smooth', 'Smooth'], ['snappy', 'Snappy'], ['instant', 'Instant']], a.preset, (p) => edit(() => toPreset(p), { now: true, rerender: true }))),
-        h('p', { text: custom ? 'Preset with your adjustments.' : 'Instant turns all animation off (keys still stay lit for a minimum time so taps are visible).' })),
+        h('div', { class: 'row' }, seg([['smooth', 'Smooth'], ['snappy', 'Snappy'], ['instant', 'Instant']], a.preset, (p) => edit(() => toPreset(p), { now: true, rerender: true })))),
       idle),
       card('Key press',
         slider('Fade in (ms)', () => v('attackMs'), set('attackMs'), 0, 300, 1),
@@ -771,32 +776,131 @@
     return h('ol', { class: 'steps' }, items.map((it) => h('li', {}, it)));
   }
 
+  let setupMode = null; // 'obs' | 'nvidia'; first shown: NVIDIA if the on-screen overlay is on
+
   function renderSetup() {
     const st = S.status;
     const ow = cfg.overlayWindow;
+    const mode = (setupMode = setupMode || (ow.enabled ? 'nvidia' : 'obs'));
     const size = GKLayout.outerSize(prof().layout, resolvedTheme());
-    const connected = st.sources > 0;
-    main.append(h('div', { class: 'stack narrow' },
-      h('div', { class: 'hero' },
-        h('div', {}, h('h2', { text: 'Put your keys on stream' }), h('p', { text: 'Add GlassKeys to OBS as a Browser Source: real transparency, glass and glow, no filters.' })),
-        h('span', { class: 'badge ' + (connected ? 'ok' : st.listening ? 'wait' : 'bad'), text: connected ? `OBS connected · ${st.sources} source${st.sources > 1 ? 's' : ''}` : st.listening ? 'Waiting for OBS…' : 'Server not running' })),
-      card('Add it to OBS',
+    const onScreen = S.overlay && S.overlay.window;
+    const badge = mode === 'obs'
+      ? (st.sources > 0 ? ['ok', `OBS connected · ${st.sources}`] : st.listening ? ['wait', 'Waiting for OBS'] : ['bad', 'Server not running'])
+      : (onScreen ? ['ok', 'On screen'] : ow.enabled ? ['wait', 'Starting'] : ['', 'Off']);
+    const head = h('div', { class: 'setup-head' },
+      seg([['obs', 'OBS'], ['nvidia', 'NVIDIA']], mode, (v) => {
+        setupMode = v;
+        render();
+      }),
+      h('span', { class: 'badge ' + badge[0], text: badge[1] }));
+
+    const body = mode === 'obs'
+      ? [card('Browser Source',
         steps(
-          ['In OBS: ', h('b', { text: 'Sources → + → Browser' }), ', then OK.'],
-          ['Paste this URL:', copyRow(S.urls.local)],
-          ['Width ', h('b', { text: String(size.width) }), ' and height ', h('b', { text: String(size.height) }), '. Any size works: the overlay fills it and stays sharp.'],
-          ['Leave "Shutdown source when not visible" off. The background is transparent.'])),
-      card('Look', themeGallery(), seeThrough(), h('div', { class: 'row end' }, h('button', { class: 'ghost', text: 'More in Look →', onclick: () => go('look') }))),
-      card('Also on my screen',
-        toggle('Show the overlay on top of my games', () => ow.enabled, (v) => (ow.enabled = v), { rerender: true }),
-        ow.enabled ? [
-          toggle('Click-through', () => ow.clickThrough, (v) => (ow.clickThrough = v)),
-          h('div', { class: 'row' }, h('button', { class: S.edit ? 'on' : '', text: S.edit ? 'Done moving' : 'Move it…', onclick: async () => {
-            await gk.setEdit(!S.edit);
-            onExternalState(await gk.getState());
-            render();
-          } }), h('span', { class: 'muted', text: 'Its position is saved per monitor.' }))
-        ] : h('p', { text: 'Only for you. Your stream uses the Browser Source above.' }))));
+          ['OBS: ', h('b', { text: 'Sources → + → Browser' })],
+          ['URL', copyRow(S.urls.local)],
+          ['Size ', h('b', { text: `${size.width} × ${size.height}` })],
+          ['Untick ', h('b', { text: 'Shutdown source when not visible' })]))]
+      : [card('NVIDIA recording',
+        toggle('Overlay on screen', () => ow.enabled, (v) => (ow.enabled = v), { rerender: true }),
+        steps(
+          ['Game in ', h('b', { text: 'Borderless' }), ' or ', h('b', { text: 'Windowed' })],
+          ['NVIDIA App → Settings → Privacy control → ', h('b', { text: 'Desktop capture' }), ' on'],
+          ['Record ', h('kbd', { text: 'Alt+F9' }), '  Instant Replay ', h('kbd', { text: 'Alt+F10' })])),
+      ow.enabled ? placement() : null];
+
+    main.append(h('div', { class: 'stack narrow' }, head, ...body,
+      card('Look', themeGallery(true), seeThrough(), h('div', { class: 'row end' }, h('button', { class: 'ghost', text: 'More →', onclick: () => go('look') })))));
+  }
+
+  // Where the on-screen overlay sits: drag it on the screen map or click a spot.
+  const ANCHORS = ['tl', 'tc', 'tr', 'ml', 'mc', 'mr', 'bl', 'bc', 'br'];
+
+  function placement() {
+    const ow = cfg.overlayWindow;
+    const info = S.overlay || { displays: [], window: null };
+    const w = info.window;
+    const d = info.displays.find((x) => x.id === (w && w.displayId)) || info.displays.find((x) => x.primary) || info.displays[0];
+    const t = resolvedTheme();
+    const apply = (next) => {
+      if (!next) return;
+      S.overlay = next;
+      render();
+    };
+    const map = d ? h('div', { class: 'smap scene', style: `aspect-ratio:${d.workArea.width} / ${d.workArea.height}` }) : null;
+    if (map) {
+      for (const a of ANCHORS) {
+        map.append(h('button', { class: `anchor a-${a}` + (w && w.anchor === a ? ' sel' : ''), title: a, onclick: () => gk.placeOverlay(d.id, a).then(apply) }));
+      }
+      if (w) map.append(overlayRect(map, d, w));
+    }
+    const hotkey = cfg.hotkeys.toggleEdit;
+    return card('Position', h('div', { class: 'place' }, map || h('p', { class: 'muted', text: 'Starting…' }), h('div', {},
+      info.displays.length > 1
+        ? h('div', { class: 'row' }, h('label', { text: 'Display' }), seg(info.displays.map((x) => [x.id, x.name + (x.primary ? ' ★' : '')]), d && d.id, (id) => gk.placeOverlay(id, (w && w.anchor) || 'br').then(apply)))
+        : null,
+      slider('Size %', () => Math.round((t.scale || 1) * 100), (v) => ((prof().themeOverrides = prof().themeOverrides || {}).scale = v / 100), 50, 200, 5),
+      toggle('Click-through', () => ow.clickThrough, (v) => (ow.clickThrough = v)),
+      h('div', { class: 'row' },
+        h('button', { class: S.edit ? 'on' : '', text: S.edit ? 'Done' : 'Drag on screen', onclick: async () => {
+          await gk.setEdit(!S.edit);
+          onExternalState(await gk.getState());
+          render();
+        } }),
+        hotkey ? h('kbd', { text: prettyKeys(hotkey) }) : null))));
+  }
+
+  // The overlay drawn to scale on the map; dragging it moves the real window live.
+  function overlayRect(map, d, w) {
+    const wa = d.workArea;
+    const r = h('div', { class: 'ov' }, h('i'), h('i'), h('i'), h('b'));
+    const put = (x, y) => {
+      r.style.left = ((x - wa.x) / wa.width) * 100 + '%';
+      r.style.top = ((y - wa.y) / wa.height) * 100 + '%';
+    };
+    r.style.width = (w.width / wa.width) * 100 + '%';
+    r.style.height = (w.height / wa.height) * 100 + '%';
+    put(w.x, w.y);
+    let grab = null;
+    let pending = null;
+    let busy = false;
+    const send = (final) => {
+      if (busy && !final) return;
+      busy = true;
+      const [x, y] = pending;
+      gk.moveOverlay(d.id, x, y, final).then((next) => {
+        busy = false;
+        if (next && next.window && !final && grab) put(next.window.x, next.window.y);
+        if (final) {
+          S.overlay = next || S.overlay;
+          render();
+        } else if (grab && pending && (pending[0] !== x || pending[1] !== y)) send(false);
+      });
+    };
+    const toScreen = (e) => {
+      const m = map.getBoundingClientRect();
+      return [wa.x + ((e.clientX - m.left - grab.dx) / m.width) * wa.width, wa.y + ((e.clientY - m.top - grab.dy) / m.height) * wa.height];
+    };
+    r.onpointerdown = (e) => {
+      const b = r.getBoundingClientRect();
+      grab = { dx: e.clientX - b.left, dy: e.clientY - b.top };
+      r.setPointerCapture(e.pointerId);
+      r.classList.add('drag');
+    };
+    r.onpointermove = (e) => {
+      if (!grab) return;
+      pending = toScreen(e); // drawn from main's reply, so snapping shows while dragging
+      send(false);
+    };
+    const end = () => {
+      if (!grab) return;
+      grab = null;
+      r.classList.remove('drag');
+      if (pending) send(true);
+    };
+    r.onpointerup = end;
+    r.onlostpointercapture = end;
+    return r;
   }
 
   // Hotkey recorder: click the field, press the combination.
@@ -838,20 +942,17 @@
     main.append(h('div', { class: 'cards' },
       card('Hotkeys',
         hotkeyRow('Move overlay', 'toggleEdit'),
-        hotkeyRow('Show / hide', 'toggleOverlay'),
-        h('p', { text: 'Click a field and press the combination. Hide also stops sending input to every overlay (handy before typing a password).' })),
+        hotkeyRow('Show / hide', 'toggleOverlay')),
       card('Server',
         row('Port', port, st.error ? h('span', { class: 'err', text: st.error }) : h('span', { class: 'muted', text: st.listening ? 'listening' : '' })),
         toggle('Allow other PCs (LAN)', () => cfg.server.lan, (v) => (cfg.server.lan = v), { rerender: true }),
-        h('p', { text: 'Off: only this PC can load the overlay. On: devices on your network can open it (2-PC setups).' }),
         cfg.server.lan ? S.urls.lan.map((u) => copyRow(u)) : null,
         cfg.server.lan && S.platform === 'win32' ? h('div', { class: 'row' }, h('button', { text: 'Fix firewall (admin)…', onclick: async () => {
           const r = await gk.fixFirewall();
           toast(r.started ? 'Firewall helper started (approve the Windows prompt)' : r.reason);
-        } }), h('span', { class: 'muted', text: 'Only if the streaming PC cannot connect.' })) : null),
+        } })) : null),
       card('Input capture',
-        select('Capture', [['auto', 'Raw Input (recommended)'], ['hook', 'Compatibility (hooks)']], () => cfg.input.capture, (v) => (cfg.input.capture = v)),
-        h('p', { text: 'Raw Input adds nothing to Windows\' input path and mouse movement costs almost nothing. Use Compatibility only if keys do not show up.' })),
+        select('Capture', [['auto', 'Raw Input (recommended)'], ['hook', 'Compatibility (hooks)']], () => cfg.input.capture, (v) => (cfg.input.capture = v))),
       card('Status',
         row('Server', h('span', { text: st.listening ? `127.0.0.1:${st.port}${st.lan ? ' + LAN' : ''}` : 'not running' })),
         row('OBS sources', h('span', { text: String(st.sources) })),
@@ -860,10 +961,7 @@
         st.configError ? h('p', { class: 'err', text: st.configError }) : null,
         warnings.length ? h('details', {}, h('summary', { class: 'warn', text: `${warnings.length} setting(s) were fixed when loading config.json` }), h('div', { class: 'list' }, warnings.map((w) => h('span', { class: 'mono', text: w })))) : null),
       card('Files',
-        h('div', { class: 'row' }, h('button', { text: 'Show config.json', onclick: () => gk.openConfig() }), h('button', { text: 'Open themes folder', onclick: () => gk.openThemes() })),
-        h('p', { text: 'config.json is plain JSON with a schema; edits apply live.' })),
-      card('Privacy',
-        h('p', { text: 'Keystrokes are never stored, logged or sent anywhere except the overlay pages on this PC (or your LAN, if you allow it). Only keys shown in the layout are forwarded. No telemetry, no update checks.' }))));
+        h('div', { class: 'row' }, h('button', { text: 'Show config.json', onclick: () => gk.openConfig() }), h('button', { text: 'Open themes folder', onclick: () => gk.openThemes() })))));
   }
 
   function renderGames() {
@@ -879,7 +977,6 @@
     }));
     main.append(h('div', { class: 'cols' }, h('div', { class: 'stack' },
       card('Per-game profiles',
-        h('p', { text: 'While a listed game is the focused window, its profile is used. Otherwise the selected profile is used.' }),
         list,
         h('div', { class: 'row' },
           h('button', { text: '+ Add rule', onclick: () => edit(() => rules.push({ process: 'game.exe', profile: cfg.activeProfile }), { now: true, rerender: true }) }),
@@ -890,7 +987,7 @@
             edit(() => rules.push({ process: exe, profile: cfg.activeProfile }), { now: true, rerender: true });
             toast(`Added ${exe}`);
           } })),
-        S.status.gameSwitching === false ? h('p', { class: 'warn', text: 'Needs the Windows raw input module (included in the installer).' }) : null))));
+        S.status.gameSwitching === false ? h('p', { class: 'warn', text: 'Needs the raw input module.' }) : null))));
   }
 
   (async () => {

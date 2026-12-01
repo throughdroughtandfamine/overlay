@@ -1,0 +1,32 @@
+{
+  "name": "Midnight",
+  "keySize": 58,
+  "gap": 7,
+  "radius": 14,
+  "borderWidth": 1.25,
+  "font": "Inter, 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif",
+  "fontWeight": 650,
+  "fontSize": 0.25,
+  "scale": 1,
+  "opacity": 1,
+  "blur": false,
+  "blurPx": 14,
+  "fill": 1,
+  "shadow": "0 6px 20px rgba(0, 0, 0, 0.3)",
+  "textShadow": "0 1px 2px rgba(0, 0, 0, 0.5)",
+  "colors": {
+    "idle": "rgba(12, 14, 40, 0.5)",
+    "idleBorder": "rgba(150, 160, 255, 0.34)",
+    "idleText": "#dfe3ff",
+    "highlight": "rgba(160, 170, 255, 0.08)",
+    "highlightEdge": "rgba(180, 190, 255, 0.22)",
+    "pressed": "linear-gradient(160deg, #8fa8ff 0%, #7b5cff 100%)",
+    "pressedBorder": "#c9d3ff",
+    "pressedText": "#ffffff",
+    "glow": "rgba(120, 120, 255, 0.85)",
+    "panel": "rgba(12, 14, 40, 0.44)",
+    "ring": "rgba(150, 160, 255, 0.22)",
+    "indicator": "#aab8ff",
+    "indicatorGlow": "rgba(120, 130, 255, 0.85)"
+  }
+}

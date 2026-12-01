@@ -27,7 +27,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const errors = [];
   win.on('pageerror', (e) => errors.push(e.message));
   await win.setViewportSize({ width: 1080, height: 720 });
-  await win.waitForSelector('.hero'); // opens on Setup
+  await win.waitForSelector('.setup-head'); // opens on Setup
   await win.click('.side >> text=Layout');
   await win.waitForSelector('.editor .ek');
   const read = () => fs.readFileSync(file, 'utf8');
@@ -89,6 +89,29 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await sleep(500);
   checked++;
   if (JSON.parse(read()).profiles.Default.themeOverrides.fill !== 0) failures.push('Look > See-through 100%');
+
+  // Accent dot, then the colour picker's hex field.
+  await win.locator('.dots .dot:not(.sel):not(.custom)').nth(2).click();
+  await sleep(500);
+  checked++;
+  if (!/gradient/.test((JSON.parse(read()).profiles.Default.themeOverrides.colors || {}).pressed || '')) failures.push('Look > accent colour');
+  await win.locator('.crow', { hasText: 'Key border' }).locator('.csw').click();
+  await win.locator('.pk-hex').fill('#22e6ff');
+  await win.locator('.pk-hex').press('Enter');
+  await sleep(500);
+  checked++;
+  if (!/34, 230, 255|#22e6ff/.test(JSON.parse(read()).profiles.Default.themeOverrides.colors.idleBorder)) failures.push('Look > colour picker hex');
+  await win.keyboard.press('Escape');
+
+  // Setup > NVIDIA: click a spot on the screen map.
+  await win.click('.side >> text=Setup');
+  await win.click('.setup-head .seg >> text=NVIDIA');
+  await win.waitForSelector('.smap .ov');
+  await win.locator('.smap .anchor.a-tl').click();
+  await sleep(500);
+  checked++;
+  const pos = Object.values(JSON.parse(read()).overlayWindow.positions)[0] || {};
+  if (pos.x !== 8 || pos.y !== 8) failures.push('Setup > NVIDIA > top-left spot');
 
   // Two slider edits in a row, then typing a key label one character at a time.
   await win.click('.side >> text=Look');

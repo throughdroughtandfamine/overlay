@@ -29,7 +29,7 @@ function lanAddresses() {
   return out;
 }
 
-function registerIpc(core, { firewallScript, setEdit }) {
+function registerIpc(core, { firewallScript, setEdit, overlay }) {
   const templates = loadTemplates();
   const state = () => {
     const s = core.status();
@@ -44,6 +44,7 @@ function registerIpc(core, { firewallScript, setEdit }) {
       defaultLayout: defaultLayout(),
       templates,
       defaultTheme: DEFAULT_THEME,
+      overlay: overlay.info(),
       version: app.getVersion(),
       platform: process.platform
     };
@@ -101,6 +102,8 @@ function registerIpc(core, { firewallScript, setEdit }) {
   // Settings > Games > Detect: the user switches to the game within a few seconds.
   ipcMain.handle('game:detect', () => new Promise((r) => setTimeout(() => r(core.foregroundProcess()), 4000)));
   ipcMain.handle('edit:set', (e, on) => setEdit(on));
+  ipcMain.handle('overlay:move', (e, displayId, x, y, final) => overlay.moveTo(displayId, +x, +y, Boolean(final)));
+  ipcMain.handle('overlay:place', (e, displayId, anchor) => overlay.place(displayId, String(anchor)));
   ipcMain.handle('shell:config', () => shell.showItemInFolder(core.store.file));
   ipcMain.handle('shell:themes', () => shell.openPath(core.store.themesDir));
   ipcMain.handle('clipboard:write', (e, text) => clipboard.writeText(String(text)));
