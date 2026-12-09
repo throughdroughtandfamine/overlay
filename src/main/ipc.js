@@ -6,7 +6,7 @@ const { spawn } = require('child_process');
 const { app, ipcMain, dialog, shell, clipboard, BrowserWindow } = require('electron');
 const { createProfile, renameProfile, deleteProfile, exportProfile, importProfile } = require('./config');
 const { defaultLayout } = require('./defaults');
-const { DEFAULT_THEME } = require('./themes');
+const { DEFAULT_THEME, loadThemes } = require('./themes');
 
 // Starting layouts for "Start from template" (the example profiles).
 function loadTemplates() {
@@ -102,9 +102,23 @@ function registerIpc(core, { firewallScript, overlay }) {
   // Settings > Games > Detect: the user switches to the game within a few seconds.
   ipcMain.handle('game:detect', () => new Promise((r) => setTimeout(() => r(core.foregroundProcess()), 4000)));
   ipcMain.handle('edit:set', (e, on) => core.setEdit(on));
-  ipcMain.handle('overlay:move', (e, displayId, x, y, final) => overlay.moveTo(displayId, +x, +y, Boolean(final)));
+  ipcMain.handle('overlay:move', (e, displayId, x, y, final) => overlay.moveTo(displayId, +x, +y, final === 'key' ? 'key' : Boolean(final)));
   ipcMain.handle('overlay:place', (e, displayId, anchor) => overlay.place(displayId, String(anchor)));
   ipcMain.handle('shell:config', () => shell.showItemInFolder(core.store.file));
+  // Save the current look as a user theme; resolves once the theme list has it.
+  ipcMain.handle('theme:save', async (e, name, theme) => {
+    name = String(name || '').trim().slice(0, 60);
+    if (!name || !theme || typeof theme !== 'object' || !theme.colors) throw new Error('Bad theme');
+    const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'theme';
+    const builtin = loadThemes(null);
+    const id = builtin[slug] ? slug + '-custom' : slug;
+    const out = Object.assign({}, theme, { name });
+    delete out.id;
+    fs.mkdirSync(core.store.themesDir, { recursive: true });
+    fs.writeFileSync(path.join(core.store.themesDir, id + '.json'), JSON.stringify(out, null, 2) + '\n');
+    for (let i = 0; i < 30 && !core.themes()[id]; i++) await new Promise((r) => setTimeout(r, 100));
+    return id;
+  });
   ipcMain.handle('shell:themes', () => shell.openPath(core.store.themesDir));
   ipcMain.handle('clipboard:write', (e, text) => clipboard.writeText(String(text)));
 

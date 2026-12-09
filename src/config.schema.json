@@ -145,6 +145,11 @@
       "additionalProperties": {
         "$ref": "#/definitions/profile"
       }
+    },
+    "welcome": {
+      "type": "boolean",
+      "default": false,
+      "description": "Show the first-run setup. Set on a brand-new config."
     }
   },
   "required": [

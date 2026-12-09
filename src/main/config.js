@@ -84,7 +84,7 @@ function createConfigStore({ dir, onChange = () => {}, onError = () => {} }) {
     } catch (err) { /* editor validation only */ }
     if (!fs.existsSync(file)) {
       const w = [];
-      current = clean(defaultConfig(), w);
+      current = clean(Object.assign(defaultConfig(), { welcome: true }), w); // first run
       writeText(JSON.stringify(current, null, 2) + '\n');
       return current;
     }

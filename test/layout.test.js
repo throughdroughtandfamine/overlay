@@ -55,3 +55,16 @@ test('placeMouse puts the mouse left, right or below the keys without overlap, s
     if (side === 'below') assert.ok(m.y >= bottom);
   }
 });
+
+test('align and distribute', () => {
+  const box = () => [{ x: 0, y: 0, w: 1, h: 1 }, { x: 3, y: 2, w: 2, h: 1 }, { x: 7, y: 1, w: 1, h: 2 }];
+  assert.deepStrictEqual(GKLayout.align(box(), 'left').map((i) => i.x), [0, 0, 0]);
+  assert.deepStrictEqual(GKLayout.align(box(), 'right').map((i) => i.x), [7, 6, 7]);
+  assert.deepStrictEqual(GKLayout.align(box(), 'center').map((i) => i.x), [3.5, 3, 3.5]);
+  assert.deepStrictEqual(GKLayout.align(box(), 'bottom').map((i) => i.y), [2, 2, 1]);
+  assert.deepStrictEqual(GKLayout.align(box(), 'middle').map((i) => i.y), [1, 1, 0.5]);
+  // gaps: 0..1, then 2-wide, then 1-wide ending at 8 -> free space 4 split in two
+  assert.deepStrictEqual(GKLayout.distribute(box(), 'x').map((i) => i.x), [0, 3, 7]);
+  const uneven = [{ x: 0, y: 0, w: 1, h: 1 }, { x: 1, y: 0, w: 1, h: 1 }, { x: 9, y: 0, w: 1, h: 1 }];
+  assert.deepStrictEqual(GKLayout.distribute(uneven, 'x').map((i) => i.x), [0, 4.5, 9]);
+});

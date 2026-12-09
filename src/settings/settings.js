@@ -5,6 +5,7 @@
   const gk = window.gk;
   const $ = (s, r = document) => r.querySelector(s);
   const main = $('#main');
+  if (/acrylic=1/.test(location.search)) document.documentElement.classList.add('acrylic');
   const clone = (o) => JSON.parse(JSON.stringify(o));
 
   let S = null; // last state from the main process
@@ -12,7 +13,14 @@
   let tab = 'setup';
   let saveTimer = null;
   let dragging = false;
-  let sel = null; // { kind: 'key', i } | { kind: 'mouse' }
+  let sel = null; // { kind: 'key', i } | { kind: 'mouse' } | { kind: 'multi' } (keys in picked)
+  let picked = new Set();
+  // Selected key indices, whatever the kind of selection.
+  const pickedKeys = () => (sel && sel.kind === 'key' ? [sel.i] : sel && sel.kind === 'multi' ? [...picked] : []);
+  function pick(indices) {
+    picked = new Set(indices);
+    sel = !picked.size ? null : picked.size === 1 ? { kind: 'key', i: [...picked][0] } : { kind: 'multi' };
+  }
 
   const prof = () => cfg.profiles[cfg.activeProfile];
 
@@ -357,6 +365,7 @@
   function render() {
     main.textContent = '';
     if (!cfg) return;
+    if (cfg.welcome) return renderWelcome();
     ({ setup: renderSetup, look: renderLook, layout: renderLayout, mouse: renderMouse, animation: renderAnimation, games: renderGames, advanced: renderAdvanced })[tab]();
   }
 
@@ -370,14 +379,15 @@
 
   function renderLayout() {
     const L = prof().layout;
-    if (sel && sel.kind === 'key' && !L.keys[sel.i]) sel = null;
+    if (pickedKeys().some((i) => !L.keys[i])) pick([]);
+    const chosen = new Set(pickedKeys());
     const editor = h('div', { class: 'editor', tabIndex: 0 });
     editor.style.backgroundSize = `${(EU + EG) * SNAP}px ${(EU + EG) * SNAP}px`;
     editor.style.backgroundPosition = `${PADE}px ${PADE}px`;
     let maxX = 8, maxY = 4;
     const els = [];
     L.keys.forEach((k, i) => {
-      const e = h('div', { class: 'ek' + (k.combo ? ' combo' : '') + (sel && sel.kind === 'key' && sel.i === i ? ' sel' : ''), text: k.label || '?' }, h('div', { class: 'h' }));
+      const e = h('div', { class: 'ek' + (k.combo ? ' combo' : '') + (chosen.has(i) ? ' sel' : ''), text: k.label || '?' }, h('div', { class: 'h' }));
       place(e, k);
       e.dataset.i = i;
       els.push(e);
@@ -419,8 +429,8 @@
     const toolbar = h('div', { class: 'toolbar' },
       h('button', { class: 'primary', text: '+ Key', onclick: addKey }),
       h('button', { text: '+ Combo', onclick: addCombo }),
-      h('button', { text: 'Duplicate', disabled: !(sel && sel.kind === 'key'), onclick: duplicateKey }),
-      h('button', { text: 'Delete', disabled: !(sel && sel.kind === 'key'), onclick: deleteKey }),
+      h('button', { text: 'Duplicate', disabled: !chosen.size, onclick: duplicateKey }),
+      h('button', { text: 'Delete', disabled: !chosen.size, onclick: deleteKey }),
       h('span', { class: 'sp' }),
       h('button', { id: 'undoBtn', class: 'ghost', text: '↶ Undo', title: 'Ctrl+Z', disabled: !undo.length, onclick: () => undoRedo(undo, redo) }),
       h('button', { id: 'redoBtn', class: 'ghost', text: '↷ Redo', title: 'Ctrl+Y', disabled: !redo.length, onclick: () => undoRedo(redo, undo) }),
@@ -446,19 +456,25 @@
 
   function startDrag(e, editor) {
     const el = e.target.closest('.ek');
-    if (!el) {
-      if (sel) {
-        sel = null;
-        render();
-      }
-      return;
-    }
+    if (!el) return marquee(e, editor);
     const t = targetOf(el);
     const resizing = e.target.classList.contains('h');
+    const L = prof().layout;
+    if (t.kind === 'key' && (e.shiftKey || e.ctrlKey || e.metaKey)) {
+      const next = new Set(pickedKeys());
+      next.has(t.i) ? next.delete(t.i) : next.add(t.i);
+      pick(next);
+      return render();
+    }
+    // Dragging one of several selected keys moves them all.
+    const group = t.kind === 'key' && !resizing && picked.has(t.i) && sel && sel.kind === 'multi' ? [...picked] : null;
+    if (!group) {
+      if (t.kind === 'mouse') { picked = new Set(); sel = { kind: 'mouse' }; } else pick([t.i]);
+    }
+    const movers = group ? group.map((i) => ({ obj: L.keys[i], el: editor.querySelector(`.ek[data-i="${i}"]`), ox: L.keys[i].x, oy: L.keys[i].y })) : null;
     const start = { x: e.clientX, y: e.clientY, ox: t.obj.x, oy: t.obj.y, ow: t.obj.w, oh: t.obj.h };
     let moved = false;
-    sel = t.kind === 'mouse' ? { kind: 'mouse' } : { kind: 'key', i: t.i };
-    for (const x of editor.querySelectorAll('.ek')) x.classList.toggle('sel', x === el);
+    if (!group) for (const x of editor.querySelectorAll('.ek')) x.classList.toggle('sel', x === el);
     el.setPointerCapture(e.pointerId);
     dragging = true;
     el.onpointermove = (ev) => {
@@ -467,6 +483,17 @@
       if (!moved && Math.abs(ev.clientX - start.x) + Math.abs(ev.clientY - start.y) < 3) return;
       if (!moved) snapshot(true); // the layout as it was before this drag
       moved = true;
+      if (movers) {
+        // the group keeps its shape: clamp the shift so no key goes past 0
+        const dx = Math.max(snapTo(du), -Math.min(...movers.map((m) => m.ox)));
+        const dy = Math.max(snapTo(dv), -Math.min(...movers.map((m) => m.oy)));
+        for (const m of movers) {
+          m.obj.x = m.ox + dx;
+          m.obj.y = m.oy + dy;
+          place(m.el, m.obj);
+        }
+        return;
+      }
       if (resizing) {
         t.obj.w = Math.max(t.kind === 'mouse' ? 1 : 0.5, snapTo(start.ow + du));
         t.obj.h = Math.max(t.kind === 'mouse' ? 1 : 0.5, snapTo(start.oh + dv));
@@ -475,11 +502,63 @@
         t.obj.y = Math.max(0, snapTo(start.oy + dv));
       }
       place(el, t.obj);
+      guides(editor, t.obj);
     };
     el.onpointerup = () => {
       el.onpointermove = el.onpointerup = null;
       dragging = false;
       if (moved) edit(() => {}, { now: true, noUndo: true });
+      render();
+      const ed = $('.editor');
+      if (ed) ed.focus({ preventScroll: true });
+    };
+  }
+
+  // Guide lines where the dragged item's edges or centre line up with another item.
+  function guides(editor, obj) {
+    for (const g of editor.querySelectorAll('.guide')) g.remove();
+    const L = prof().layout;
+    const others = L.keys.filter((k) => k !== obj).concat(L.mouse.show && L.mouse !== obj ? [L.mouse] : []);
+    const near = (a, b) => Math.abs(a - b) < 1e-6;
+    const xs = new Set(), ys = new Set();
+    const ex = [obj.x, obj.x + obj.w / 2, obj.x + obj.w], ey = [obj.y, obj.y + obj.h / 2, obj.y + obj.h];
+    for (const o of others) {
+      for (const v of [o.x, o.x + o.w / 2, o.x + o.w]) if (ex.some((e) => near(e, v))) xs.add(v);
+      for (const v of [o.y, o.y + o.h / 2, o.y + o.h]) if (ey.some((e) => near(e, v))) ys.add(v);
+    }
+    // drawn in the middle of the gap, so it reads for left and right edges alike
+    const at = (v) => PADE + v * (EU + EG) - EG / 2;
+    for (const x of xs) editor.append(h('div', { class: 'guide v', style: `left:${at(x)}px` }));
+    for (const y of ys) editor.append(h('div', { class: 'guide h', style: `top:${at(y)}px` }));
+  }
+
+  // Drag on empty space: select every key the box touches.
+  function marquee(e, editor) {
+    const box = editor.getBoundingClientRect();
+    const x0 = e.clientX - box.left + editor.scrollLeft, y0 = e.clientY - box.top + editor.scrollTop;
+    const m = h('div', { class: 'marquee' });
+    let moved = false;
+    editor.setPointerCapture(e.pointerId);
+    const rectOf = (ev) => {
+      const x1 = ev.clientX - box.left + editor.scrollLeft, y1 = ev.clientY - box.top + editor.scrollTop;
+      return { l: Math.min(x0, x1), t: Math.min(y0, y1), r: Math.max(x0, x1), b: Math.max(y0, y1) };
+    };
+    editor.onpointermove = (ev) => {
+      const r = rectOf(ev);
+      if (!moved && r.r - r.l + r.b - r.t < 4) return;
+      if (!moved) editor.append(m);
+      moved = true;
+      Object.assign(m.style, { left: r.l + 'px', top: r.t + 'px', width: r.r - r.l + 'px', height: r.b - r.t + 'px' });
+      for (const k of editor.querySelectorAll('.ek[data-i]')) {
+        const kl = k.offsetLeft, kt = k.offsetTop;
+        k.classList.toggle('sel', kl < r.r && kl + k.offsetWidth > r.l && kt < r.b && kt + k.offsetHeight > r.t);
+      }
+    };
+    editor.onpointerup = () => {
+      editor.onpointermove = editor.onpointerup = null;
+      if (moved) pick([...editor.querySelectorAll('.ek[data-i].sel')].map((k) => +k.dataset.i));
+      else if (!sel) return;
+      else pick([]);
       render();
       const ed = $('.editor');
       if (ed) ed.focus({ preventScroll: true });
@@ -493,23 +572,42 @@
       e.preventDefault();
       if (e.key === 'y' || e.shiftKey) undoRedo(redo, undo);
       else undoRedo(undo, redo);
+      $('.editor').focus({ preventScroll: true }); // the redraw replaced the focused editor
+      return;
+    }
+    const L = prof().layout;
+    if (ctrl && (e.key === 'a' || e.key === 'A')) {
+      e.preventDefault();
+      pick(L.keys.map((k, i) => i));
+      render();
+      $('.editor').focus({ preventScroll: true });
+      return;
+    }
+    if (e.key === 'Escape' && sel) {
+      pick([]);
+      render();
+      $('.editor').focus({ preventScroll: true });
       return;
     }
     if (!sel) return;
-    const L = prof().layout;
-    const obj = sel.kind === 'mouse' ? L.mouse : L.keys[sel.i];
+    const objs = sel.kind === 'mouse' ? [L.mouse] : pickedKeys().map((i) => L.keys[i]);
     const step = e.shiftKey ? 1 : SNAP;
     const nudge = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
     if (nudge) {
       e.preventDefault();
+      // a group moves together and stops at the edge as one
+      const dx = Math.max(nudge[0], -Math.min(...objs.map((o) => o.x)));
+      const dy = Math.max(nudge[1], -Math.min(...objs.map((o) => o.y)));
       edit(() => {
-        obj.x = Math.max(0, obj.x + nudge[0]);
-        obj.y = Math.max(0, obj.y + nudge[1]);
+        for (const o of objs) {
+          o.x += dx;
+          o.y += dy;
+        }
       }, { rerender: true });
       $('.editor').focus({ preventScroll: true });
-    } else if ((e.key === 'Delete' || e.key === 'Backspace') && sel.kind === 'key') {
+    } else if ((e.key === 'Delete' || e.key === 'Backspace') && sel.kind !== 'mouse') {
       deleteKey();
-    } else if (e.key === 'd' && (e.ctrlKey || e.metaKey) && sel.kind === 'key') {
+    } else if (e.key === 'd' && (e.ctrlKey || e.metaKey) && sel.kind !== 'mouse') {
       e.preventDefault();
       duplicateKey();
     }
@@ -533,7 +631,7 @@
     edit(() => {
       const keys = prof().layout.keys;
       keys.push({ label: GKKeys.defaultLabel(name), codes: [name], x: 0, y: nextRow(), w: 1, h: 1, combo: false });
-      sel = { kind: 'key', i: keys.length - 1 };
+      pick([keys.length - 1]);
     }, { now: true, rerender: true });
   }
 
@@ -546,24 +644,27 @@
     edit(() => {
       const keys = prof().layout.keys;
       keys.push({ label: `${GKKeys.defaultLabel(a)}+${GKKeys.defaultLabel(b)}`, codes: [a, b], x: 0, y: nextRow(), w: 2, h: 1, combo: true });
-      sel = { kind: 'key', i: keys.length - 1 };
+      pick([keys.length - 1]);
     }, { now: true, rerender: true });
   }
 
+  // Copies land to the right of the selection, still selected.
   function duplicateKey() {
     const keys = prof().layout.keys;
-    const k = clone(keys[sel.i]);
-    k.x += k.w;
+    const src = pickedKeys().map((i) => keys[i]);
+    const shift = Math.max(...src.map((k) => k.x + k.w)) - Math.min(...src.map((k) => k.x));
     edit(() => {
-      keys.push(k);
-      sel = { kind: 'key', i: keys.length - 1 };
+      const start = keys.length;
+      for (const k of src) keys.push(Object.assign(clone(k), { x: k.x + shift }));
+      pick(src.map((k, n) => start + n));
     }, { now: true, rerender: true });
   }
 
   function deleteKey() {
+    const gone = pickedKeys().sort((a, b) => b - a);
     edit(() => {
-      prof().layout.keys.splice(sel.i, 1);
-      sel = null;
+      for (const i of gone) prof().layout.keys.splice(i, 1);
+      pick([]);
     }, { now: true, rerender: true });
   }
 
@@ -572,6 +673,21 @@
     if (!sel) {
       return card('Layout',
         toggle('Mouse', () => L.mouse.show, (v) => (L.mouse.show = v), { rerender: true }));
+    }
+    if (sel.kind === 'multi') {
+      const keys = pickedKeys().map((i) => L.keys[i]);
+      const act = (fn) => edit(fn, { now: true, rerender: true });
+      const btn = (text, fn, disabled) => h('button', { text, disabled, onclick: () => act(fn) });
+      return card(`${keys.length} keys`,
+        h('div', { class: 'sub', text: 'Align' }),
+        h('div', { class: 'btns' },
+          ['left', 'center', 'right', 'top', 'middle', 'bottom'].map((how) => btn(how[0].toUpperCase() + how.slice(1), () => GKLayout.align(keys, how)))),
+        h('div', { class: 'sub', text: 'Spread' }),
+        h('div', { class: 'btns' },
+          btn('Across', () => GKLayout.distribute(keys, 'x'), keys.length < 3),
+          btn('Down', () => GKLayout.distribute(keys, 'y'), keys.length < 3),
+          btn('Same size', () => keys.forEach((k) => Object.assign(k, { w: keys[0].w, h: keys[0].h })))),
+        h('div', { class: 'row end' }, h('button', { class: 'danger', text: 'Delete keys', onclick: deleteKey })));
     }
     if (sel.kind === 'mouse') {
       return card('Mouse',
@@ -623,18 +739,23 @@
     return h('div', { class: 'grid4' }, f('x', 0), f('y', 0), f('w', 0.25), f('h', 0.25));
   }
 
-  // Theme tile: three mini keys (one pressed) in the theme's own colours over a game-like scene.
+  // Theme tile: three mini keys (one pressed) in the theme's own key style, font and board.
   function themeTile(id, th, selected, onPick) {
     const c = th.colors;
+    const r = th.cap === 'pill' ? '999px' : Math.round(((th.radius ?? 10) * 34) / (th.keySize || 56)) + 'px';
+    const skirt = th.cap === 'keycap';
     const key = (label, pressed) => h('span', {
       class: 'mk',
       text: label,
-      style: pressed
-        ? `background:${c.pressed};color:${c.pressedText};border-color:${c.pressedBorder};box-shadow:0 0 14px ${c.glow}`
-        : `background:${c.idle};color:${c.idleText};border-color:${c.idleBorder};text-shadow:${th.textShadow || 'none'}`
+      style: `border-radius:${r};font-family:${th.font};font-weight:${th.fontWeight || 700};` + (pressed
+        ? `background:${c.pressed};color:${c.pressedText};border-color:${c.pressedBorder};` + (skirt ? `box-shadow:0 1px 0 ${c.pressedBorder}` : th.effect === 'glow' ? `box-shadow:0 0 14px ${c.glow}` : '')
+        : `background:${c.idle};color:${c.idleText};border-color:${c.idleBorder};text-shadow:${th.textShadow || 'none'}` + (skirt ? `;box-shadow:0 3px 0 ${c.idleBorder}` : ''))
     });
+    const plate = th.plate && th.plate !== 'none' ? th.plate : '';
+    const board = h('span', { class: 'board' + (plate ? ' ' + plate : '') }, key('W', false), key('A', true), key('D', false));
+    if (plate) board.style.cssText = `--pl:${c.plate || 'rgba(20,24,32,0.5)'};--plb:${c.plateBorder || c.idleBorder}`;
     return h('button', { class: 'tile' + (selected ? ' sel' : ''), onclick: onPick, title: th.name || id },
-      h('div', { class: 'mini scene' }, key('W', false), key('A', true), key('D', false)),
+      h('div', { class: 'mini scene' }, board),
       h('span', { class: 'tname', text: th.name || id }));
   }
 
@@ -673,6 +794,22 @@
     return list;
   }
 
+  async function saveAsTheme() {
+    const name = await ask('Theme name', (resolvedTheme().name || 'My theme') + ' copy');
+    if (!name) return;
+    try {
+      const id = await gk.saveTheme(name, resolvedTheme());
+      onExternalState(await gk.getState());
+      edit(() => {
+        prof().theme = id;
+        prof().themeOverrides = {};
+      }, { now: true, rerender: true });
+      toast(`Saved "${name}"`);
+    } catch (err) {
+      toast('Could not save the theme');
+    }
+  }
+
   function renderLook() {
     const p = prof();
     const t = resolvedTheme();
@@ -682,7 +819,8 @@
       o().colors = Object.assign({}, o().colors, { [k]: v });
     };
     main.append(h('div', { class: 'stack' },
-      card('Theme', themeGallery(), seeThrough()),
+      card('Theme', themeGallery(), seeThrough(),
+        h('div', { class: 'row end' }, h('button', { class: 'ghost', text: 'Save as theme…', onclick: saveAsTheme }))),
       card('Colours',
         accentRow(p),
         h('div', { class: 'cgrid' },
@@ -833,6 +971,60 @@
       card('Look', themeGallery(true), seeThrough(), h('div', { class: 'row end' }, h('button', { class: 'ghost', text: 'More →', onclick: () => go('look') })))));
   }
 
+  // First run: where it's shown, a layout, a theme. Nothing is turned on until Done.
+  const welcome = { step: 0, mode: 'obs' };
+
+  function layoutThumb(layout) {
+    const items = layout.keys.map((k) => ({ ...k, key: true })).concat(layout.mouse && layout.mouse.show ? [layout.mouse] : []);
+    const w = Math.max(...items.map((i) => i.x + i.w)), hh = Math.max(...items.map((i) => i.y + i.h));
+    const k = Math.min(120 / w, 56 / hh);
+    return h('div', { class: 'lthumb', style: `width:${Math.round(w * k)}px;height:${Math.round(hh * k)}px` },
+      items.map((i) => h('i', { class: i.key ? '' : 'm', style: `left:${i.x * k}px;top:${i.y * k}px;width:${i.w * k - 2}px;height:${i.h * k - 2}px` })));
+  }
+
+  function renderWelcome() {
+    const p = prof();
+    const next = () => { welcome.step++; render(); };
+    const back = welcome.step ? h('button', { class: 'ghost', text: 'Back', onclick: () => { welcome.step--; render(); } }) : h('span');
+    const finish = () => edit(() => {
+      cfg.welcome = false;
+      if (welcome.mode === 'nvidia') cfg.overlayWindow.enabled = true;
+      setupMode = welcome.mode;
+      tab = 'setup';
+      for (const x of document.querySelectorAll('.side > button')) x.classList.toggle('active', x.dataset.tab === 'setup');
+    }, { now: true, rerender: true });
+    const choice = (on, onclick, ...kids) => h('button', { class: 'tile choice' + (on ? ' sel' : ''), onclick }, ...kids);
+    let title, body;
+    if (welcome.step === 0) {
+      title = 'Where will you show it?';
+      body = h('div', { class: 'choices' },
+        choice(welcome.mode === 'obs', () => { welcome.mode = 'obs'; next(); }, h('b', { text: 'OBS' }), h('span', { text: 'Browser Source' })),
+        choice(welcome.mode === 'nvidia', () => { welcome.mode = 'nvidia'; next(); }, h('b', { text: 'On screen' }), h('span', { text: 'NVIDIA, Xbox Game Bar' })));
+    } else if (welcome.step === 1) {
+      title = 'Pick a layout';
+      const all = [{ name: 'Default', layout: S.defaultLayout }].concat(S.templates);
+      const cur = JSON.stringify(p.layout.keys);
+      body = h('div', { class: 'gallery' }, all.map((t) => choice(JSON.stringify(t.layout.keys) === cur, () => {
+        edit(() => (p.layout = clone(t.layout)), { now: true });
+        next();
+      }, h('div', { class: 'mini scene' }, layoutThumb(t.layout)), h('span', { class: 'tname', text: t.name }))));
+    } else {
+      title = 'Pick a look';
+      const size = GKLayout.outerSize(p.layout, resolvedTheme());
+      const drag = h('a', { class: 'dragobs', href: S.urls.local + `?layer-name=GlassKeys&layer-width=${size.width}&layer-height=${size.height}`, draggable: true, onclick: (e) => e.preventDefault() },
+        h('b', { text: 'Drag into OBS' }), h('span', { text: `${size.width} × ${size.height}` }));
+      body = h('div', {}, themeGallery(true), seeThrough(),
+        welcome.mode === 'obs' ? h('div', { class: 'obsdrop' }, drag, copyRow(S.urls.local)) : null);
+    }
+    const dots = h('div', { class: 'dots' }, [0, 1, 2].map((i) => h('i', { class: i === welcome.step ? 'on' : '' })));
+    main.append(h('div', { class: 'stack narrow welcome' },
+      h('div', { class: 'whead' }, h('h2', { text: title }), dots),
+      card(null, body),
+      h('div', { class: 'row' }, back, h('span', { class: 'grow' }),
+        h('button', { class: 'ghost', text: 'Skip', onclick: finish }),
+        welcome.step === 2 ? h('button', { class: 'primary', text: 'Done', onclick: finish }) : h('button', { class: 'primary', text: 'Next', onclick: next }))));
+  }
+
   // Where the on-screen overlay sits: drag it on the screen map or click a spot.
   const ANCHORS = ['tl', 'tc', 'tr', 'ml', 'mc', 'mr', 'bl', 'bc', 'br'];
 
@@ -920,6 +1112,24 @@
     };
     r.onpointerup = end;
     r.onlostpointercapture = end;
+    // Keyboard: arrows move 10 px, Shift+arrows 50 px.
+    r.tabIndex = 0;
+    r.setAttribute('role', 'button');
+    r.setAttribute('aria-label', 'Overlay position, move with the arrow keys');
+    r.onkeydown = (e) => {
+      const dir = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+      if (!dir || grab || busy) return;
+      e.preventDefault();
+      const step = e.shiftKey ? 50 : 10;
+      busy = true;
+      gk.moveOverlay(d.id, w.x + dir[0] * step, w.y + dir[1] * step, 'key').then((next) => {
+        busy = false;
+        S.overlay = next || S.overlay;
+        render();
+        const again = main.querySelector('.smap .ov');
+        if (again) again.focus();
+      });
+    };
     return r;
   }
 

@@ -54,7 +54,8 @@ function createOverlayWindow(core, { onMoved = () => {} } = {}) {
       x: Math.round(Math.min(Math.max(x, wa.x), wa.x + wa.width - w)),
       y: Math.round(Math.min(Math.max(y, wa.y), wa.y + wa.height - h))
     };
-    pos = snapTo(pos, wa, { width: w, height: h }, final ? SNAP * 2 : SNAP);
+    // final 'key': an arrow-key step, saved but not snapped (a snap would undo a 10 px step)
+    pos = snapTo(pos, wa, { width: w, height: h }, final === 'key' ? 0 : final ? SNAP * 2 : SNAP);
     mapDrag = !final;
     setBounds({ x: pos.x, y: pos.y, width: w, height: h });
     if (final) savePosition();

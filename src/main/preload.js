@@ -16,6 +16,7 @@ contextBridge.exposeInMainWorld('gk', {
   detectGame: call('game:detect'),
   setEdit: call('edit:set'),
   moveOverlay: call('overlay:move'),
+  saveTheme: call('theme:save'),
   placeOverlay: call('overlay:place'),
   openConfig: call('shell:config'),
   openThemes: call('shell:themes'),

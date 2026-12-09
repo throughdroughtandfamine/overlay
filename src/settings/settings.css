@@ -63,7 +63,7 @@ input[type=text], input[type=number], input:not([type]), select {
   min-width: 0;
 }
 
-input:focus, select:focus, button:focus-visible { outline: 2px solid rgba(159, 216, 255, 0.55); outline-offset: 1px; }
+input:focus, select:focus, button:focus-visible, .pk-sv:focus-visible, .smap .ov:focus-visible, .editor:focus-visible { outline: 2px solid rgba(159, 216, 255, 0.55); outline-offset: 1px; }
 
 /* header */
 .top {
@@ -372,13 +372,18 @@ kbd {
 .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin-bottom: 8px; }
 .gallery.compact { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
 .gallery.compact .tile { padding: 5px; gap: 5px; }
-.gallery.compact .mini { padding: 10px 4px; gap: 4px; }
+.gallery.compact .mini { padding: 6px 4px; gap: 4px; }
 .gallery.compact .mk { width: 22px; height: 22px; border-radius: 6px; font-size: 9px; }
 .gallery.compact .tname { font-size: 11px; }
 .tile { display: flex; flex-direction: column; gap: 8px; padding: 8px; border-radius: 12px; background: transparent; }
 .tile.sel { border-color: rgba(159, 216, 255, 0.8); box-shadow: 0 0 0 1px rgba(159, 216, 255, 0.5); }
 .tname { font-weight: 600; font-size: 12px; text-align: left; padding: 0 2px; }
-.mini { display: flex; gap: 6px; padding: 16px 10px; border-radius: 9px; justify-content: center; }
+.mini { display: flex; gap: 6px; padding: 9px 10px; border-radius: 9px; justify-content: center; }
+.board { display: flex; gap: 6px; padding: 7px; border-radius: 12px; border: 1px solid transparent; }
+.board.glass { background: var(--pl); border-color: var(--plb); }
+.board.frame { border: 2px solid var(--plb); }
+.board.solid { background: var(--pl); border-color: var(--plb); }
+.gallery.compact .board { gap: 4px; padding: 4px; border-radius: 9px; }
 .mk { width: 34px; height: 34px; border-radius: 8px; border: 1px solid; display: grid; place-items: center; font-size: 11px; font-weight: 700; }
 
 /* A game-like backdrop, so see-through keys can be judged before going live. */
@@ -466,4 +471,46 @@ dialog form { display: flex; flex-direction: column; gap: 10px; }
   padding: 9px 16px;
   box-shadow: 0 12px 34px rgba(0, 0, 0, 0.45);
   z-index: 20;
+}
+@font-face { font-family: 'Inter'; src: url('../overlay/fonts/inter.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: 'JetBrains Mono'; src: url('../overlay/fonts/jetbrains-mono.woff2') format('woff2'); font-weight: 100 800; font-display: swap; }
+@font-face { font-family: 'Space Grotesk'; src: url('../overlay/fonts/space-grotesk.woff2') format('woff2'); font-weight: 300 700; font-display: swap; }
+@font-face { font-family: 'Orbitron'; src: url('../overlay/fonts/orbitron.woff2') format('woff2'); font-weight: 400 900; font-display: swap; }
+@font-face { font-family: 'Rajdhani'; src: url('../overlay/fonts/rajdhani-500.woff2') format('woff2'); font-weight: 500; font-display: swap; }
+@font-face { font-family: 'Rajdhani'; src: url('../overlay/fonts/rajdhani-600.woff2') format('woff2'); font-weight: 600; font-display: swap; }
+@font-face { font-family: 'Rajdhani'; src: url('../overlay/fonts/rajdhani-700.woff2') format('woff2'); font-weight: 700; font-display: swap; }
+@font-face { font-family: 'Fredoka'; src: url('../overlay/fonts/fredoka.woff2') format('woff2'); font-weight: 300 700; font-display: swap; }
+
+/* layout editor: selection box, alignment guides */
+.marquee { position: absolute; border: 1px solid rgba(159, 216, 255, 0.8); background: rgba(159, 216, 255, 0.12); border-radius: 4px; pointer-events: none; }
+.guide { position: absolute; background: rgba(255, 196, 92, 0.9); pointer-events: none; }
+.guide.v { top: 0; bottom: 0; width: 1px; }
+.guide.h { left: 0; right: 0; height: 1px; }
+.btns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 12px; }
+.btns button { padding: 6px 4px; }
+.sub { font-size: 12px; color: var(--muted); margin: 2px 0 6px; }
+
+/* first run */
+.welcome .whead { display: flex; align-items: center; justify-content: space-between; margin: 4px 2px 2px; }
+.welcome h2 { margin: 0; font-size: 20px; font-weight: 650; }
+.dots { display: flex; gap: 6px; }
+.dots i { width: 7px; height: 7px; border-radius: 50%; background: rgba(255, 255, 255, 0.2); }
+.dots i.on { background: #fff; }
+.choices { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.choice b { font-size: 16px; text-align: left; }
+.choice span { color: var(--muted); font-size: 12px; text-align: left; }
+.choices .choice { padding: 18px 16px; gap: 4px; }
+.lthumb { position: relative; }
+.lthumb i { position: absolute; border-radius: 3px; background: rgba(255, 255, 255, 0.55); border: 1px solid rgba(255, 255, 255, 0.7); }
+.lthumb i.m { border-radius: 40% 40% 45% 45%; background: rgba(255, 255, 255, 0.25); }
+.obsdrop { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: center; margin-top: 12px; }
+.dragobs { display: flex; flex-direction: column; gap: 2px; padding: 12px 16px; border-radius: 12px; border: 1px dashed rgba(159, 216, 255, 0.7); background: rgba(159, 216, 255, 0.08); color: inherit; text-decoration: none; cursor: grab; }
+.dragobs span { color: var(--muted); font-size: 12px; }
+.welcome .gallery .mini { height: 74px; align-items: center; box-sizing: border-box; }
+
+/* Windows 11: the window's acrylic shows through a tinted page */
+.acrylic body {
+  background:
+    radial-gradient(900px 500px at 10% -10%, rgba(120, 160, 255, 0.1), transparent 60%),
+    rgba(10, 12, 17, 0.62);
 }

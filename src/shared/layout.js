@@ -208,5 +208,36 @@
     return layout;
   }
 
-  return { build, outerSize, inputNames, plateInset, placeMouse, PAD };
+  // Editor helpers on {x, y, w, h} items, changed in place.
+  const r2 = (v) => Math.round(v * 100) / 100;
+  function align(items, how) {
+    const x0 = Math.min(...items.map((i) => i.x)), x1 = Math.max(...items.map((i) => i.x + i.w));
+    const y0 = Math.min(...items.map((i) => i.y)), y1 = Math.max(...items.map((i) => i.y + i.h));
+    for (const i of items) {
+      if (how === 'left') i.x = x0;
+      else if (how === 'right') i.x = r2(x1 - i.w);
+      else if (how === 'center') i.x = r2((x0 + x1 - i.w) / 2);
+      else if (how === 'top') i.y = y0;
+      else if (how === 'bottom') i.y = r2(y1 - i.h);
+      else if (how === 'middle') i.y = r2((y0 + y1 - i.h) / 2);
+    }
+    return items;
+  }
+  // Equal gaps between items along an axis; the first and last stay put.
+  function distribute(items, axis) {
+    const [p, s] = axis === 'y' ? ['y', 'h'] : ['x', 'w'];
+    const list = items.slice().sort((a, b) => a[p] - b[p]);
+    if (list.length < 3) return items;
+    const first = list[0], last = list[list.length - 1];
+    const used = list.reduce((t, i) => t + i[s], 0);
+    const gap = (last[p] + last[s] - first[p] - used) / (list.length - 1);
+    let at = first[p];
+    for (const i of list) {
+      i[p] = r2(Math.max(0, at));
+      at += i[s] + gap;
+    }
+    return items;
+  }
+
+  return { build, outerSize, inputNames, plateInset, placeMouse, align, distribute, PAD };
 });

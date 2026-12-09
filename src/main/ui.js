@@ -1,6 +1,7 @@
 // The Electron side: settings window and on-screen overlay window. Talks to the
 // background (core, tray) through an RPC peer: over a pipe from a separate UI
 // process, or in-process. Separate process: it exits once neither window is wanted.
+const os = require('os');
 const path = require('path');
 const { app, BrowserWindow } = require('electron');
 const { createMirror } = require('./mirror');
@@ -8,6 +9,8 @@ const { createOverlayWindow } = require('./overlay-window');
 const { registerIpc } = require('./ipc');
 
 const ASSETS = path.join(__dirname, '..', 'assets');
+// Windows 11 22H2+ (build 22621) draws acrylic behind a window; older Windows keeps the solid colour.
+const ACRYLIC = process.platform === 'win32' && Number(os.release().split('.')[2]) >= 22621;
 
 function startUi({ peer, inproc, gpuOff, firewallScript, openSettings = false }) {
   const core = createMirror(peer);
@@ -67,7 +70,8 @@ function startUi({ peer, inproc, gpuOff, firewallScript, openSettings = false })
       minWidth: 880,
       minHeight: 640,
       show: false,
-      backgroundColor: '#0f1115',
+      backgroundColor: ACRYLIC ? '#00000000' : '#0f1115',
+      backgroundMaterial: ACRYLIC ? 'acrylic' : undefined,
       title: 'GlassKeys',
       icon: path.join(ASSETS, 'icon.png'),
       autoHideMenuBar: true,
@@ -81,7 +85,7 @@ function startUi({ peer, inproc, gpuOff, firewallScript, openSettings = false })
     });
     settings.webContents.on('will-navigate', (e) => e.preventDefault());
     settings.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-    settings.loadFile(path.join(__dirname, '..', 'settings', 'index.html'));
+    settings.loadFile(path.join(__dirname, '..', 'settings', 'index.html'), ACRYLIC ? { query: { acrylic: '1' } } : undefined);
     settings.once('ready-to-show', () => settings && settings.show());
     // Closing destroys the window (frees its renderer).
     settings.on('closed', () => {

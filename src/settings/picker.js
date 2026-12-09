@@ -72,6 +72,9 @@
     pop.anchor = anchor;
     const sv = el('div', 'pk-sv', pop);
     const thumb = el('div', 'pk-thumb', sv);
+    sv.tabIndex = 0;
+    sv.setAttribute('role', 'slider');
+    sv.setAttribute('aria-label', 'Saturation and brightness');
     const mid = el('div', 'pk-mid', pop);
     let eye = null;
     if (window.EyeDropper) {
@@ -137,6 +140,20 @@
       sv.onpointermove = move;
       sv.onpointerup = sv.onlostpointercapture = () => (sv.onpointermove = null);
     };
+    // Arrows: left/right saturation, up/down brightness; Shift for bigger steps.
+    sv.onkeydown = (e) => {
+      const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key];
+      if (!d) return;
+      e.preventDefault();
+      const step = e.shiftKey ? 0.1 : 0.02;
+      s = Math.min(1, Math.max(0, s + d[0] * step));
+      v = Math.min(1, Math.max(0, v + d[1] * step));
+      paint();
+      emit();
+    };
+    hue.setAttribute('aria-label', 'Hue');
+    alpha.setAttribute('aria-label', 'Opacity');
+    hexIn.setAttribute('aria-label', 'Hex');
     hue.oninput = () => {
       h = +hue.value;
       paint();
@@ -163,9 +180,14 @@
     pop.style.left = Math.max(8, Math.min(innerWidth - pw - 8, r.left)) + 'px';
     pop.style.top = (r.bottom + ph + 8 < innerHeight ? r.bottom + 6 : Math.max(8, r.top - ph - 6)) + 'px';
     paint();
+    sv.focus();
 
     const outside = (e) => !pop.contains(e.target) && !anchor.contains(e.target) && close();
-    const key = (e) => e.key === 'Escape' && close();
+    const key = (e) => {
+      if (e.key !== 'Escape') return;
+      close();
+      anchor.focus(); // keyboard users land back on the swatch
+    };
     document.addEventListener('pointerdown', outside, true);
     document.addEventListener('keydown', key);
     detach = () => {

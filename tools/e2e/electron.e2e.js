@@ -58,6 +58,47 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   console.log('added key:', JSON.stringify(saved2.profiles.Default.layout.keys.slice(-1)[0]));
   await win.screenshot({ path: OUT + '-layout2.png' });
 
+  // Editor: marquee picks keys, Align top lines them up, arrows move the group, guides show while dragging
+  {
+    const ed = await win.$('.editor');
+    const eb = await ed.boundingBox();
+    const keysNow = () => JSON.parse(fs.readFileSync(path.join(cfgDir, 'config.json'), 'utf8')).profiles.Default.layout.keys;
+    const q = await win.$('.ek[data-i="1"]'); // Q
+    const qb = await q.boundingBox();
+    // a box from empty space above-left of Q down through the second row
+    await win.mouse.move(qb.x - 8, eb.y + 6);
+    await win.mouse.down();
+    await win.mouse.move(qb.x + qb.width * 3.2, qb.y + qb.height * 1.6, { steps: 6 });
+    await win.mouse.up();
+    const n = await win.$$eval('.ek.sel', (x) => x.length);
+    await win.click('button:text-is("Top")');
+    await sleep(400);
+    await win.screenshot({ path: OUT + '-multi.png' });
+    const picked = await win.$$eval('.ek.sel', (x) => x.map((e) => +e.dataset.i));
+    const ys = new Set(keysNow().filter((k, i) => picked.includes(i)).map((k) => k.y));
+    await win.focus('.editor');
+    const before = keysNow().filter((k, i) => picked.includes(i)).map((k) => k.x);
+    await win.keyboard.press('ArrowRight');
+    await sleep(500);
+    const after = keysNow().filter((k, i) => picked.includes(i)).map((k) => k.x);
+    await win.keyboard.press('Control+z');
+    await win.keyboard.press('Control+z');
+    await sleep(400);
+    await win.keyboard.press('Control+a');
+    const all = await win.$$eval('.ek.sel', (x) => x.length);
+    await win.keyboard.press('Escape');
+    // drag W (row 0) a little: it lines up with Q's top edge, so a guide shows
+    const w = await (await win.$('.ek[data-i="2"]')).boundingBox();
+    await win.mouse.move(w.x + 10, w.y + 10);
+    await win.mouse.down();
+    await win.mouse.move(w.x + 10 + 70, w.y + 10, { steps: 5 });
+    const guidesShown = await win.$$eval('.guide', (x) => x.length);
+    await win.mouse.up();
+    await win.keyboard.press('Control+z');
+    const ok = n >= 4 && ys.size === 1 && after.every((x, i) => x === before[i] + 0.25) && all === keysNow().length && guidesShown > 0;
+    console.log('editor multi-select:', ok ? 'OK' : 'FAIL ' + JSON.stringify({ n, ys: [...ys], before, after, all, guidesShown }));
+  }
+
   for (const tab of ['Setup', 'Look', 'Mouse', 'Animation', 'Games', 'Advanced']) {
     await win.click(`.side >> text=${tab}`);
     await sleep(800);
@@ -86,6 +127,15 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   fs.writeFileSync(file, JSON.stringify(c, null, 2));
   await sleep(800);
   if (ov) await ov.screenshot({ path: OUT + '-overlaywin-neon.png' });
+  // Look -> Save as theme: writes a user theme and switches the profile to it
+  await win.click('.side >> text=Look');
+  await win.click('text=Save as theme…');
+  await win.fill('#dlgInput', 'My Look');
+  await win.press('#dlgInput', 'Enter');
+  await sleep(1200);
+  const themeFile = fs.existsSync(path.join(cfgDir, 'themes', 'my-look.json'));
+  const now = JSON.parse(fs.readFileSync(file, 'utf8')).profiles.Default;
+  console.log('save as theme:', themeFile && now.theme === 'my-look' && !Object.keys(now.themeOverrides || {}).length ? 'OK' : 'FAIL ' + JSON.stringify({ themeFile, theme: now.theme }));
   console.log('page errors:', errors.length ? errors : 'none');
   await app.close();
   console.log('main log:', logs.join('').split('\n').filter((l) => l && !/dbus|Fontconfig|libva|gpu_|viz_main|ERROR:.*(bus|sandbox)/i.test(l)).slice(0, 10).join('\n'));

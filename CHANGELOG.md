@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.0
+- First start: a three-step setup (OBS or on screen, layout, theme). For OBS, drag the tile into a scene to add the Browser Source at the right size.
+- Layout editor: select several keys (Shift-click, drag a box, Ctrl+A), then align, spread evenly or match sizes. Guide lines show when edges line up.
+- Save as theme: keeps the current look as your own theme.
+- Theme tiles show each theme's key style, font and board.
+- Keyboard: the colour picker's colour area and the screen map's overlay move with the arrow keys; Escape closes the picker.
+- Windows 11: the settings window has an acrylic background.
+
 ## 0.6.0
 - Six new layouts under Layout → Start from: FPS Compact, MMO Bar (with side buttons), MOBA Ring, WASD + Space, Rhythm 4K and Arrows + ZXC.
 - Mouse → Place: put the mouse left of, right of or below the keys in one click.
