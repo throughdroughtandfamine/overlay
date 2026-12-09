@@ -183,5 +183,30 @@
     return [...out];
   }
 
-  return { build, outerSize, inputNames, plateInset, PAD };
+  // Moves the mouse to the left of, right of or below the keys (grid units), then shifts
+  // everything so the top-left item sits at 0,0. Changes the layout in place.
+  const MOUSE_GAP = 0.3;
+  function placeMouse(layout, side) {
+    const m = layout.mouse;
+    const keys = layout.keys || [];
+    if (!m || !keys.length) return layout;
+    const x0 = Math.min(...keys.map((k) => k.x)), y0 = Math.min(...keys.map((k) => k.y));
+    const x1 = Math.max(...keys.map((k) => k.x + k.w)), y1 = Math.max(...keys.map((k) => k.y + k.h));
+    const round = (v) => Math.round(v * 4) / 4;
+    if (side === 'below') {
+      m.x = round(x0 + (x1 - x0 - m.w) / 2);
+      m.y = y1 + MOUSE_GAP;
+    } else {
+      m.x = side === 'left' ? x0 - MOUSE_GAP - m.w : x1 + MOUSE_GAP;
+      m.y = round(y0 + (y1 - y0 - m.h) / 2);
+    }
+    const dx = Math.min(x0, m.x), dy = Math.min(y0, m.y);
+    for (const it of keys.concat(m)) {
+      it.x = +(it.x - dx).toFixed(2);
+      it.y = +(it.y - dy).toFixed(2);
+    }
+    return layout;
+  }
+
+  return { build, outerSize, inputNames, plateInset, placeMouse, PAD };
 });

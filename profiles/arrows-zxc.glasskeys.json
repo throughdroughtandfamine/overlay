@@ -1,0 +1,121 @@
+{
+  "glasskeysProfile": 1,
+  "name": "Arrows + ZXC",
+  "profile": {
+    "theme": "paper",
+    "themeOverrides": {
+      "keySize": 56
+    },
+    "animation": {
+      "preset": "snappy"
+    },
+    "layout": {
+      "keys": [
+        {
+          "label": "Z",
+          "codes": [
+            "z"
+          ],
+          "x": 0,
+          "y": 1,
+          "w": 1,
+          "h": 1,
+          "combo": false
+        },
+        {
+          "label": "X",
+          "codes": [
+            "x"
+          ],
+          "x": 1,
+          "y": 1,
+          "w": 1,
+          "h": 1,
+          "combo": false
+        },
+        {
+          "label": "C",
+          "codes": [
+            "c"
+          ],
+          "x": 2,
+          "y": 1,
+          "w": 1,
+          "h": 1,
+          "combo": false
+        },
+        {
+          "label": "UP",
+          "codes": [
+            "up"
+          ],
+          "x": 4.5,
+          "y": 0,
+          "w": 1,
+          "h": 1,
+          "combo": false
+        },
+        {
+          "label": "LEFT",
+          "codes": [
+            "left"
+          ],
+          "x": 3.5,
+          "y": 1,
+          "w": 1,
+          "h": 1,
+          "combo": false
+        },
+        {
+          "label": "DOWN",
+          "codes": [
+            "down"
+          ],
+          "x": 4.5,
+          "y": 1,
+          "w": 1,
+          "h": 1,
+          "combo": false
+        },
+        {
+          "label": "RIGHT",
+          "codes": [
+            "right"
+          ],
+          "x": 5.5,
+          "y": 1,
+          "w": 1,
+          "h": 1,
+          "combo": false
+        }
+      ],
+      "mouse": {
+        "show": false,
+        "shape": "mouse",
+        "x": 5.5,
+        "y": 0,
+        "w": 2.2,
+        "h": 3,
+        "buttons": {
+          "m1": true,
+          "m2": true,
+          "scroll": true,
+          "side": false
+        },
+        "wheel": true,
+        "counters": false,
+        "movement": {
+          "show": true,
+          "style": "spring",
+          "sensitivity": 1,
+          "curve": 0.6,
+          "smoothingMs": 35,
+          "stiffness": 220,
+          "damping": 1,
+          "overshoot": false,
+          "trailMs": 320
+        }
+      }
+    }
+  }
+}

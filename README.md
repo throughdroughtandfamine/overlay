@@ -93,10 +93,10 @@ Change them in **Advanced → Hotkeys**: click a field and press the combination
 
 | Settings tab | What's there |
 |---|---|
-| **Layout** | Start from a template (WASD, MOBA, Rhythm, Shortcuts) or drag keys on a ¼-key snap grid; drag the corner to resize. Undo/redo with Ctrl+Z / Ctrl+Y. *Press a key…* assigns any key or mouse button. Add keys and combos (e.g. Ctrl+C). Arrow keys nudge, Delete removes, Ctrl+D duplicates. |
+| **Layout** | Start from a template (FPS, MMO, MOBA, WASD, rhythm, arrows, shortcuts) or drag keys on a ¼-key snap grid; drag the corner to resize. Undo/redo with Ctrl+Z / Ctrl+Y. *Press a key…* assigns any key or mouse button. Add keys and combos (e.g. Ctrl+C). Arrow keys nudge, Delete removes, Ctrl+D duplicates. |
 | **Setup** | **OBS**: the Browser Source steps and connection status. **NVIDIA**: the on-screen overlay, the screen map for placing it, size and click-through. Both have a quick theme pick. |
 | **Look** | 24 themes as live tiles, See-through %, key style (glass, pill, 3D), board, press effect, icons, combo caption, **Accent** (one click recolours pressed keys, glow and the movement dot), every colour with a picker (saturation/brightness, hue, opacity, hex, swatches and an eyedropper), key size, gap, roundness, border, font (six bundled), label shadow, blur. |
-| **Mouse** | Shape (*Mouse* silhouette or flat *Panel*), buttons (M1, M2, scroll/middle), scroll flash, click counters, movement style and tuning. |
+| **Mouse** | Place (left, right or below the keys), shape (*Mouse*, *Ergo* or flat *Panel*), buttons (M1, M2, scroll/middle, side buttons), scroll flash, click counters, movement style and tuning. |
 | **Animation** | Presets **Smooth / Snappy / Instant**, plus fade-in, minimum visible time, release fade and easing, press scale, spring stiffness and damping, glow. **Idle fade** dims the overlay after a few seconds without input (never while a key is held) and brings it back on the next press. |
 | **Advanced** | Hotkey recorder, port, LAN access, input capture mode, status, config files. |
 | **Games** | Per-game profiles: `cs2.exe → CS2` switches automatically while that game is focused. *Detect game…* fills in the name for you. |
@@ -162,7 +162,9 @@ Colours are any CSS colour (`#fff`, `rgba(…)`, `transparent`). Shadows, gradie
 
 ### Profiles
 
-Use the **⋯** menu next to the profile picker to create, duplicate, rename, delete, **import** and **export** profiles (`*.glasskeys.json`). Examples are in [`profiles/`](profiles): *WASD Minimal* (Outline, arrow indicator), *MOBA Neon* (Neon Glass, QWER, click counters), *Rhythm Light* (Frost, Z/X plus mouse buttons, instant animation) and *Shortcuts* (Smoke Glass, combo keys, no mouse). They are also offered under **Layout → Start from…**.
+Use the **⋯** menu next to the profile picker to create, duplicate, rename, delete, **import** and **export** profiles (`*.glasskeys.json`). Ready-made layouts are in [`profiles/`](profiles), each with its own theme: *FPS Compact*, *MMO Bar*, *MOBA Ring*, *MOBA Neon*, *WASD + Space*, *WASD Minimal*, *Rhythm 4K*, *Rhythm Light*, *Arrows + ZXC* and *Shortcuts*. They are also offered under **Layout → Start from…**. **Mouse → Place** puts the mouse left of, right of or below the keys.
+
+![Layouts: FPS Compact, MMO Bar, MOBA Ring, WASD + Space, Rhythm 4K, Arrows + ZXC](docs/layouts.png)
 
 ## Performance
 

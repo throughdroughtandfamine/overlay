@@ -40,3 +40,18 @@ test('hiding buttons and movement leaves only what is shown', () => {
   assert.deepStrictEqual(b.items.filter((it) => it.kind !== 'key').map((it) => it.codes[0]), ['m1']);
   assert.strictEqual(b.panel.move, null);
 });
+
+test('placeMouse puts the mouse left, right or below the keys without overlap, starting at 0,0', () => {
+  for (const side of ['left', 'right', 'below']) {
+    const layout = GKLayout.placeMouse(defaultLayout(), side);
+    const m = layout.mouse;
+    const ks = layout.keys;
+    for (const k of ks) assert.ok(!overlap(k, m), `${side}: ${k.label} overlaps the mouse`);
+    const minX = Math.min(m.x, ...ks.map((k) => k.x)), minY = Math.min(m.y, ...ks.map((k) => k.y));
+    assert.deepStrictEqual([minX, minY], [0, 0], side);
+    const right = Math.max(...ks.map((k) => k.x + k.w)), bottom = Math.max(...ks.map((k) => k.y + k.h));
+    if (side === 'left') assert.ok(m.x + m.w <= Math.min(...ks.map((k) => k.x)));
+    if (side === 'right') assert.ok(m.x >= right);
+    if (side === 'below') assert.ok(m.y >= bottom);
+  }
+});

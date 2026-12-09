@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.0
+- Six new layouts under Layout → Start from: FPS Compact, MMO Bar (with side buttons), MOBA Ring, WASD + Space, Rhythm 4K and Arrows + ZXC.
+- Mouse → Place: put the mouse left of, right of or below the keys in one click.
+
 ## 0.5.0
 - 24 themes, each a complete look: ten new (Arctic, Candy, Cyber, Esports, Graphite, Mono Line, Paper, Retro, Sunset, Terminal), the rest refreshed.
 - Key styles: glass, pill and 3D keycaps.

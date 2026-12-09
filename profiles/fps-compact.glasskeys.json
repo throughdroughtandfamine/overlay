@@ -1,0 +1,229 @@
+{
+  "glasskeysProfile": 1,
+  "name": "FPS Compact",
+  "profile": {
+    "theme": "esports",
+    "themeOverrides": {},
+    "animation": {
+      "preset": "snappy"
+    },
+    "layout": {
+      "keys": [
+        {
+          "label": "1",
+          "codes": [
+            "1"
+          ],
+          "x": 1.25,
+          "y": 0,
+          "w": 1,
+          "h": 1,
+          "combo": false
+        },
+        {
+          "label": "2",
+          "codes": [
+            "2"
+          ],
+          "x": 2.25,
+          "y": 0,
+          "w": 1,
+          "h": 1,
+          "combo": false
+        },
+        {
+          "label": "3",
+          "codes": [
+            "3"
+          ],
+          "x": 3.25,
+          "y": 0,
+          "w": 1,
+          "h": 1,
+          "combo": false
+        },
+        {
+          "label": "4",
+          "codes": [
+            "4"
+          ],
+          "x": 4.25,
+          "y": 0,
+          "w": 1,
+          "h": 1,
+          "combo": false
+        },
+        {
+          "label": "TAB",
+          "codes": [
+            "tab"
+          ],
+          "x": 0,
+          "y": 1,
+          "w": 1.25,
+          "h": 1,
+          "combo": false
+        },
+        {
+          "label": "Q",
+          "codes": [
+            "q"
+          ],
+          "x": 1.25,
+          "y": 1,
+          "w": 1,
+          "h": 1,
+          "combo": false
+        },
+        {
+          "label": "W",
+          "codes": [
+            "w"
+          ],
+          "x": 2.25,
+          "y": 1,
+          "w": 1,
+          "h": 1,
+          "combo": false
+        },
+        {
+          "label": "E",
+          "codes": [
+            "e"
+          ],
+          "x": 3.25,
+          "y": 1,
+          "w": 1,
+          "h": 1,
+          "combo": false
+        },
+        {
+          "label": "R",
+          "codes": [
+            "r"
+          ],
+          "x": 4.25,
+          "y": 1,
+          "w": 1,
+          "h": 1,
+          "combo": false
+        },
+        {
+          "label": "SHIFT",
+          "codes": [
+            "lshift"
+          ],
+          "x": 0,
+          "y": 2,
+          "w": 1.25,
+          "h": 1,
+          "combo": false
+        },
+        {
+          "label": "A",
+          "codes": [
+            "a"
+          ],
+          "x": 1.25,
+          "y": 2,
+          "w": 1,
+          "h": 1,
+          "combo": false
+        },
+        {
+          "label": "S",
+          "codes": [
+            "s"
+          ],
+          "x": 2.25,
+          "y": 2,
+          "w": 1,
+          "h": 1,
+          "combo": false
+        },
+        {
+          "label": "D",
+          "codes": [
+            "d"
+          ],
+          "x": 3.25,
+          "y": 2,
+          "w": 1,
+          "h": 1,
+          "combo": false
+        },
+        {
+          "label": "F",
+          "codes": [
+            "f"
+          ],
+          "x": 4.25,
+          "y": 2,
+          "w": 1,
+          "h": 1,
+          "combo": false
+        },
+        {
+          "label": "CTRL",
+          "codes": [
+            "lctrl"
+          ],
+          "x": 0,
+          "y": 3,
+          "w": 1.25,
+          "h": 1,
+          "combo": false
+        },
+        {
+          "label": "C",
+          "codes": [
+            "c"
+          ],
+          "x": 1.25,
+          "y": 3,
+          "w": 1,
+          "h": 1,
+          "combo": false
+        },
+        {
+          "label": "SPACE",
+          "codes": [
+            "space"
+          ],
+          "x": 2.25,
+          "y": 3,
+          "w": 3,
+          "h": 1,
+          "combo": false
+        }
+      ],
+      "mouse": {
+        "show": true,
+        "shape": "mouse",
+        "x": 5.55,
+        "y": 0.25,
+        "w": 2.4,
+        "h": 3.4,
+        "buttons": {
+          "m1": true,
+          "m2": true,
+          "scroll": true,
+          "side": true
+        },
+        "wheel": true,
+        "counters": false,
+        "movement": {
+          "show": true,
+          "style": "spring",
+          "sensitivity": 1,
+          "curve": 0.6,
+          "smoothingMs": 35,
+          "stiffness": 220,
+          "damping": 1,
+          "overshoot": false,
+          "trailMs": 320
+        }
+      }
+    }
+  }
+}

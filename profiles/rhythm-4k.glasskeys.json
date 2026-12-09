@@ -1,0 +1,88 @@
+{
+  "glasskeysProfile": 1,
+  "name": "Rhythm 4K",
+  "profile": {
+    "theme": "candy",
+    "themeOverrides": {
+      "keySize": 64
+    },
+    "animation": {
+      "preset": "instant"
+    },
+    "layout": {
+      "keys": [
+        {
+          "label": "D",
+          "codes": [
+            "d"
+          ],
+          "x": 0,
+          "y": 0,
+          "w": 1,
+          "h": 1,
+          "combo": false
+        },
+        {
+          "label": "F",
+          "codes": [
+            "f"
+          ],
+          "x": 1,
+          "y": 0,
+          "w": 1,
+          "h": 1,
+          "combo": false
+        },
+        {
+          "label": "J",
+          "codes": [
+            "j"
+          ],
+          "x": 2.5,
+          "y": 0,
+          "w": 1,
+          "h": 1,
+          "combo": false
+        },
+        {
+          "label": "K",
+          "codes": [
+            "k"
+          ],
+          "x": 3.5,
+          "y": 0,
+          "w": 1,
+          "h": 1,
+          "combo": false
+        }
+      ],
+      "mouse": {
+        "show": false,
+        "shape": "mouse",
+        "x": 5.5,
+        "y": 0,
+        "w": 2.2,
+        "h": 3,
+        "buttons": {
+          "m1": true,
+          "m2": true,
+          "scroll": true,
+          "side": false
+        },
+        "wheel": true,
+        "counters": false,
+        "movement": {
+          "show": true,
+          "style": "spring",
+          "sensitivity": 1,
+          "curve": 0.6,
+          "smoothingMs": 35,
+          "stiffness": 220,
+          "damping": 1,
+          "overshoot": false,
+          "trailMs": 320
+        }
+      }
+    }
+  }
+}

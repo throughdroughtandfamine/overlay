@@ -150,3 +150,19 @@ test('a settings save never overwrites the overlay window position saved meanwhi
     await core.stop();
   }
 });
+
+test('every bundled layout is valid, uses known keys and a bundled theme', () => {
+  const { KNOWN } = require('../src/shared/keys');
+  const known = new Set(KNOWN);
+  const themes = new Set(fs.readdirSync(path.join(__dirname, '../src/themes')).map((f) => f.replace('.json', '')));
+  const dir = path.join(__dirname, '../profiles');
+  for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.glasskeys.json'))) {
+    const { profile } = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
+    const w = [];
+    const c = clean({ activeProfile: 'P', profiles: { P: profile } }, w);
+    assert.deepStrictEqual(w, [], f);
+    assert.strictEqual(c.profiles.P.layout.keys.length, profile.layout.keys.length, f);
+    assert.ok(themes.has(profile.theme), `${f}: theme ${profile.theme}`);
+    for (const k of profile.layout.keys) for (const code of k.codes) assert.ok(known.has(code), `${f}: ${code}`);
+  }
+});

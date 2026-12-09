@@ -1,0 +1,99 @@
+{
+  "glasskeysProfile": 1,
+  "name": "WASD + Space",
+  "profile": {
+    "theme": "frost",
+    "themeOverrides": {
+      "keySize": 60
+    },
+    "animation": {
+      "preset": "smooth"
+    },
+    "layout": {
+      "keys": [
+        {
+          "label": "W",
+          "codes": [
+            "w"
+          ],
+          "x": 1,
+          "y": 0,
+          "w": 1,
+          "h": 1,
+          "combo": false
+        },
+        {
+          "label": "A",
+          "codes": [
+            "a"
+          ],
+          "x": 0,
+          "y": 1,
+          "w": 1,
+          "h": 1,
+          "combo": false
+        },
+        {
+          "label": "S",
+          "codes": [
+            "s"
+          ],
+          "x": 1,
+          "y": 1,
+          "w": 1,
+          "h": 1,
+          "combo": false
+        },
+        {
+          "label": "D",
+          "codes": [
+            "d"
+          ],
+          "x": 2,
+          "y": 1,
+          "w": 1,
+          "h": 1,
+          "combo": false
+        },
+        {
+          "label": "SPACE",
+          "codes": [
+            "space"
+          ],
+          "x": 0,
+          "y": 2,
+          "w": 3,
+          "h": 1,
+          "combo": false
+        }
+      ],
+      "mouse": {
+        "show": true,
+        "shape": "mouse",
+        "x": 0.5,
+        "y": 3.3,
+        "w": 2,
+        "h": 2.6,
+        "buttons": {
+          "m1": true,
+          "m2": true,
+          "scroll": true,
+          "side": false
+        },
+        "wheel": true,
+        "counters": false,
+        "movement": {
+          "show": true,
+          "style": "spring",
+          "sensitivity": 1,
+          "curve": 0.6,
+          "smoothingMs": 35,
+          "stiffness": 220,
+          "damping": 1,
+          "overshoot": false,
+          "trailMs": 320
+        }
+      }
+    }
+  }
+}

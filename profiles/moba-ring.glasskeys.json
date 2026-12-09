@@ -1,0 +1,185 @@
+{
+  "glasskeysProfile": 1,
+  "name": "MOBA Ring",
+  "profile": {
+    "theme": "cyber",
+    "themeOverrides": {},
+    "animation": {
+      "preset": "snappy"
+    },
+    "layout": {
+      "keys": [
+        {
+          "label": "Q",
+          "codes": [
+            "q"
+          ],
+          "x": 0,
+          "y": 0,
+          "w": 1,
+          "h": 1,
+          "combo": false
+        },
+        {
+          "label": "W",
+          "codes": [
+            "w"
+          ],
+          "x": 1,
+          "y": 0,
+          "w": 1,
+          "h": 1,
+          "combo": false
+        },
+        {
+          "label": "E",
+          "codes": [
+            "e"
+          ],
+          "x": 2,
+          "y": 0,
+          "w": 1,
+          "h": 1,
+          "combo": false
+        },
+        {
+          "label": "R",
+          "codes": [
+            "r"
+          ],
+          "x": 3,
+          "y": 0,
+          "w": 1,
+          "h": 1,
+          "combo": false
+        },
+        {
+          "label": "D",
+          "codes": [
+            "d"
+          ],
+          "x": 0.5,
+          "y": 1,
+          "w": 1,
+          "h": 1,
+          "combo": false
+        },
+        {
+          "label": "F",
+          "codes": [
+            "f"
+          ],
+          "x": 1.5,
+          "y": 1,
+          "w": 1,
+          "h": 1,
+          "combo": false
+        },
+        {
+          "label": "B",
+          "codes": [
+            "b"
+          ],
+          "x": 3,
+          "y": 1,
+          "w": 1,
+          "h": 1,
+          "combo": false
+        },
+        {
+          "label": "1",
+          "codes": [
+            "1"
+          ],
+          "x": 0,
+          "y": 2,
+          "w": 0.75,
+          "h": 0.75,
+          "combo": false
+        },
+        {
+          "label": "2",
+          "codes": [
+            "2"
+          ],
+          "x": 0.75,
+          "y": 2,
+          "w": 0.75,
+          "h": 0.75,
+          "combo": false
+        },
+        {
+          "label": "3",
+          "codes": [
+            "3"
+          ],
+          "x": 1.5,
+          "y": 2,
+          "w": 0.75,
+          "h": 0.75,
+          "combo": false
+        },
+        {
+          "label": "4",
+          "codes": [
+            "4"
+          ],
+          "x": 2.25,
+          "y": 2,
+          "w": 0.75,
+          "h": 0.75,
+          "combo": false
+        },
+        {
+          "label": "5",
+          "codes": [
+            "5"
+          ],
+          "x": 3,
+          "y": 2,
+          "w": 0.75,
+          "h": 0.75,
+          "combo": false
+        },
+        {
+          "label": "6",
+          "codes": [
+            "6"
+          ],
+          "x": 3.75,
+          "y": 2,
+          "w": 0.75,
+          "h": 0.75,
+          "combo": false
+        }
+      ],
+      "mouse": {
+        "show": true,
+        "shape": "panel",
+        "x": 4.8,
+        "y": 0.75,
+        "w": 2.4,
+        "h": 1.5,
+        "buttons": {
+          "m1": true,
+          "m2": true,
+          "scroll": true,
+          "side": false
+        },
+        "wheel": true,
+        "counters": true,
+        "movement": {
+          "show": false,
+          "style": "spring",
+          "sensitivity": 1,
+          "curve": 0.6,
+          "smoothingMs": 35,
+          "stiffness": 220,
+          "damping": 1,
+          "overshoot": false,
+          "trailMs": 320
+        }
+      }
+    }
+  }
+}

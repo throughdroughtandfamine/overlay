@@ -729,6 +729,7 @@
       card('Mouse',
         toggle('Show mouse', () => m.show, (v) => (m.show = v), { rerender: true }),
         h('div', { class: 'row' }, h('label', { text: 'Shape' }), seg([['mouse', 'Mouse'], ['ergo', 'Ergo'], ['panel', 'Panel']], m.shape, (v) => edit(() => (m.shape = v), { now: true, rerender: true }))),
+        h('div', { class: 'row' }, h('label', { text: 'Place' }), seg([['left', 'Left'], ['right', 'Right'], ['below', 'Below']], null, (v) => edit(() => GKLayout.placeMouse(prof().layout, v), { now: true, rerender: true }))),
         toggle('M1 (left)', () => b.m1, (v) => (b.m1 = v)),
         toggle('M2 (right)', () => b.m2, (v) => (b.m2 = v)),
         toggle('Scroll / middle', () => b.scroll, (v) => (b.scroll = v)),
