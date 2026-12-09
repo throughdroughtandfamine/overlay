@@ -32,14 +32,51 @@ function anchorOf(b, wa) {
   }) || null;
 }
 
-// New position after a size change: keep the side the window sits on (left third keeps its
-// left edge, right third its right edge, middle stays centred), so an anchored overlay stays put.
-function keepSide(b, sz, wa) {
-  const axis = (pos, len, nlen, start, total) => {
-    const c = pos + len / 2 - start;
-    return Math.round(c < total / 3 ? pos : c > (2 * total) / 3 ? pos + len - nlen : pos + (len - nlen) / 2);
-  };
-  return { x: axis(b.x, b.width, sz.width, wa.x, wa.width), y: axis(b.y, b.height, sz.height, wa.y, wa.height) };
+// A position as fractions of the free space on a work area: 0 = left/top anchor line,
+// 0.5 = centre, 1 = right/bottom. Survives resolution, scaling (DIP work area
+// changes) and size changes: an overlay in a corner stays in that corner.
+function toFraction(b, wa) {
+  const L = lines(wa, b);
+  const f = (v, lo, hi) => (hi > lo ? Math.min(1, Math.max(0, (v - lo) / (hi - lo))) : 0);
+  const round = (v) => Math.round(v * 10000) / 10000;
+  return { fx: round(f(b.x, L.l, L.r)), fy: round(f(b.y, L.t, L.b)) };
 }
 
-module.exports = { ANCHORS, SNAP, anchorPos, snapTo, anchorOf, keepSide };
+function fromFraction(p, wa, sz) {
+  const L = lines(wa, sz);
+  const at = (f, lo, hi) => (hi > lo ? Math.round(lo + f * (hi - lo)) : lo); // too big: pin to the left/top line
+  return { x: at(p.fx, L.l, L.r), y: at(p.fy, L.t, L.b) };
+}
+
+// Stable per-monitor key: the display id survives scaling and resolution changes.
+const keyOf = (d) => 'id:' + d.id;
+const legacyKey = (d) => `${d.bounds.x},${d.bounds.y},${d.bounds.width}x${d.bounds.height}`; // before 0.4
+
+// Where the window goes: the most recently used monitor that is still connected
+// (matched by id, then by monitor name, then by an old-style key), else bottom-right
+// of the primary. positions: { key: { fx, fy, label } | legacy { x, y } }, newest last.
+function resolvePlacement(positions, displays, primary, sz) {
+  const keys = Object.keys(positions || {}).reverse();
+  const find = (fn) => {
+    for (const k of keys) {
+      const d = displays.find((x) => fn(x, k, positions[k]));
+      if (d) return { d, p: positions[k] };
+    }
+    return null;
+  };
+  const hit = find((d, k) => keyOf(d) === k) ||
+    find((d, k, p) => Boolean(p.label) && d.label === p.label) ||
+    find((d, k) => legacyKey(d) === k);
+  if (!hit) return { display: primary, bounds: Object.assign(fromFraction({ fx: 1, fy: 1 }, primary.workArea, sz), sz) };
+  const wa = hit.d.workArea;
+  let pos;
+  if (typeof hit.p.fx === 'number' && typeof hit.p.fy === 'number') {
+    pos = fromFraction(hit.p, wa, sz);
+  } else {
+    const L = lines(wa, sz); // legacy absolute position, kept on screen
+    pos = { x: Math.min(Math.max(hit.p.x, L.l), Math.max(L.l, L.r)), y: Math.min(Math.max(hit.p.y, L.t), Math.max(L.t, L.b)) };
+  }
+  return { display: hit.d, bounds: Object.assign(pos, sz) };
+}
+
+module.exports = { ANCHORS, SNAP, MARGIN, anchorPos, snapTo, anchorOf, toFraction, fromFraction, keyOf, resolvePlacement };

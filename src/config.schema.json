@@ -71,21 +71,30 @@
         "positions": {
           "type": "object",
           "default": {},
-          "description": "Window position per monitor (managed by the app).",
+          "description": "Window position per monitor (managed by the app): fractions of the free space, 0 = left/top, 0.5 = centre, 1 = right/bottom.",
           "additionalProperties": {
             "type": "object",
             "properties": {
+              "fx": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "fy": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "label": {
+                "type": "string"
+              },
               "x": {
                 "type": "integer"
               },
               "y": {
                 "type": "integer"
               }
-            },
-            "required": [
-              "x",
-              "y"
-            ]
+            }
           }
         }
       },

@@ -138,11 +138,11 @@ test('a settings save never overwrites the overlay window position saved meanwhi
   await core.start({ withInput: false });
   try {
     const stale = JSON.parse(JSON.stringify(core.store.get())); // what the settings window holds
-    core.savePosition('0,0,1920x1080', { x: 50, y: 60 }); // user dragged the overlay window
+    core.savePosition('id:1', { fx: 0.25, fy: 1 }); // user dragged the overlay window
     stale.profiles.Default.theme = 'frost';
     core.save(stale);
     const saved = JSON.parse(fs.readFileSync(path.join(dir, 'config.json'), 'utf8'));
-    assert.deepStrictEqual(saved.overlayWindow.positions['0,0,1920x1080'], { x: 50, y: 60 });
+    assert.deepStrictEqual(saved.overlayWindow.positions['id:1'], { fx: 0.25, fy: 1 });
     assert.strictEqual(saved.profiles.Default.theme, 'frost');
   } finally {
     await core.stop();

@@ -837,7 +837,7 @@
     const hotkey = cfg.hotkeys.toggleEdit;
     return card('Position', h('div', { class: 'place' }, map || h('p', { class: 'muted', text: 'Starting…' }), h('div', {},
       info.displays.length > 1
-        ? h('div', { class: 'row' }, h('label', { text: 'Display' }), seg(info.displays.map((x) => [x.id, x.name + (x.primary ? ' ★' : '')]), d && d.id, (id) => gk.placeOverlay(id, (w && w.anchor) || 'br').then(apply)))
+        ? h('div', { class: 'row' }, h('label', { text: 'Display' }), seg(info.displays.map((x) => [x.id, x.name + (x.scale && x.scale !== 1 ? ` · ${Math.round(x.scale * 100)}%` : '') + (x.primary ? ' ★' : '')]), d && d.id, (id) => gk.placeOverlay(id, (w && w.anchor) || 'br').then(apply)))
         : null,
       slider('Size %', () => Math.round((t.scale || 1) * 100), (v) => ((prof().themeOverrides = prof().themeOverrides || {}).scale = v / 100), 50, 200, 5),
       toggle('Click-through', () => ow.clickThrough, (v) => (ow.clickThrough = v)),

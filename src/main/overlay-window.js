@@ -2,12 +2,7 @@
 // edit mode, position remembered per monitor. Loads the same page OBS loads.
 const { BrowserWindow, screen } = require('electron');
 const GKLayout = require('../shared/layout');
-const { ANCHORS, SNAP, anchorPos, snapTo, anchorOf, keepSide } = require('./placement');
-
-function displayKey(d) {
-  const b = d.bounds;
-  return `${b.x},${b.y},${b.width}x${b.height}`;
-}
+const { ANCHORS, SNAP, anchorPos, snapTo, anchorOf, toFraction, fromFraction, keyOf, resolvePlacement } = require('./placement');
 
 function createOverlayWindow(core, { onMoved = () => {} } = {}) {
   let win = null;
@@ -21,32 +16,29 @@ function createOverlayWindow(core, { onMoved = () => {} } = {}) {
     return GKLayout.outerSize(core.profile().layout, core.theme());
   }
 
-
-  function clampTo(display, pos, sz) {
-    const wa = display.workArea;
-    return {
-      x: Math.min(Math.max(pos.x, wa.x - sz.width + 40), wa.x + wa.width - 40),
-      y: Math.min(Math.max(pos.y, wa.y), wa.y + wa.height - 40)
-    };
-  }
-
-  // Most recently saved position whose monitor is still connected.
-  function initialPosition(sz) {
-    const positions = cfg().positions;
-    const displays = screen.getAllDisplays();
-    for (const k of Object.keys(positions).reverse()) {
-      const d = displays.find((x) => displayKey(x) === k);
-      if (d) return clampTo(d, positions[k], sz);
-    }
-    const wa = screen.getPrimaryDisplay().workArea;
-    return anchorPos(wa, sz, 'br');
+  // Windows can apply the old monitor's scaling to the size when a window crosses
+  // onto a monitor with different DPI; setting the bounds again fixes it.
+  function setBounds(b) {
+    win.setBounds(b);
+    const now = win.getBounds();
+    if (now.width !== b.width || now.height !== b.height || now.x !== b.x || now.y !== b.y) win.setBounds(b);
   }
 
   function savePosition() {
     if (!win) return;
-    const [x, y] = win.getPosition();
-    const k = displayKey(screen.getDisplayMatching(win.getBounds()));
-    Promise.resolve(core.savePosition(k, { x, y })).catch(() => {}).then(onMoved);
+    const b = win.getBounds();
+    const d = screen.getDisplayMatching(b);
+    const p = Object.assign(toFraction(b, d.workArea), d.label ? { label: d.label } : {});
+    Promise.resolve(core.savePosition(keyOf(d), p)).catch(() => {}).then(onMoved);
+  }
+
+  // Back to the remembered spot: after a monitor, resolution or scaling change.
+  let quietUntil = 0; // our own moves are not user moves: don't save them
+  function replace() {
+    if (!win) return;
+    quietUntil = Date.now() + 1000;
+    const r = resolvePlacement(cfg().positions, screen.getAllDisplays(), screen.getPrimaryDisplay(), size());
+    setBounds(r.bounds);
   }
 
   function displayById(id) {
@@ -57,29 +49,28 @@ function createOverlayWindow(core, { onMoved = () => {} } = {}) {
   function moveTo(displayId, x, y, final) {
     if (!win || !Number.isFinite(x) || !Number.isFinite(y)) return null;
     const wa = displayById(displayId).workArea;
-    const [w, h] = win.getSize();
+    const { width: w, height: h } = size();
     let pos = {
       x: Math.round(Math.min(Math.max(x, wa.x), wa.x + wa.width - w)),
       y: Math.round(Math.min(Math.max(y, wa.y), wa.y + wa.height - h))
     };
     pos = snapTo(pos, wa, { width: w, height: h }, final ? SNAP * 2 : SNAP);
     mapDrag = !final;
-    win.setPosition(pos.x, pos.y);
+    setBounds({ x: pos.x, y: pos.y, width: w, height: h });
     if (final) savePosition();
     return info();
   }
 
   function place(displayId, anchor) {
     if (!win || !ANCHORS.includes(anchor)) return null;
-    const [w, h] = win.getSize();
-    const p = anchorPos(displayById(displayId).workArea, { width: w, height: h }, anchor);
-    win.setPosition(p.x, p.y);
+    const sz = size();
+    setBounds(Object.assign(anchorPos(displayById(displayId).workArea, sz, anchor), sz));
     savePosition();
     return info();
   }
 
   function info() {
-    const displays = screen.getAllDisplays().map((d, i) => ({ id: d.id, name: `Display ${i + 1}`, primary: d.id === screen.getPrimaryDisplay().id, workArea: d.workArea }));
+    const displays = screen.getAllDisplays().map((d, i) => ({ id: d.id, name: `Display ${i + 1}`, scale: d.scaleFactor, primary: d.id === screen.getPrimaryDisplay().id, workArea: d.workArea }));
     if (!win) return { displays, window: null };
     const b = win.getBounds();
     const d = screen.getDisplayMatching(b);
@@ -95,7 +86,7 @@ function createOverlayWindow(core, { onMoved = () => {} } = {}) {
 
   function create() {
     const sz = size();
-    const pos = initialPosition(sz);
+    const pos = resolvePlacement(cfg().positions, screen.getAllDisplays(), screen.getPrimaryDisplay(), sz).bounds;
     win = new BrowserWindow({
       x: pos.x,
       y: pos.y,
@@ -127,7 +118,7 @@ function createOverlayWindow(core, { onMoved = () => {} } = {}) {
     win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     // Dragged on screen (edit mode): snap onto a corner or edge line when close, then save.
     win.on('moved', () => {
-      if (mapDrag || !win) return;
+      if (mapDrag || !win || Date.now() < quietUntil) return;
       clearTimeout(saveTimer);
       saveTimer = setTimeout(() => {
         if (!win) return;
@@ -141,6 +132,8 @@ function createOverlayWindow(core, { onMoved = () => {} } = {}) {
       win = null;
     });
     applyMouseMode();
+    quietUntil = Date.now() + 1000;
+    setBounds(pos); // the constructor can scale the size on a non-primary monitor
     loadedPort = core.server.status().port;
     win.loadURL(`http://127.0.0.1:${loadedPort}/?role=window`);
     win.once('ready-to-show', () => win && win.showInactive());
@@ -158,16 +151,20 @@ function createOverlayWindow(core, { onMoved = () => {} } = {}) {
     if (win && loadedPort !== core.server.status().port) destroy(); // new port: reload
     if (!win) return create();
     const sz = size();
-    const [w, h] = win.getSize();
-    if (w !== sz.width || h !== sz.height) {
-      const b = win.getBounds();
-      const p = keepSide(b, sz, screen.getDisplayMatching(b).workArea);
-      win.setBounds({ x: p.x, y: p.y, width: sz.width, height: sz.height });
-      if (p.x !== b.x || p.y !== b.y) savePosition();
+    const b = win.getBounds();
+    if (b.width !== sz.width || b.height !== sz.height) {
+      // New size (layout, theme, Size %): same relative spot, so a corner stays a corner.
+      const wa = screen.getDisplayMatching(b).workArea;
+      quietUntil = Date.now() + 1000;
+      setBounds(Object.assign(fromFraction(toFraction(b, wa), wa, sz), sz));
     }
     if (core.isHidden()) win.hide();
     else if (!win.isVisible()) win.showInactive();
     applyMouseMode();
+  }
+
+  for (const ev of ['display-added', 'display-removed', 'display-metrics-changed']) {
+    screen.on(ev, () => setTimeout(replace, 250)); // Windows settles the new layout first
   }
 
   return { sync, destroy, info, moveTo, place };

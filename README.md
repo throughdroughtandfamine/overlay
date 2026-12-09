@@ -74,7 +74,7 @@ NVIDIA's recorder (NVIDIA App / ShadowPlay) records your screen, so the overlay 
 3. In **NVIDIA App → Settings → Privacy control**, turn on **Desktop capture**.
 4. Record with **Alt+F9** or save an Instant Replay with **Alt+F10**. The keys are in the clip.
 
-**Placing it:** the **Position** card shows your monitor to scale. Drag the overlay on it (the real one moves with it), or click one of the nine spots for a corner, an edge or the centre. Close to an edge or the centre line it snaps into place. **Size %** scales it, and it stays in its corner when it grows. You can also press **Ctrl+Alt+Shift+E** (or click *Drag on screen*) and drag the real window; it snaps the same way. Position is remembered per monitor. With several monitors, pick one under **Display**.
+**Placing it:** the **Position** card shows your monitor to scale. Drag the overlay on it (the real one moves with it), or click one of the nine spots for a corner, an edge or the centre. Close to an edge or the centre line it snaps into place. **Size %** scales it, and it stays in its corner when it grows. You can also press **Ctrl+Alt+Shift+E** (or click *Drag on screen*) and drag the real window; it snaps the same way. Position is remembered per monitor, relative to its edges, so it stays put when you change resolution or scaling. With several monitors, pick one under **Display**.
 
 The window is transparent, frameless, always on top and click-through. You see it too: that's how screen recorders pick it up. Xbox Game Bar records only the game window, so it won't include the overlay.
 

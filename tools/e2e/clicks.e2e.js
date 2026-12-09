@@ -111,7 +111,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await sleep(500);
   checked++;
   const pos = Object.values(JSON.parse(read()).overlayWindow.positions)[0] || {};
-  if (pos.x !== 8 || pos.y !== 8) failures.push('Setup > NVIDIA > top-left spot');
+  if (pos.fx !== 0 || pos.fy !== 0) failures.push('Setup > NVIDIA > top-left spot');
 
   // Two slider edits in a row, then typing a key label one character at a time.
   await win.click('.side >> text=Look');

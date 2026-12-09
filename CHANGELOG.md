@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0
+- On-screen overlay placement holds up with several monitors and display scaling. Each monitor remembers the spot as a position relative to its edges, so a corner stays a corner after changing resolution or scaling (100/125/150 %), resizing the overlay, or unplugging and replugging a monitor.
+- The overlay moves back to its spot as soon as Windows reports a monitor change.
+- Monitors are recognised by their id, then by name, so a monitor on another port keeps its spot.
+- Screen map: the monitor list shows each display's scaling.
+
 ## 0.3.0
 - Much lighter in OBS mode: the background part (input, overlay server, tray, hotkeys) now runs without a browser engine. About 20 MB instead of 50 MB, in one process instead of five (Linux measurement; CI measures Windows).
 - Settings and the on-screen window run in a separate process that starts when needed and exits completely when they close.
