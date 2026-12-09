@@ -42,3 +42,15 @@ config.json <─fs.watch─> config.js ─> broadcast {config}
 3. Themes (Glass Dark, Mono Light, Neon Outline, Flat Dark), schema, hot reload, profiles.
 4. Settings UI, layout editor, overlay window (click-through, edit mode, position per monitor), hotkeys, tray.
 5. electron-builder (NSIS + portable), `npm run dist`, README, example profiles, privacy audit, perf report.
+
+## Round 2 (0.2 → 0.7)
+Measured baseline (Linux, Xvfb): OBS mode 153 MB PSS in 5 processes (Electron main alone 93 MB). The same core run as plain Node inside the Electron binary (`ELECTRON_RUN_AS_NODE`): one process, about 19 MB private memory.
+
+1. **Releases (0.2.0)**: the version in `package.json`, `CHANGELOG.md`. CI publishes a permanent `vX.Y.Z` release once per version and keeps rebuilding the rolling `latest`. Asset names carry no version, so `releases/download/latest/GlassKeys-Setup.exe` never changes.
+2. **Memory (0.3.0)**: the background app runs as Node inside the Electron binary: server, input, config, plus tray and hotkeys in the native addon. Chromium starts only for Settings or the on-screen window, and exits when neither is open. One Electron process talks to the background over a local pipe. In-process mode stays for Linux and tests.
+3. **Placement (0.4.0)**: position stored per display as an anchor plus offset in DIP, re-resolved when monitors or scaling change, with a fallback to the primary display. Pure functions with tests for mixed DPI and negative origins.
+4. **Overlay look (0.5.0)**: keycap styles (glass, pill, 3D), press effects (sink, glow, ripple, fill, flash), drawn key icons, a click ripple, a spinning wheel, side buttons and a second mouse silhouette, six bundled fonts, themes as complete looks (about 24), board plate variants, and a combo caption (off by default). Everything animates only transform and opacity.
+5. **Layouts (0.5.0)**: gaming and minimal templates. The mouse is a switch that can sit left, right or below.
+6. **Settings (0.6.0)**: first-run setup (OBS or NVIDIA, layout, theme, drag into OBS), acrylic window, theme preview grid, save as theme, editor multi-select, marquee, align/distribute and snap guides, and keyboard control of the picker and screen map.
+
+Out: controller, shift legends, keys-per-second counter, demo loop, autostart, profile hotkeys, NohBoard import, signing.

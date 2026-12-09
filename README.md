@@ -12,6 +12,13 @@ A smooth, minimal keyboard and mouse input overlay for streaming and recording o
 
 ## Install
 
+Download the newest build (these links never change):
+
+- Installer: [GlassKeys-Setup.exe](https://github.com/throughdroughtandfamine/overlay/releases/download/latest/GlassKeys-Setup.exe)
+- Portable: [GlassKeys-Portable.exe](https://github.com/throughdroughtandfamine/overlay/releases/download/latest/GlassKeys-Portable.exe)
+
+Every version also has its own page under [Releases](https://github.com/throughdroughtandfamine/overlay/releases), with what changed in [CHANGELOG.md](CHANGELOG.md).
+
 ### Build the .exe (Windows)
 
 You need [Node.js](https://nodejs.org) 20 or newer (22 LTS recommended). Visual Studio is **not** needed, because the native modules ship prebuilt.
@@ -36,8 +43,8 @@ npm run dist
 
 | File | What it is |
 |---|---|
-| `GlassKeys-Setup-0.1.0.exe` | Installer (per-user, no admin rights needed; you can choose the folder) |
-| `GlassKeys-Portable-0.1.0.exe` | Single portable executable |
+| `GlassKeys-Setup.exe` | Installer (per-user, no admin rights needed; you can choose the folder) |
+| `GlassKeys-Portable.exe` | Single portable executable |
 
 The builds are unsigned, so Windows SmartScreen may warn the first time: choose *More info → Run anyway*. To run from source without building, use `npm start`.
 
