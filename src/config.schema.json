@@ -768,6 +768,11 @@
           "type": "boolean",
           "default": false,
           "description": "Light only while all codes are held (e.g. [\"ctrl\", \"c\"])."
+        },
+        "color": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "description": "Pressed colour for this key only, e.g. \"#ff5f6d\". Leave out to use the theme's."
         }
       },
       "required": [

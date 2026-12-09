@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.0
+- **+ Key** keeps going: press keys one after another to add them side by side, Esc to finish.
+- Double-click a key on the preview to rename it there.
+- Pressed colour per key (Layout → select a key), or `"color": "#rrggbb"` in config.json.
+
 ## 0.8.0
 - Settings open on **Customise**: the real overlay large in the middle (Fit or 100%), settings on the right in five sections (Theme, Keys, Layout, Mouse, Motion).
 - Preview backdrops: bright, dark, light, transparent, or your own screenshot (kept on this PC).

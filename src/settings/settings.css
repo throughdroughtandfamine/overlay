@@ -601,3 +601,7 @@ dialog form { display: flex; flex-direction: column; gap: 10px; }
 .pbody .dotrow > label { flex-basis: auto; }
 .pbody .dots { gap: 6px; }
 .pbody .dot { width: 22px; height: 22px; }
+
+/* Per-key colour: "use the theme's" */
+.dot.theme, .dot.theme:hover:not(:disabled) { background: linear-gradient(135deg, transparent 45%, rgba(255, 255, 255, 0.7) 45% 55%, transparent 55%) padding-box; border-color: rgba(255, 255, 255, 0.35); }
+.layer .rename { position: absolute; z-index: 5; box-sizing: border-box; min-width: 60px; padding: 0 6px; text-align: center; font: 600 14px/1 inherit; border: 1px solid var(--accent); border-radius: 8px; background: rgba(10, 12, 18, 0.85); color: #fff; }

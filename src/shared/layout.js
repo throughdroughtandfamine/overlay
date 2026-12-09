@@ -109,7 +109,7 @@
   }
 
   // Returns every element to draw, in px relative to the stage origin.
-  //   items: [{ kind, codes, combo, label, counter, small?, x, y, w, h, radius? }]
+  //   items: [{ kind, codes, combo, label, color?, counter, small?, x, y, w, h, radius? }]
   //     kind: 'key' | 'mbtn' | 'scroll' | 'chev-up' | 'chev-down'
   //   panel: { x, y, w, h, radius, move: { x, y, w, h, r } } | null
   //   plate: { x, y, w, h, r } | null (the board behind everything)
@@ -120,7 +120,7 @@
     const items = [];
     for (const k of layout.keys || []) {
       const r = rectOf(k, u, g);
-      items.push({ kind: 'key', codes: k.codes || [], combo: Boolean(k.combo), label: k.label || '', x: r.x, y: r.y, w: r.w, h: r.h });
+      items.push({ kind: 'key', codes: k.codes || [], combo: Boolean(k.combo), label: k.label || '', color: k.color, x: r.x, y: r.y, w: r.w, h: r.h });
     }
 
     let panel = null;

@@ -463,7 +463,7 @@
     const L = pv.layer;
     L.textContent = '';
     L.className = 'layer' + (ui.editing ? ' editing' : '');
-    L.onpointerdown = L.onkeydown = L.ondblclick = null;
+    L.onpointerdown = L.onkeydown = null;
     L.style.backgroundImage = '';
     if (!geo || !document.body.classList.contains('cz')) return;
     const lay = prof().layout;
@@ -606,13 +606,31 @@
     }
     editor.onpointerdown = (e) => startDrag(e, editor);
     editor.onkeydown = (e) => editorKeys(e);
-    editor.ondblclick = () => {
-      const lbl = $('#inspLabel');
-      if (lbl) {
-        lbl.focus();
-        lbl.select();
-      }
+  }
+
+  // Rename on the preview: Enter or clicking away keeps it, Esc cancels.
+  function rename(editor, el, i) {
+    const k = prof().layout.keys[i];
+    const input = h('input', { class: 'rename', value: k.label, 'aria-label': 'Label' });
+    for (const p of ['left', 'top', 'width', 'height']) input.style[p] = el.style[p];
+    let done = false;
+    const finish = (keep) => {
+      if (done) return;
+      done = true;
+      if (keep && input.value !== k.label) edit(() => (k.label = input.value), { now: true, rerender: true });
+      else render();
+      editor.focus();
     };
+    input.onpointerdown = (e) => e.stopPropagation();
+    input.onkeydown = (e) => {
+      e.stopPropagation();
+      if (e.key === 'Enter') finish(true);
+      if (e.key === 'Escape') finish(false);
+    };
+    input.onblur = () => finish(true);
+    editor.append(input);
+    input.focus();
+    input.select();
   }
 
   function useTemplate(v) {
@@ -656,12 +674,21 @@
     return { kind: 'key', i: +el.dataset.i, obj: L.keys[+el.dataset.i] };
   }
 
+  let lastDown = {};
   function startDrag(e, editor) {
     const el = e.target.closest('.ek');
     if (!el) return marquee(e, editor);
     const t = targetOf(el);
     const resizing = e.target.classList.contains('h');
     const L = prof().layout;
+    // Double-click renames. Counted here: the first click re-renders the key, so no dblclick fires.
+    const now = performance.now();
+    if (t.kind === 'key' && !resizing && lastDown.i === t.i && now - lastDown.t < 450) {
+      lastDown = {};
+      e.preventDefault();
+      return rename(editor, el, t.i);
+    }
+    lastDown = { i: t.i, t: now };
     if (t.kind === 'key' && (e.shiftKey || e.ctrlKey || e.metaKey)) {
       const next = new Set(pickedKeys());
       next.has(t.i) ? next.delete(t.i) : next.add(t.i);
@@ -819,14 +846,18 @@
     return name;
   }
 
+  // Each press adds a key, side by side on a new row; Esc ends.
   async function addKey() {
-    const name = await capture('Press the key (or mouse button) to add…');
-    if (!name) return;
-    edit(() => {
-      const keys = prof().layout.keys;
-      keys.push({ label: GKKeys.defaultLabel(name), codes: [name], x: 0, y: nextRow(), w: 1, h: 1, combo: false });
-      pick([keys.length - 1]);
-    }, { now: true, rerender: true });
+    const y = nextRow();
+    for (let x = 0; ; x++) {
+      const name = await capture('Press keys to add · Esc to finish');
+      if (!name || name === 'escape') return;
+      edit(() => {
+        const keys = prof().layout.keys;
+        keys.push({ label: GKKeys.defaultLabel(name), codes: [name], x, y, w: 1, h: 1, combo: false });
+        pick([keys.length - 1]);
+      }, { now: true, rerender: true });
+    }
   }
 
   async function addCombo() {
@@ -918,9 +949,18 @@
         } }),
         codeInput,
         h('button', { text: 'Add', onclick: () => addCode(codeInput.value) })),
+      keyColorRow(k),
       toggle('Combo', () => k.combo, (v) => (k.combo = v), { rerender: true }),
       sizeInputs(k),
       h('div', { class: 'row end' }, h('button', { class: 'danger', text: 'Delete key', onclick: deleteKey })));
+  }
+
+  function keyColorRow(k) {
+    const set = (c) => edit(() => (c ? (k.color = c) : delete k.color), { now: true, rerender: true });
+    const dots = ACCENTS.map((c) => h('button', { class: 'dot' + (k.color === c ? ' sel' : ''), title: c, style: `--c:${c}`, onclick: () => set(c) }));
+    const custom = h('button', { class: 'dot custom', title: 'Custom', onclick: () => GKPicker.open(custom, k.color || '#ffffff', (v) => set(GKPicker.hex(GKPicker.parse(v)))) });
+    const theme = h('button', { class: 'dot theme' + (k.color ? '' : ' sel'), title: 'Theme', 'aria-label': 'Theme colour', onclick: () => set(null) });
+    return h('div', { class: 'row dotrow', 'data-k': 'pressed colour color key' }, h('label', { text: 'Pressed colour' }), h('div', { class: 'dots' }, theme, dots, custom));
   }
 
   function sizeInputs(obj) {

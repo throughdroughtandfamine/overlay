@@ -100,6 +100,10 @@ function normalize(value, schema = SCHEMA, path = '', warnings = []) {
         warnings.push(`${path}: "${value}" is not one of ${s.enum.join(', ')}`);
         return fallback();
       }
+      if (s.pattern && !new RegExp(s.pattern).test(value)) {
+        warnings.push(`${path}: "${value}" is not valid`);
+        return fallback();
+      }
       return value;
     default:
       return clone(value);

@@ -52,14 +52,35 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const wKey = saved.profiles.Default.layout.keys.find((k) => k.label === 'W');
   console.log('W after drag (saved):', wKey.x, wKey.y);
 
-  // + Key with key capture (xdotool presses "g")
-  await win.click('text=+ Key');
-  await sleep(300);
-  execSync('xdotool key g');
-  await sleep(600);
-  const saved2 = JSON.parse(fs.readFileSync(path.join(cfgDir, 'config.json'), 'utf8'));
-  console.log('added key:', JSON.stringify(saved2.profiles.Default.layout.keys.slice(-1)[0]));
-  await win.screenshot({ path: OUT + '-layout2.png' });
+  // + Key: each press adds a key side by side until Esc; double-click renames; pressed colour per key
+  {
+    const keysNow = () => JSON.parse(fs.readFileSync(path.join(cfgDir, 'config.json'), 'utf8')).profiles.Default.layout.keys;
+    const n0 = keysNow().length;
+    await win.click('text=+ Key');
+    for (const k of ['g', 'h', 'Escape']) {
+      await sleep(400);
+      execSync('xdotool key ' + k);
+    }
+    await sleep(700);
+    const added = keysNow().slice(n0);
+    await win.locator('#editLayer .ek[title="G"]').dblclick();
+    await sleep(200);
+    await win.keyboard.press('Control+a');
+    await win.keyboard.type('GO');
+    await win.keyboard.press('Enter');
+    await sleep(600);
+    const renamed = keysNow().some((k) => k.label === 'GO');
+    await win.locator('#editLayer .ek[title="GO"]').click();
+    await sleep(300);
+    await win.click('.row[data-k^="pressed colour"] .dot[title="#ff5f6d"]');
+    await sleep(600);
+    const colored = keysNow().find((k) => k.label === 'GO').color;
+    const fr = win.frames().find((f) => f.url().includes('role=preview'));
+    const press = await fr.evaluate(() => [...document.querySelectorAll('.k')].find((k) => k.textContent.includes('GO'))?.style.getPropertyValue('--press'));
+    await win.screenshot({ path: OUT + '-layout2.png' });
+    const ok = added.length === 2 && added[0].codes[0] === 'g' && added[1].x === added[0].x + 1 && added[1].y === added[0].y && renamed && colored === '#ff5f6d' && /#ff5f6d/.test(press);
+    console.log('add, rename, colour:', ok ? 'OK' : 'FAIL ' + JSON.stringify({ added, renamed, colored, press }));
+  }
 
   // Editor: marquee picks keys, Align top lines them up, arrows move the group, guides show while dragging
   {

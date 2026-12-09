@@ -110,6 +110,16 @@
     stage.classList.remove('idle');
     if (fadeAfter > 0 && !held.size) fadeTimer = setTimeout(() => stage.classList.add('idle'), fadeAfter); // never while a key is held
   }
+  // A key's own pressed colour (validated #rrggbb), set once at build time.
+  function pressColor(k, hex) {
+    const n = parseInt(hex.slice(1), 16);
+    const lum = (0.2126 * (n >> 16) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255;
+    k.style.setProperty('--press', `linear-gradient(160deg, color-mix(in srgb, ${hex}, #fff 45%), ${hex})`);
+    k.style.setProperty('--press-border', `color-mix(in srgb, ${hex}, #fff 60%)`);
+    k.style.setProperty('--press-text', lum > 0.6 ? '#0b0d12' : '#ffffff');
+    k.style.setProperty('--glow', `rgb(from ${hex} r g b / 0.8)`);
+  }
+
   function build(msg) {
     lastMsg = msg;
     const profile = msg.profile;
@@ -186,6 +196,7 @@
       const k = el('div', 'k' + (it.kind === 'mbtn' ? ' mb' : '') + (it.small ? ' small' : '') + (it.kind === 'scroll' ? ' sc' : ''), stage);
       place(k, it);
       if (it.radius) k.style.setProperty('--r', it.radius);
+      if (it.color) pressColor(k, it.color);
       if (cap === 'keycap') el('div', 'k-skirt', k);
       const inner = el('div', 'k-in', k);
       const base = el('div', 'k-base', inner);

@@ -174,3 +174,14 @@ test('removed settings migrate quietly: per-game rules, ergo mouse', () => {
   assert.strictEqual(c.gameProfiles, undefined);
   assert.strictEqual(c.profiles.Default.layout.mouse.shape, 'mouse');
 });
+
+test('a key colour must be #rrggbb', () => {
+  const raw = defaultConfig();
+  raw.profiles.Default.layout.keys[0].color = '#ff5f6d';
+  raw.profiles.Default.layout.keys[1].color = 'red;background:url(x)';
+  const w = [];
+  const c = clean(raw, w);
+  assert.strictEqual(c.profiles.Default.layout.keys[0].color, '#ff5f6d');
+  assert.strictEqual(c.profiles.Default.layout.keys[1].color, undefined);
+  assert.strictEqual(w.length, 1);
+});
