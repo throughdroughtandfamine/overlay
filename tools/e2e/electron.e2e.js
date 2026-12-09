@@ -198,6 +198,18 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const themeFile = fs.existsSync(path.join(cfgDir, 'themes', 'my-look.json'));
   const now = JSON.parse(fs.readFileSync(file, 'utf8')).profiles.Default;
   console.log('save as theme:', themeFile && now.theme === 'my-look' && !Object.keys(now.themeOverrides || {}).length ? 'OK' : 'FAIL ' + JSON.stringify({ themeFile, theme: now.theme }));
+  // A preview that never draws says so instead of staying blank.
+  {
+    const fine = await win.locator('#previewNote').innerText();
+    const nErr = errors.length;
+    await win.route('**/overlay.js', (r) => r.abort());
+    await win.frames().find((f) => f.url().includes('role=preview')).evaluate(() => location.reload());
+    await sleep(6500);
+    const stuck = await win.locator('#previewNote').innerText();
+    await win.unroute('**/overlay.js');
+    errors.splice(nErr); // the blocked request's error is expected
+    console.log('preview not loading note:', fine === '' && /not loading/.test(stuck) ? 'OK' : 'FAIL ' + JSON.stringify({ fine, stuck }));
+  }
   console.log('page errors:', errors.length ? errors : 'none');
   await app.close();
   console.log('main log:', logs.join('').split('\n').filter((l) => l && !/dbus|Fontconfig|libva|gpu_|viz_main|ERROR:.*(bus|sandbox)/i.test(l)).slice(0, 10).join('\n'));

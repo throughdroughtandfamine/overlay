@@ -15,6 +15,8 @@ const rpc = require('./rpc');
 const dir = process.env.GLASSKEYS_CONFIG_DIR;
 const uiCmd = JSON.parse(process.env.GLASSKEYS_UI_CMD || '[]');
 const ICON = path.join(__dirname, '..', 'assets', 'tray.ico');
+// Which GlassKeys this is: a launcher from another version or copy replaces it.
+const BUILD = require('../../package.json').version + '|' + process.execPath;
 
 async function listenOnce() {
   try {
@@ -42,7 +44,8 @@ function onPeer(peer, role) {
   peer.handle({
     show: () => (service.showSettings(), true),
     quit: () => (setImmediate(quit), true),
-    ping: () => true
+    ping: () => true,
+    build: () => BUILD
   });
 }
 

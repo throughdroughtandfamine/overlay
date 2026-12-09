@@ -44,7 +44,7 @@ npm run dist
 | File | What it is |
 |---|---|
 | `GlassKeys-Setup.exe` | Installer (per-user, no admin rights needed; you can choose the folder) |
-| `GlassKeys-Portable.exe` | Single portable executable |
+| `GlassKeys-Portable.exe` | Single portable executable. Runs as one process (no separate background process), so it uses more memory than the installed version. |
 
 The builds are unsigned, so Windows SmartScreen may warn the first time: choose *More info → Run anyway*. To run from source without building, use `npm start`.
 

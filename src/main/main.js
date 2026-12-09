@@ -35,6 +35,8 @@ function mode() {
   if (argv.includes('--ui')) return 'ui';
   const m = process.env.GLASSKEYS_MODE;
   if (m === 'inproc' || m === 'daemon') return m === 'daemon' ? 'launcher' : 'inproc';
+  // The portable exe deletes its unpacked files when the launcher exits, so it can't leave a background process.
+  if (process.env.PORTABLE_EXECUTABLE_DIR) return 'inproc';
   return process.platform === 'win32' ? 'launcher' : 'inproc';
 }
 
@@ -50,10 +52,22 @@ else inproc();
 
 // ---- launcher -----------------------------------------------------------
 async function launcher() {
-  const running = await rpc.connect(DIR, 'cli');
+  let running = await rpc.connect(DIR, 'cli');
   if (argv.includes('--quit')) {
     if (running) await running.request('quit').catch(() => {});
     return app.exit(0);
+  }
+  // Left running by another version or copy (an update, a moved exe): it would serve its own,
+  // possibly missing, files. Replace it.
+  if (running && (await running.request('build').catch(() => null)) !== app.getVersion() + '|' + process.execPath) {
+    await running.request('quit').catch(() => {});
+    running.close();
+    running = null;
+    for (let i = 0; i < 25 && (running = await rpc.connect(DIR, 'cli', 300)); i++) {
+      running.close();
+      running = null;
+      await new Promise((r) => setTimeout(r, 200));
+    }
   }
   if (running) {
     if (!background) await running.request('show').catch(() => {});

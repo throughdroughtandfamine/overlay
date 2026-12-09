@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.1
+- Fixed: the preview could stay blank when a GlassKeys from an earlier version or another copy was still running in the tray. Starting GlassKeys now replaces it.
+- Fixed: the portable exe no longer leaves a background process running from files it has deleted; it runs as one process.
+- The preview says "Preview not loading" instead of staying blank.
+
 ## 0.10.0
 - 14 new themes: Obsidian, Porcelain, Sandstone, Forest, Steel, Blueprint, Lava, Ink, Gold Line, Coral Reef, Matcha, Signal, Velvet, Glacier (34 in all). Holo, Sakura, Mint and Champagne are retired; profiles using them switch to Velvet, Coral Reef, Glacier and Gold Line.
 - **Looks**: nine ready-made combinations of layout, theme and mouse placement, in their own tab and on first start.

@@ -406,6 +406,7 @@
       realMsg = msg;
       build(look ? Object.assign({}, msg, look) : msg);
       wake();
+      if (role === 'preview') parent.postMessage({ gk: 'drawn' }, '*'); // settings shows a note if this never comes
     } else if (msg.t === 'state') {
       held.clear();
       for (const name of msg.down || []) held.add(name);
@@ -605,7 +606,9 @@
   if (role === 'preview') {
     addEventListener('message', (e) => {
       const d = e.data;
-      if (e.source !== parent || !d || d.gk !== 'look') return;
+      if (e.source !== parent || !d) return;
+      if (d.gk === 'ping') return realMsg && parent.postMessage({ gk: 'drawn' }, '*');
+      if (d.gk !== 'look') return;
       look = d.clear ? null : { theme: d.theme || undefined, profile: d.profile || undefined };
       if (look && !look.theme) delete look.theme;
       if (look && !look.profile) delete look.profile;

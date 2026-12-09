@@ -402,6 +402,17 @@
   let geo = null; // preview scale and grid, in stage px
   new ResizeObserver(() => updatePreview()).observe(pv.root);
 
+  // The preview reports each draw; no report a few seconds after loading means it's stuck.
+  addEventListener('message', (e) => {
+    if (e.source !== pv.frame.contentWindow || !e.data || e.data.gk !== 'drawn') return;
+    clearTimeout(pv.timer);
+    if (pv.stuck) { pv.stuck = false; updatePreview(); }
+  });
+  pv.frame.addEventListener('load', () => {
+    clearTimeout(pv.timer);
+    post({ gk: 'ping' }); // answered with "drawn" once the preview has drawn
+    pv.timer = setTimeout(() => { pv.stuck = true; updatePreview(); }, 5000);
+  });
   const post = (msg) => pv.frame.contentWindow && pv.frame.contentWindow.postMessage(msg, '*');
   const showLook = (theme, profile) => post({ gk: 'look', theme, profile });
   const clearLook = () => post({ gk: 'look', clear: true });
@@ -435,7 +446,7 @@
     if (!S || !cfg) return;
     const url = S.urls.local + '?role=preview';
     if (pv.frame.getAttribute('src') !== url) pv.frame.setAttribute('src', url);
-    pv.note.textContent = !S.status.listening ? 'Server not running' : S.hidden ? 'Hidden (hotkey)' : '';
+    pv.note.textContent = !S.status.listening ? 'Server not running' : pv.stuck ? 'Preview not loading · restart GlassKeys' : S.hidden ? 'Hidden (hotkey)' : '';
     paintAccent();
     if (!document.body.classList.contains('cz')) return;
     const t = resolvedTheme();
