@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.10.0
+- 14 new themes: Obsidian, Porcelain, Sandstone, Forest, Steel, Blueprint, Lava, Ink, Gold Line, Coral Reef, Matcha, Signal, Velvet, Glacier (34 in all). Holo, Sakura, Mint and Champagne are retired; profiles using them switch to Velvet, Coral Reef, Glacier and Gold Line.
+- **Looks**: nine ready-made combinations of layout, theme and mouse placement, in their own tab and on first start.
+- Board shapes: round, pill, cut corners, floating.
+- Labels: centred or in the corner; as typed, UPPER or lower.
+- **Focus**: fades keys that aren't pressed so presses stand out.
+
 ## 0.9.0
 - **+ Key** keeps going: press keys one after another to add them side by side, Esc to finish.
 - Double-click a key on the preview to rename it there.

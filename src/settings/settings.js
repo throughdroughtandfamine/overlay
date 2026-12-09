@@ -248,6 +248,7 @@
   // Hover-only tips, a few words each.
   const TIPS = {
     'See-through': 'How much of the game shows through the keys',
+    Focus: 'Fade keys that aren\'t pressed',
     Gap: 'Space between keys',
     Roundness: 'Corner radius',
     Border: 'Edge thickness',
@@ -973,10 +974,11 @@
   }
 
   // Theme tile: your own layout drawn small in the theme's colours, one key pressed.
-  function themeTile(id, th, selected, onPick) {
+  // A layout drawn small in a theme's colours, the first key pressed.
+  function miniBoard(layout, th) {
     const c = th.colors;
     const unit = 40;
-    const b = GKLayout.build(prof().layout, Object.assign({}, th, { keySize: unit, gap: (th.gap / th.keySize) * unit }));
+    const b = GKLayout.build(layout, Object.assign({}, th, { keySize: unit, gap: (th.gap / th.keySize) * unit }));
     const k = Math.min(128 / b.width, 58 / b.height);
     const px = (v) => (v * k).toFixed(1) + 'px';
     const r = th.cap === 'pill' ? '999px' : px(((th.radius ?? 10) / th.keySize) * unit);
@@ -987,7 +989,7 @@
       prev.append(e);
     };
     if (b.plate) add(b.plate, `border-radius:${px(b.plate.r)};background:${th.plate === 'frame' ? 'transparent' : c.plate || 'rgba(20,24,32,.5)'};border-color:${c.plateBorder || c.idleBorder}`);
-    if (b.panel) add(b.panel, `border-radius:${b.panel.radius.includes('/') ? '46% 46% 42% 42% / 34% 34% 40% 40%' : px(8)};background:${c.panel};border-color:${c.idleBorder}`);
+    if (b.panel) add(b.panel, `border-radius:${(b.panel.radius || '').includes('/') ? '46% 46% 42% 42% / 34% 34% 40% 40%' : px(8)};background:${c.panel};border-color:${c.idleBorder}`);
     let first = true;
     for (const it of b.items) {
       if (it.kind !== 'key' && it.kind !== 'mbtn') continue;
@@ -996,6 +998,11 @@
       add(it, `border-radius:${it.kind === 'key' ? r : px(3)};background:${on ? c.pressed : c.idle};border-color:${on ? c.pressedBorder : c.idleBorder}` +
         (th.cap === 'keycap' && !on ? `;box-shadow:0 ${px(2.5)} 0 ${c.idleBorder}` : ''));
     }
+    return prev;
+  }
+
+  function themeTile(id, th, selected, onPick) {
+    const prev = miniBoard(prof().layout, th);
     const fav = ui.favs.has(id);
     const star = h('span', { class: 'star' + (fav ? ' on' : ''), role: 'button', title: fav ? 'Unpin' : 'Pin to the top', text: '★', onclick: (e) => {
       e.stopPropagation();
@@ -1009,6 +1016,43 @@
     tile.onmouseenter = () => showLook(themeFor(id, keptOverrides()), null);
     tile.onmouseleave = clearLook;
     return tile;
+  }
+
+  // A Look: a bundled layout, theme and mouse placement in one pick.
+  function lookProfile(look) {
+    const tpl = look.layout === 'Default' ? { layout: S.defaultLayout } : S.templates.find((t) => t.name === look.layout);
+    if (!tpl) return null;
+    const layout = clone(tpl.layout);
+    layout.mouse.show = look.mouse !== 'none';
+    if (layout.mouse.show) GKLayout.placeMouse(layout, look.mouse);
+    return Object.assign({}, prof(), { theme: look.theme, themeOverrides: keptOverrides(), layout });
+  }
+
+  function useLook(look) {
+    const next = lookProfile(look);
+    snapshot(true);
+    pick([]);
+    edit(() => Object.assign(prof(), { theme: next.theme, themeOverrides: next.themeOverrides, layout: next.layout }), { now: true, rerender: true, noUndo: true });
+    dip();
+    toast(`Look: ${look.name}`, true);
+  }
+
+  function lookGallery(onPick) {
+    const p = prof();
+    return h('div', { class: 'gallery' }, (S.looks || []).map((look) => {
+      const lp = lookProfile(look);
+      if (!lp || !S.themes[look.theme]) return null;
+      const on = p.theme === look.theme && JSON.stringify(p.layout) === JSON.stringify(lp.layout);
+      const tile = h('button', { class: 'tile' + (on ? ' sel' : ''), title: look.name, onclick: () => (onPick || useLook)(look) },
+        h('div', { class: 'mini tm bd-' + ui.backdrop }, miniBoard(lp.layout, themeFor(look.theme, lp.themeOverrides))), h('span', { class: 'tname', text: look.name }));
+      tile.onmouseenter = () => showLook(themeFor(look.theme, lp.themeOverrides), lp);
+      tile.onmouseleave = clearLook;
+      return tile;
+    }));
+  }
+
+  function secLooks() {
+    return [h('div', { 'data-k': 'looks preset layout theme' }, lookGallery())];
   }
 
   // Picking a theme keeps the see-through level and size; the rest of the old theme's tweaks go.
@@ -1122,6 +1166,7 @@
         tintRow(p),
         sizeRow(t),
         seeThrough(),
+        slider('Focus', () => Math.round((t.idleKeys ?? 1) * 100), (v) => setO('idleKeys')(v / 100), 10, 100, 1),
         adv ? slider('Key size', () => t.keySize, setO('keySize'), 24, 120, 1) : null,
         adv ? slider('Opacity', () => t.opacity, setO('opacity'), 0.05, 1, 0.01) : null,
         h('div', { class: 'row end', 'data-k': 'save theme reset' },
@@ -1153,6 +1198,9 @@
       card('Keys',
         segRow('Style', [['glass', 'Glass'], ['pill', 'Pill'], ['keycap', '3D']], t.cap || 'glass', 'cap', 'Key shape'),
         segRow('Board', [['none', 'None'], ['glass', 'Glass'], ['frame', 'Frame'], ['solid', 'Solid']], t.plate || 'none', 'plate', 'Panel behind the keys'),
+        t.plate && t.plate !== 'none' ? segRow('Board shape', [['rounded', 'Round'], ['pill', 'Pill'], ['chamfered', 'Cut'], ['floating', 'Float']], t.board || 'rounded', 'board', 'Cut corners or lifted with a shadow') : null,
+        segRow('Label', [['center', 'Centre'], ['corner', 'Corner']], t.labelPos || 'center', 'labelPos', 'Where the text sits on the key'),
+        segRow('Case', [['asis', 'Aa'], ['upper', 'AA'], ['lower', 'aa']], t.labelCase || 'asis', 'labelCase', 'As typed, UPPER or lower'),
         select('Press effect', [['glow', 'Glow'], ['sink', 'Sink'], ['ripple', 'Ripple'], ['fill', 'Fill'], ['flash', 'Flash']], () => t.effect || 'glow', setO('effect')),
         select('Font', fontOptions(t.font), () => t.font, setO('font')),
         toggle('Icons', () => t.icons !== false, setO('icons'))),
@@ -1242,6 +1290,7 @@
 
   // ---- Panel: icon tabs, search, Simple/Advanced
   const SECTIONS = [
+    ['looks', 'Looks', '<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/>', secLooks],
     ['theme', 'Theme', '<path d="M12 3a9 9 0 1 0 0 18c1 0 1.5-.8 1.5-1.6 0-1-.8-1.4-.8-2.3 0-1 .8-1.6 1.8-1.6H17a4 4 0 0 0 4-4C21 6.5 17 3 12 3z M7.5 11.5h.01 M10 7.5h.01 M14.5 7.5h.01"/>', secTheme],
     ['keys', 'Keys', '<path d="M4 5h7v7H4z M13 5h7v7h-7z M4 14h16v5H4z"/>', secKeys],
     ['layout', 'Layout', '<path d="M3 6h18v12H3z M7 10h1 M11 10h2 M16 10h1 M8 14h8"/>', secLayout],
@@ -1369,16 +1418,8 @@
       h('div', { class: 'row end' }, h('button', { class: 'primary', text: 'Customise →', onclick: () => go('customise') }))));
   }
 
-  // First run: where it's shown, a layout, a theme. Nothing is turned on until Done.
+  // First run: where it's shown, a look, a theme. Nothing is turned on until Done.
   const welcome = { step: 0, mode: 'obs' };
-
-  function layoutThumb(layout) {
-    const items = layout.keys.map((k) => ({ ...k, key: true })).concat(layout.mouse && layout.mouse.show ? [layout.mouse] : []);
-    const w = Math.max(...items.map((i) => i.x + i.w)), hh = Math.max(...items.map((i) => i.y + i.h));
-    const k = Math.min(120 / w, 56 / hh);
-    return h('div', { class: 'lthumb', style: `width:${Math.round(w * k)}px;height:${Math.round(hh * k)}px` },
-      items.map((i) => h('i', { class: i.key ? '' : 'm', style: `left:${i.x * k}px;top:${i.y * k}px;width:${i.w * k - 2}px;height:${i.h * k - 2}px` })));
-  }
 
   function renderWelcome() {
     const p = prof();
@@ -1399,15 +1440,14 @@
         choice(welcome.mode === 'obs', () => { welcome.mode = 'obs'; next(); }, h('b', { text: 'OBS' }), h('span', { text: 'Browser Source' })),
         choice(welcome.mode === 'nvidia', () => { welcome.mode = 'nvidia'; next(); }, h('b', { text: 'On screen' }), h('span', { text: 'NVIDIA, Xbox Game Bar' })));
     } else if (welcome.step === 1) {
-      title = 'Pick a layout';
-      const all = [{ name: 'Default', layout: S.defaultLayout }].concat(S.templates);
-      const cur = JSON.stringify(p.layout.keys);
-      body = h('div', { class: 'gallery' }, all.map((t) => choice(JSON.stringify(t.layout.keys) === cur, () => {
-        edit(() => (p.layout = clone(t.layout)), { now: true });
-        next();
-      }, h('div', { class: 'mini scene' }, layoutThumb(t.layout)), h('span', { class: 'tname', text: t.name }))));
-    } else {
       title = 'Pick a look';
+      body = lookGallery((look) => {
+        const lp = lookProfile(look);
+        edit(() => Object.assign(p, { theme: lp.theme, themeOverrides: lp.themeOverrides, layout: lp.layout }), { now: true });
+        next();
+      });
+    } else {
+      title = 'Pick a theme';
       const size = GKLayout.outerSize(p.layout, resolvedTheme());
       const drag = h('a', { class: 'dragobs', href: S.urls.local + `?layer-name=GlassKeys&layer-width=${size.width}&layer-height=${size.height}`, draggable: true, onclick: (e) => e.preventDefault() },
         h('b', { text: 'Drag into OBS' }), h('span', { text: `${size.width} × ${size.height}` }));

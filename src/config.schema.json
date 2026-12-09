@@ -664,6 +664,39 @@
           "minimum": -0.1,
           "maximum": 0.4,
           "description": "Label letter spacing in em."
+        },
+        "board": {
+          "type": "string",
+          "enum": [
+            "rounded",
+            "pill",
+            "chamfered",
+            "floating"
+          ],
+          "description": "Board shape: rounded, pill, chamfered (cut corners) or floating (lifted, soft shadow)."
+        },
+        "labelPos": {
+          "type": "string",
+          "enum": [
+            "center",
+            "corner"
+          ],
+          "description": "Label in the middle of the key or in its top-left corner."
+        },
+        "labelCase": {
+          "type": "string",
+          "enum": [
+            "asis",
+            "upper",
+            "lower"
+          ],
+          "description": "Label case: as typed, UPPER or lower."
+        },
+        "idleKeys": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 1,
+          "description": "Opacity of keys that aren't pressed (Focus). Pressed keys stay fully visible."
         }
       },
       "required": [

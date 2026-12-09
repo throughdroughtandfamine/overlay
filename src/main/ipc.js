@@ -43,6 +43,7 @@ function registerIpc(core, { firewallScript, overlay }) {
       urls: { local: `http://127.0.0.1:${port}/`, lan: s.lan ? lanAddresses().map((ip) => `http://${ip}:${port}/`) : [] },
       defaultLayout: defaultLayout(),
       templates,
+      looks: require('../looks.json'),
       defaultTheme: DEFAULT_THEME,
       overlay: overlay.info(),
       version: app.getVersion(),

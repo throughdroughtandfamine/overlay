@@ -52,7 +52,7 @@ test('default config is valid without warnings', () => {
 
 test('built-in themes are complete and valid', () => {
   const themes = loadThemes();
-  assert.strictEqual(Object.keys(themes).length, 24);
+  assert.strictEqual(Object.keys(themes).length, 34);
   const required = ['idle', 'idleBorder', 'idleText', 'highlight', 'highlightEdge', 'pressed', 'pressedBorder', 'pressedText', 'glow', 'panel', 'ring', 'indicator', 'indicatorGlow'];
   for (const [id, t] of Object.entries(themes)) {
     const w = [];
@@ -164,15 +164,17 @@ test('every bundled layout is valid, uses known keys and a bundled theme', () =>
   }
 });
 
-test('removed settings migrate quietly: per-game rules, ergo mouse', () => {
+test('removed settings migrate quietly: per-game rules, ergo mouse, retired themes', () => {
   const raw = defaultConfig();
   raw.gameProfiles = [{ process: 'cs2.exe', profile: 'Default' }];
   raw.profiles.Default.layout.mouse.shape = 'ergo';
+  raw.profiles.Default.theme = 'sakura';
   const w = [];
   const c = clean(raw, w);
   assert.deepStrictEqual(w, []);
   assert.strictEqual(c.gameProfiles, undefined);
   assert.strictEqual(c.profiles.Default.layout.mouse.shape, 'mouse');
+  assert.strictEqual(c.profiles.Default.theme, 'coral-reef');
 });
 
 test('a key colour must be #rrggbb', () => {
@@ -184,4 +186,17 @@ test('a key colour must be #rrggbb', () => {
   assert.strictEqual(c.profiles.Default.layout.keys[0].color, '#ff5f6d');
   assert.strictEqual(c.profiles.Default.layout.keys[1].color, undefined);
   assert.strictEqual(w.length, 1);
+});
+
+test('every Look names a bundled layout and theme', () => {
+  const themes = loadThemes();
+  const dir = path.join(__dirname, '../profiles');
+  const names = new Set(['Default'].concat(fs.readdirSync(dir).filter((x) => x.endsWith('.glasskeys.json')).map((f) => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')).name)));
+  const looks = require('../src/looks.json');
+  assert.ok(looks.length >= 8);
+  for (const l of looks) {
+    assert.ok(names.has(l.layout), `${l.name}: layout ${l.layout}`);
+    assert.ok(themes[l.theme], `${l.name}: theme ${l.theme}`);
+    assert.ok(['left', 'right', 'below', 'none'].includes(l.mouse), `${l.name}: mouse ${l.mouse}`);
+  }
 });

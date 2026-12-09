@@ -7,7 +7,7 @@ A smooth, minimal keyboard and mouse input overlay for streaming and recording o
 - **Smooth by design.** The animation runs on a fixed physics step, independent of frame rate (60, 144 and 240 Hz look the same). It only changes GPU-composited `transform` and `opacity`, and the render loop **stops completely** when nothing moves.
 - **A mouse that looks like a mouse.** M1 and M2 follow the shell, the wheel lights up per scroll direction, and the movement indicator lives inside the body: a spring dot (optional overshoot), a velocity arrow, or a fading trail. A nonlinear response curve makes slow aim and fast flicks both readable. Prefer a flat panel? Switch **Mouse → Shape**.
 - **Light on your PC.** On Windows, keys, buttons, wheel and motion come from **Raw Input**. No hooks are inserted into Windows' input path, and mouse moves never reach JavaScript. Idle CPU is 0%.
-- **Minimal UI, powerful underneath.** One JSON config with a schema, hot-reloaded. A layout editor with a snap grid. 24 themes, each a complete look (key style, press effect, board, font), accent colours and a full colour picker. Optional idle fade. Profiles with import/export.
+- **Minimal UI, powerful underneath.** One JSON config with a schema, hot-reloaded. A layout editor with a snap grid. Nine ready-made Looks, 34 themes, each a complete look (key style, press effect, board, font), accent colours and a full colour picker. Optional idle fade. Profiles with import/export.
 - **Private.** Keystrokes are never stored, logged or sent anywhere except the overlay pages on your PC. Only the keys your layout shows are forwarded. No telemetry and no update checks.
 
 ## Install
@@ -95,8 +95,9 @@ GlassKeys opens on **Customise**: the real overlay large in the middle, settings
 
 | Section | What's there |
 |---|---|
-| **Theme** | 24 themes as tiles drawn with your layout; hover to preview, star your favourites (they sort first). **Accent**, **Key tint**, **Size** (S/M/L/XL), **See-through**. Advanced: key size, opacity, every colour with a picker (saturation/brightness, hue, opacity, hex, swatches, eyedropper). **Save as theme** keeps the current look as your own. |
-| **Keys** | Key style (glass, pill, 3D), board, press effect, font (six bundled), icons. Advanced: roundness, border, gap, label shadow, combo caption, blur. |
+| **Looks** | Nine ready-made combinations of layout, theme and mouse placement (Clean FPS, Tactical, MMO Desk, Night Rhythm…). Hover to preview, click to use; Undo puts your layout back. The same Looks are offered on first start. |
+| **Theme** | 34 themes as tiles drawn with your layout; hover to preview, star your favourites (they sort first). **Accent**, **Key tint**, **Size** (S/M/L/XL), **See-through**, **Focus** (fades keys that aren't pressed). Advanced: key size, opacity, every colour with a picker (saturation/brightness, hue, opacity, hex, swatches, eyedropper). **Save as theme** keeps the current look as your own. |
+| **Keys** | Key style (glass, pill, 3D), board and its shape (round, pill, cut corners, floating), label position (centre or corner) and case, press effect, font (six bundled), icons. Advanced: roundness, border, gap, label shadow, combo caption, blur. |
 | **Layout** | Start from a template (FPS, MMO, MOBA, WASD, rhythm, arrows, shortcuts). **Edit layout** edits right on the preview: drag keys on a ¼-key snap grid, drag the corner to resize, Shift-click or drag a box to select several, Ctrl+A for all, then align, spread evenly or match sizes. Guide lines show when edges line up. **+ Key**: press keys one after another to add them, Esc to finish. Double-click a key to rename it. Each key can have its own pressed colour. *Press a key…* assigns any key or mouse button. Arrow keys nudge, Delete removes, Ctrl+D duplicates, Esc ends. |
 | **Mouse** | Show, place (left, right or below the keys), shape (*Mouse* or flat *Panel*), side buttons, movement. Advanced: buttons, scroll flash, click counters, movement tuning. |
 | **Motion** | Feel **Smooth / Snappy / Instant**, idle fade (dims the overlay after a few seconds without input). Advanced: fade-in, minimum visible time, release fade, easing, press scale, spring, glow. |
@@ -142,6 +143,9 @@ All settings live in one human-readable file: `%APPDATA%\GlassKeys\config.json` 
 | `cap` | Key style: `glass`, `pill`, `keycap` (3D) |
 | `effect` | Press effect: `glow`, `sink`, `ripple`, `fill`, `flash` |
 | `plate` | Board behind the keys: `none`, `glass`, `frame`, `solid` |
+| `board` | Board shape: `rounded`, `pill`, `chamfered`, `floating` |
+| `labelPos`, `labelCase` | Label `center` or `corner`; case `asis`, `upper` or `lower` |
+| `idleKeys` | Opacity of keys that aren't pressed, 0.1–1 (Focus) |
 | `icons` | Arrow, Enter, Shift and similar keys show icons (default `true`) |
 | `scale`, `opacity` | Whole-overlay scale and opacity |
 | `fill` | Key and mouse-panel fill, 0–1 (1 = as designed, 0 = see-through keys) |
@@ -157,7 +161,7 @@ All settings live in one human-readable file: `%APPDATA%\GlassKeys\config.json` 
 
 Colours are any CSS colour (`#fff`, `rgba(…)`, `transparent`). Shadows, gradients and blur are painted once, so they never affect animation smoothness.
 
-![All 24 themes](docs/themes.png)
+![All 34 themes](docs/themes.png)
 
 ![Colour picker](docs/settings-colours.png)
 

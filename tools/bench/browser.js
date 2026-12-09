@@ -108,8 +108,9 @@ async function runStyle(browser, style, theme, mutate) {
   const rows = [];
   for (const style of ['spring', 'arrow', 'trail']) rows.push(await runStyle(browser, style));
   // every press effect, cap and plate (theme), and the combo caption
-  for (const theme of ['smoke-glass', 'holo', 'frost', 'outline', 'esports', 'neon-glass']) rows.push(await runStyle(browser, 'spring', theme));
+  for (const theme of ['smoke-glass', 'steel', 'frost', 'glacier', 'blueprint', 'outline', 'esports', 'neon-glass']) rows.push(await runStyle(browser, 'spring', theme));
   rows.push(await runStyle(browser, 'spring', 'retro', (p) => { p.layout.caption = true; }));
+  rows.push(await runStyle(browser, 'spring', 'lava', (p) => { p.themeOverrides = { idleKeys: 0.4, board: 'floating' }; p.layout.keys[0].color = '#22e6ff'; }));
   rows.push(await runStyle(browser, 'spring', 'retro', (p) => { p.layout.mouse.buttons.side = true; }));
   await browser.close();
   console.log(uncapped ? 'Browser bench (uncapped frame rate)' : 'Browser bench (vsync, headless Chromium)');

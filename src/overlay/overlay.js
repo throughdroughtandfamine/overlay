@@ -68,7 +68,8 @@
       '--plate': c.plate || c.panel,
       '--plate-border': c.plateBorder || c.idleBorder,
       '--ls': (theme.letterSpacing ?? 0.06) + 'em',
-      '--skirt': Math.max(2, Math.round(u * 0.085)) + 'px'
+      '--skirt': Math.max(2, Math.round(u * 0.085)) + 'px',
+      '--idle-keys': String(theme.idleKeys ?? 1)
     };
   }
 
@@ -139,7 +140,8 @@
     stage.classList.toggle('blur', Boolean(theme.blur));
     const cap = theme.cap || 'glass';
     const effect = theme.effect || 'glow';
-    stage.className = stage.className.replace(/\b(cap|fx|plate)-\S+/g, '').trim() + ` cap-${cap} fx-${effect} plate-${theme.plate || 'none'}`;
+    stage.className = stage.className.replace(/\b(cap|fx|plate|board|lab|case)-\S+/g, '').trim() +
+      ` cap-${cap} fx-${effect} plate-${theme.plate || 'none'} board-${theme.board || 'rounded'} lab-${theme.labelPos || 'center'} case-${theme.labelCase || 'asis'}`;
     stage.textContent = '';
     sinkPx = cap === 'keycap' ? Math.max(2, Math.round(theme.keySize * 0.085)) * 0.85 : effect === 'sink' ? theme.keySize * 0.06 : 0;
 

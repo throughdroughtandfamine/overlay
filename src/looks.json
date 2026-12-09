@@ -1,0 +1,11 @@
+[
+  { "name": "Clean FPS", "layout": "FPS Compact", "theme": "obsidian", "mouse": "right" },
+  { "name": "Tactical", "layout": "WASD + Space", "theme": "steel", "mouse": "right" },
+  { "name": "Arena", "layout": "FPS Compact", "theme": "signal", "mouse": "right" },
+  { "name": "MMO Desk", "layout": "MMO Bar", "theme": "sandstone", "mouse": "right" },
+  { "name": "Lava MOBA", "layout": "MOBA Ring", "theme": "lava", "mouse": "right" },
+  { "name": "Night Rhythm", "layout": "Rhythm 4K", "theme": "velvet", "mouse": "none" },
+  { "name": "Blueprint", "layout": "Arrows + ZXC", "theme": "blueprint", "mouse": "none" },
+  { "name": "Soft Glass", "layout": "Default", "theme": "glacier", "mouse": "right" },
+  { "name": "Cosy", "layout": "WASD Minimal", "theme": "matcha", "mouse": "below" }
+]

@@ -13,6 +13,8 @@ function clone(v) {
 // Normalize and repair cross-field invariants (at least one profile, valid
 // active profile, game rules pointing at existing profiles).
 // Settings removed in later versions, dropped quietly (no warning).
+const RETIRED = { holo: 'velvet', sakura: 'coral-reef', mint: 'glacier', champagne: 'gold-line' };
+
 function migrate(raw) {
   if (!raw || typeof raw !== 'object') return raw;
   raw = Object.assign({}, raw);
@@ -20,6 +22,7 @@ function migrate(raw) {
   for (const p of Object.values(raw.profiles || {})) {
     const m = p && p.layout && p.layout.mouse;
     if (m && m.shape === 'ergo') m.shape = 'mouse'; // ergo mouse, removed in 0.8
+    if (p && RETIRED[p.theme]) p.theme = RETIRED[p.theme]; // themes replaced in 0.10
   }
   return raw;
 }
