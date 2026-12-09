@@ -10,7 +10,7 @@
 
   let S = null; // last state from the main process
   let cfg = null; // working copy of the config
-  let tab = 'setup';
+  let tab = 'customise';
   let saveTimer = null;
   let dragging = false;
   let sel = null; // { kind: 'key', i } | { kind: 'mouse' } | { kind: 'multi' } (keys in picked)
@@ -38,12 +38,17 @@
     return e;
   }
 
-  function toast(msg) {
+  // undoable: the toast carries an Undo button (instead of asking "are you sure?").
+  function toast(msg, undoable) {
     const t = $('#toast');
     t.textContent = msg;
+    if (undoable) t.append(h('button', { text: 'Undo', onclick: () => {
+      t.hidden = true;
+      undoRedo(undo, redo);
+    } }));
     t.hidden = false;
     clearTimeout(toast.timer);
-    toast.timer = setTimeout(() => (t.hidden = true), 2600);
+    toast.timer = setTimeout(() => (t.hidden = true), undoable ? 5000 : 2600);
   }
 
   $('#dlgCancel').onclick = () => $('#dlg').close('cancel');
@@ -61,7 +66,8 @@
     });
   }
 
-  // Layout undo: snapshots taken before an edit; quick successive edits (typing) share one.
+  // Undo: snapshots of the whole profile taken before an edit; quick successive edits
+  // (typing, dragging a slider) share one.
   let undo = [];
   let redo = [];
   let lastSnap = 0;
@@ -69,31 +75,37 @@
     const now = Date.now();
     if (!force && now - lastSnap < 700) return;
     lastSnap = now;
-    const s = JSON.stringify(prof().layout);
+    const s = JSON.stringify(prof());
     if (undo[undo.length - 1] !== s) undo.push(s);
     if (undo.length > 100) undo.shift();
     redo = [];
     refreshUndo();
   }
   function refreshUndo() {
-    const u = $('#undoBtn');
-    const r = $('#redoBtn');
-    if (u) u.disabled = !undo.length;
-    if (r) r.disabled = !redo.length;
+    $('#undoBtn').disabled = !undo.length;
+    $('#redoBtn').disabled = !redo.length;
   }
   function undoRedo(from, to) {
     if (!from.length) return;
-    const cur = prof().layout;
-    to.push(JSON.stringify(cur));
+    to.push(JSON.stringify(prof()));
     const next = JSON.parse(from.pop());
-    // Undo restores keys and the panel's place; movement/button settings (Mouse tab) stay.
-    const mouse = Object.assign({}, cur.mouse, { show: next.mouse.show, x: next.mouse.x, y: next.mouse.y, w: next.mouse.w, h: next.mouse.h });
-    sel = null;
-    edit(() => (prof().layout = { keys: next.keys, mouse }), { now: true, rerender: true, noUndo: true });
+    pick([]);
+    edit(() => sync(prof(), next), { now: true, rerender: true, noUndo: true });
+    refreshUndo();
+    dip();
   }
+  document.addEventListener('keydown', (e) => {
+    if (tab !== 'customise' || !(e.ctrlKey || e.metaKey) || /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
+    const k = e.key.toLowerCase();
+    if (k !== 'z' && k !== 'y') return;
+    e.preventDefault();
+    if (k === 'y' || e.shiftKey) undoRedo(redo, undo);
+    else undoRedo(undo, redo);
+    if (ui.editing) pv.layer.focus({ preventScroll: true });
+  });
 
   function edit(fn, opts = {}) {
-    if (tab === 'layout' && !opts.noUndo) snapshot(false);
+    if (tab === 'customise' && !opts.noUndo) snapshot(false);
     fn();
     clearTimeout(saveTimer);
     saveTimer = setTimeout(flush, opts.now ? 0 : 160);
@@ -142,7 +154,11 @@
     const json = JSON.stringify(st.config);
     const changed = json !== lastJson;
     const profileSwitched = st.config.activeProfile !== cfg.activeProfile;
-    if (profileSwitched) undo = redo = [];
+    if (profileSwitched) {
+      undo = [];
+      redo = [];
+      refreshUndo();
+    }
     lastJson = json;
     sync(cfg, st.config);
     const typing = document.activeElement && main.contains(document.activeElement) && /INPUT|SELECT/.test(document.activeElement.tagName);
@@ -171,7 +187,6 @@
       text = 'Ready · no OBS source connected';
       color = 'var(--muted)';
     }
-    if (st.game) text += ` · game profile: ${st.game}`;
     if (st.configError) {
       text = st.configError;
       color = 'var(--danger)';
@@ -230,8 +245,39 @@
   }
   for (const b of document.querySelectorAll('.side > button')) b.onclick = () => go(b.dataset.tab);
 
+  // Hover-only tips, a few words each.
+  const TIPS = {
+    'See-through': 'How much of the game shows through the keys',
+    Gap: 'Space between keys',
+    Roundness: 'Corner radius',
+    Border: 'Edge thickness',
+    Opacity: 'Whole overlay',
+    'Key size': 'One key, in pixels',
+    'Label size': 'Text size on the keys',
+    'Press effect': 'What a press looks like',
+    Icons: 'Arrows, Enter, Shift as symbols',
+    'Combo caption': 'Held keys spelled out below',
+    'Background blur': 'Blurs what is behind the overlay',
+    'Side buttons': 'Back and forward',
+    'Click counters': 'Clicks per button',
+    'Scroll flash': 'Arrows light up when scrolling',
+    Sensitivity: 'How far the dot moves',
+    Curve: 'Small moves count more',
+    'Smoothing (ms)': 'Averages jittery input',
+    Snappiness: 'How fast the dot follows',
+    Settling: 'How fast it calms down',
+    Bounce: 'Overshoot before settling',
+    'Fade after (s)': 'Dim the overlay when idle; 0 = never',
+    'Faded opacity': 'How dim when idle',
+    'Fade in (ms)': 'Press fade-in',
+    'Min visible (ms)': 'Shortest a tap stays lit',
+    'Release fade (ms)': 'Fade-out after release',
+    'Press scale': 'Key shrink on press'
+  };
+
   function row(label, ...ctrl) {
-    return h('div', { class: 'row' }, h('label', { text: label }), ...ctrl);
+    const tip = TIPS[label];
+    return h('div', { class: 'row', title: tip, 'data-k': (label + ' ' + (tip || '')).toLowerCase() }, h('label', { text: label }), ...ctrl);
   }
 
   function slider(label, get, set, min, max, step) {
@@ -295,7 +341,7 @@
       show(v);
       edit(() => set(v));
     }) }, fill);
-    return h('div', { class: 'crow' }, sw, h('span', { class: 'clabel', text: label }), val);
+    return h('div', { class: 'crow', 'data-k': (label + ' colour color').toLowerCase() }, sw, h('span', { class: 'clabel', text: label }), val);
   }
 
   // One pick recolours the pressed state, glow, scroll arrows and movement indicator.
@@ -329,84 +375,235 @@
         p.themeOverrides.colors = Object.assign({}, p.themeOverrides.colors, accentColors(v));
       });
     }) });
-    return h('div', { class: 'row' }, h('label', { text: 'Accent' }), h('div', { class: 'dots' }, dots, custom));
+    return h('div', { class: 'row dotrow', 'data-k': 'accent colour color pressed', title: 'Pressed keys, glow and the movement dot' }, h('label', { text: 'Accent' }), h('div', { class: 'dots' }, dots, custom));
   }
 
   function card(title, ...kids) {
     return h('div', { class: 'card' }, title ? h('h3', { text: title }) : null, ...kids);
   }
 
-  // Live preview docked under every tab: the real overlay page, responding to
-  // real input. Built once so switching tabs never reloads it.
-  const PREVIEW_MAX_H = 170;
-  const pv = { root: $('#preview'), frame: $('#previewFrame'), holder: $('#previewHolder'), note: $('#previewNote') };
-  window.addEventListener('resize', () => updatePreview());
+  // ---- Preview stage: the real overlay page, scaled to fit, with a layer on top
+  // for click-to-jump and layout editing. Built once so it never reloads.
+  const pv = { root: $('#preview'), frame: $('#previewFrame'), holder: $('#previewHolder'), note: $('#previewNote'), layer: $('#editLayer') };
+  const store = {
+    get: (k, d) => { try { const v = localStorage.getItem('gk.' + k); return v === null ? d : JSON.parse(v); } catch (err) { return d; } },
+    set: (k, v) => { try { localStorage.setItem('gk.' + k, JSON.stringify(v)); return true; } catch (err) { return false; } }
+  };
+  const ui = {
+    zoom: 'fit',
+    editing: false,
+    section: 'theme',
+    query: '',
+    mode: store.get('mode', 'simple'),
+    backdrop: store.get('backdrop', 'bright'),
+    favs: new Set(store.get('favs', []))
+  };
+  let geo = null; // preview scale and grid, in stage px
+  new ResizeObserver(() => updatePreview()).observe(pv.root);
+
+  const post = (msg) => pv.frame.contentWindow && pv.frame.contentWindow.postMessage(msg, '*');
+  const showLook = (theme, profile) => post({ gk: 'look', theme, profile });
+  const clearLook = () => post({ gk: 'look', clear: true });
+  // a short dip while the preview swaps to a new look
+  const dip = () => pv.holder.animate([{ opacity: 1 }, { opacity: 0.25 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' });
+
+  function themeFor(id, overrides) {
+    const base = S.themes[id] || S.themes[S.defaultTheme];
+    const o = overrides || {};
+    return Object.assign({}, base, o, { colors: Object.assign({}, base.colors, o.colors || {}) });
+  }
+  function resolvedTheme() {
+    const p = prof();
+    return themeFor(p.theme, p.themeOverrides);
+  }
+
+  // The settings app takes the overlay's accent (kept light enough to read on dark glass).
+  function paintAccent() {
+    const c = GKPicker.parse(resolvedTheme().colors.pressed);
+    if (!c) return;
+    let lum = (0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b) / 255;
+    if (lum < 0.3) {
+      for (const k of ['r', 'g', 'b']) c[k] += (255 - c[k]) * 0.45;
+      lum = (0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b) / 255;
+    }
+    document.documentElement.style.setProperty('--accent', GKPicker.hex(c));
+    document.documentElement.style.setProperty('--on-accent', lum > 0.55 ? '#0b0d12' : '#ffffff');
+  }
 
   function updatePreview() {
     if (!S || !cfg) return;
     const url = S.urls.local + '?role=preview';
     if (pv.frame.getAttribute('src') !== url) pv.frame.setAttribute('src', url);
-    const size = GKLayout.outerSize(prof().layout, resolvedTheme());
-    const k = Math.min(1, (pv.root.clientWidth - 24) / size.width, PREVIEW_MAX_H / size.height);
-    pv.frame.style.width = size.width + 'px';
-    pv.frame.style.height = size.height + 'px';
-    pv.frame.style.transform = `scale(${k})`;
-    pv.holder.style.height = Math.ceil(size.height * k) + 'px';
-    pv.note.textContent = !S.status.listening ? 'Server not running' : S.hidden ? 'Hidden' : 'Preview';
+    pv.note.textContent = !S.status.listening ? 'Server not running' : S.hidden ? 'Hidden (hotkey)' : '';
+    paintAccent();
+    if (!document.body.classList.contains('cz')) return;
+    const t = resolvedTheme();
+    const size = GKLayout.outerSize(prof().layout, t);
+    const W = pv.root.clientWidth;
+    const H = pv.root.clientHeight;
+    const top = 70; // below the toolbar
+    const fit = Math.min(3, (W - 64) / size.width, (H - top - 44) / size.height);
+    const k = ui.zoom === 'fit' ? Math.max(0.2, fit) : 1;
+    const x = Math.round(Math.max(16, (W - size.width * k) / 2));
+    const y = Math.round(Math.max(top, top + (H - top - 20 - size.height * k) / 2));
+    Object.assign(pv.frame.style, { width: size.width + 'px', height: size.height + 'px', transform: `scale(${k})` });
+    Object.assign(pv.holder.style, { left: x + 'px', top: y + 'px', width: Math.ceil(size.width * k) + 'px', height: Math.ceil(size.height * k) + 'px' });
+    // the overlay draws at theme.scale (see sized() in overlay.js); mirror its grid
+    const s = t.scale || 1;
+    const u = t.keySize * s;
+    const g = t.gap * s;
+    const inset = GKLayout.plateInset(Object.assign({}, t, { keySize: u, gap: g }));
+    geo = { k, s, u, g, t, EU: u * k, EG: g * k, PADE: (GKLayout.PAD * s + inset) * k };
+    Object.assign(pv.layer.style, { left: x + 'px', top: y + 'px', width: Math.max(0, W - x) + 'px', height: Math.max(0, H - y) + 'px' });
+    if (!dragging) renderLayer();
   }
 
-  function resolvedTheme() {
-    const p = prof();
-    const base = S.themes[p.theme] || S.themes[S.defaultTheme];
-    const o = p.themeOverrides || {};
-    return Object.assign({}, base, o, { colors: Object.assign({}, base.colors, o.colors || {}) });
+  // Not editing: hover outlines; a click opens the settings for that part.
+  function renderLayer() {
+    const L = pv.layer;
+    L.textContent = '';
+    L.className = 'layer' + (ui.editing ? ' editing' : '');
+    L.onpointerdown = L.onkeydown = L.ondblclick = null;
+    L.style.backgroundImage = '';
+    if (!geo || !document.body.classList.contains('cz')) return;
+    const lay = prof().layout;
+    if (ui.editing) return renderEditor(L, lay);
+    const b = GKLayout.build(lay, Object.assign({}, geo.t, { keySize: geo.u, gap: geo.g }));
+    const off = GKLayout.PAD * geo.s;
+    const box = (r, cls, title, onclick) => {
+      const e = h('div', { class: 'hit ' + cls, title, onclick });
+      Object.assign(e.style, { left: (off + r.x) * geo.k + 'px', top: (off + r.y) * geo.k + 'px', width: r.w * geo.k + 'px', height: r.h * geo.k + 'px' });
+      L.append(e);
+    };
+    if (b.plate) box(b.plate, 'board', 'Board', () => openSection('keys'));
+    if (b.panel) box(b.panel, 'mouse', 'Mouse', () => openSection('mouse'));
+    let n = 0;
+    for (const it of b.items) {
+      if (it.kind !== 'key') continue;
+      const i = n++;
+      box(it, 'key', it.label || it.codes.join(' '), () => {
+        pick([i]);
+        openSection('layout');
+      });
+    }
   }
+
+  // Toolbar over the stage: backdrop, undo/redo, compare, zoom, edit layout.
+  const BACKDROPS = [['bright', 'Bright game'], ['dark', 'Dark game'], ['light', 'Light'], ['clear', 'Transparent']];
+  function setBackdrop(id) {
+    if (id === 'image' && !store.get('bdImage', '')) id = 'bright';
+    ui.backdrop = id;
+    store.set('backdrop', id);
+    const img = store.get('bdImage', '');
+    document.documentElement.style.setProperty('--bd-img', img ? `url("${img}")` : 'none');
+    pv.root.className = 'stage bd-' + id;
+    const bar = $('#backdrops');
+    bar.textContent = '';
+    for (const [b, name] of BACKDROPS.concat(img ? [['image', 'Your screenshot']] : [])) {
+      bar.append(h('button', { class: `bd b-${b}` + (b === id ? ' sel' : ''), title: name, 'aria-label': name, onclick: () => setBackdrop(b) }));
+    }
+    bar.append(h('button', { class: 'bd add', text: '+', title: 'Use a screenshot', 'aria-label': 'Use a screenshot', onclick: () => $('#bdFile').click() }));
+    if (cfg && tab === 'customise' && ui.section === 'theme') fillPanel();
+  }
+  // A screenshot stays on this PC: scaled down and kept in the settings window's storage.
+  $('#bdFile').onchange = (e) => {
+    const f = e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, 1600 / img.width);
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * k);
+      c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(img.src);
+      if (!store.set('bdImage', c.toDataURL('image/jpeg', 0.85))) return toast('That image is too large');
+      setBackdrop('image');
+    };
+    img.onerror = () => toast('Not an image');
+    img.src = URL.createObjectURL(f);
+  };
+
+  function setZoom(z) {
+    ui.zoom = z;
+    const old = $('#zoomSeg');
+    const next = seg([['fit', 'Fit'], ['100', '100%']], z, setZoom);
+    next.id = 'zoomSeg';
+    old.replaceWith(next);
+    updatePreview();
+  }
+
+  function setEditing(on) {
+    ui.editing = on;
+    $('#editBtn').classList.toggle('on', on);
+    $('#editBtn').textContent = on ? 'Done' : 'Edit layout';
+    if (on) ui.section = 'layout';
+    else pick([]);
+    render();
+    if (on) pv.layer.focus({ preventScroll: true });
+  }
+
+  (function stageBar() {
+    const cmp = $('#compareBtn');
+    const on = () => showLook(themeFor(prof().theme, {}), null);
+    cmp.onpointerdown = (e) => {
+      cmp.setPointerCapture(e.pointerId);
+      on();
+    };
+    cmp.onpointerup = cmp.onlostpointercapture = clearLook;
+    cmp.onkeydown = (e) => (e.key === ' ' || e.key === 'Enter') && !e.repeat && on();
+    cmp.onkeyup = clearLook;
+    $('#editBtn').onclick = () => setEditing(!ui.editing);
+    $('#undoBtn').onclick = () => undoRedo(undo, redo);
+    $('#redoBtn').onclick = () => undoRedo(redo, undo);
+    $('#drawerBtn').onclick = () => document.body.classList.toggle('drawer');
+    // narrow window: touching the stage puts the drawer away
+    pv.root.addEventListener('pointerdown', (e) => !e.target.closest('#drawerBtn') && document.body.classList.remove('drawer'), true);
+    setZoom(ui.zoom);
+    setBackdrop(ui.backdrop);
+  })();
 
   function render() {
-    main.textContent = '';
     if (!cfg) return;
-    if (cfg.welcome) return renderWelcome();
-    ({ setup: renderSetup, look: renderLook, layout: renderLayout, mouse: renderMouse, animation: renderAnimation, games: renderGames, advanced: renderAdvanced })[tab]();
+    const cz = tab === 'customise' && !cfg.welcome;
+    document.body.classList.toggle('cz', cz);
+    if (!cz) {
+      main.textContent = '';
+      if (cfg.welcome) return renderWelcome();
+      return ({ setup: renderSetup, advanced: renderAdvanced })[tab]();
+    }
+    renderPanel();
+    updatePreview();
   }
 
-  const EU = 46;
-  const EG = 6;
-  const PADE = 16;
-  const pos = (v) => PADE + v * (EU + EG);
-  const span = (v) => v * EU + Math.max(0, v - 1) * EG;
   const SNAP = 0.25;
   const snapTo = (v) => Math.round(v / SNAP) * SNAP;
+  const pos = (v) => geo.PADE + v * (geo.EU + geo.EG);
+  const span = (v) => v * geo.EU + Math.max(0, v - 1) * geo.EG;
 
-  function renderLayout() {
-    const L = prof().layout;
+  // Editing: dashed boxes exactly over the keys of the preview, on a ¼-key grid.
+  function renderEditor(editor, L) {
     if (pickedKeys().some((i) => !L.keys[i])) pick([]);
     const chosen = new Set(pickedKeys());
-    const editor = h('div', { class: 'editor', tabIndex: 0 });
-    editor.style.backgroundSize = `${(EU + EG) * SNAP}px ${(EU + EG) * SNAP}px`;
-    editor.style.backgroundPosition = `${PADE}px ${PADE}px`;
-    let maxX = 8, maxY = 4;
-    const els = [];
+    editor.tabIndex = 0;
+    const step = (geo.EU + geo.EG) * SNAP;
+    editor.style.backgroundImage = 'linear-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.08) 1px, transparent 1px)';
+    editor.style.backgroundSize = `${step}px ${step}px`;
+    editor.style.backgroundPosition = `${geo.PADE}px ${geo.PADE}px`;
     L.keys.forEach((k, i) => {
-      const e = h('div', { class: 'ek' + (k.combo ? ' combo' : '') + (chosen.has(i) ? ' sel' : ''), text: k.label || '?' }, h('div', { class: 'h' }));
+      const e = h('div', { class: 'ek' + (k.combo ? ' combo' : '') + (chosen.has(i) ? ' sel' : ''), title: k.label }, h('div', { class: 'h' }));
       place(e, k);
       e.dataset.i = i;
-      els.push(e);
       editor.append(e);
-      maxX = Math.max(maxX, k.x + k.w + 1);
-      maxY = Math.max(maxY, k.y + k.h + 1);
     });
     if (L.mouse.show) {
       const m = L.mouse;
-      const e = h('div', { class: 'ek mouse' + (m.shape === 'panel' ? '' : ' shaped') + (sel && sel.kind === 'mouse' ? ' sel' : ''), text: 'MOUSE' }, h('div', { class: 'h' }));
+      const e = h('div', { class: 'ek mouse' + (m.shape === 'panel' ? '' : ' shaped') + (sel && sel.kind === 'mouse' ? ' sel' : ''), title: 'Mouse' }, h('div', { class: 'h' }));
       place(e, m);
       e.dataset.mouse = '1';
       editor.append(e);
-      maxX = Math.max(maxX, m.x + m.w + 1);
-      maxY = Math.max(maxY, m.y + m.h + 1);
     }
-    editor.style.height = pos(maxY) + PADE + 'px';
-    const inner = h('div', { style: `position:absolute;left:0;top:0;width:${pos(maxX)}px;height:1px` });
-    editor.append(inner);
     editor.onpointerdown = (e) => startDrag(e, editor);
     editor.onkeydown = (e) => editorKeys(e);
     editor.ondblclick = () => {
@@ -416,29 +613,34 @@
         lbl.select();
       }
     };
+  }
 
-    const templates = [['', 'Start from…'], ['default', 'Default (TAB QWER…)']].concat(S.templates.map((t, i) => [String(i), t.name]));
-    const tpl = h('select', {}, templates.map(([v, t]) => h('option', { value: v, text: t })));
-    tpl.onchange = () => {
-      const v = tpl.value;
-      tpl.value = '';
-      if (!v || !confirm('Replace this layout? You can undo it.')) return;
-      snapshot(true);
-      edit(() => (prof().layout = clone(v === 'default' ? S.defaultLayout : S.templates[+v].layout)), { now: true, rerender: true, noUndo: true });
-    };
-    const toolbar = h('div', { class: 'toolbar' },
-      h('button', { class: 'primary', text: '+ Key', onclick: addKey }),
-      h('button', { text: '+ Combo', onclick: addCombo }),
-      h('button', { text: 'Duplicate', disabled: !chosen.size, onclick: duplicateKey }),
-      h('button', { text: 'Delete', disabled: !chosen.size, onclick: deleteKey }),
-      h('span', { class: 'sp' }),
-      h('button', { id: 'undoBtn', class: 'ghost', text: '↶ Undo', title: 'Ctrl+Z', disabled: !undo.length, onclick: () => undoRedo(undo, redo) }),
-      h('button', { id: 'redoBtn', class: 'ghost', text: '↷ Redo', title: 'Ctrl+Y', disabled: !redo.length, onclick: () => undoRedo(redo, undo) }),
-      tpl);
+  function useTemplate(v) {
+    if (!v) return;
+    const tpl = v === 'default' ? { name: 'Default', layout: S.defaultLayout } : S.templates[+v];
+    snapshot(true);
+    pick([]);
+    edit(() => (prof().layout = clone(tpl.layout)), { now: true, rerender: true, noUndo: true });
+    dip();
+    toast(`Layout: ${tpl.name}`, true);
+  }
 
-    main.append(h('div', { class: 'editor-wrap' },
-      h('div', {}, toolbar, editor),
-      inspector()));
+  function secLayout() {
+    const templates = [['', 'Start from…'], ['default', 'Default']].concat(S.templates.map((t, i) => [String(i), t.name]));
+    const tpl = h('select', { class: 'grow', 'aria-label': 'Start from a layout' }, templates.map(([v, t]) => h('option', { value: v, text: t })));
+    tpl.onchange = () => useTemplate(tpl.value);
+    const chosen = pickedKeys();
+    return [
+      card('Layout',
+        h('div', { class: 'row', 'data-k': 'edit layout move resize keys' },
+          h('button', { class: ui.editing ? 'on grow' : 'primary grow', text: ui.editing ? 'Done editing' : 'Edit layout', onclick: () => setEditing(!ui.editing) })),
+        h('div', { class: 'row', 'data-k': 'start from template layout' }, tpl),
+        ui.editing ? h('div', { class: 'btns', 'data-k': 'add key combo duplicate delete' },
+          h('button', { text: '+ Key', onclick: addKey }),
+          h('button', { text: '+ Combo', onclick: addCombo }),
+          h('button', { text: 'Duplicate', disabled: !chosen.length, onclick: duplicateKey })) : null),
+      inspector()
+    ];
   }
 
   function place(e, k) {
@@ -478,8 +680,8 @@
     el.setPointerCapture(e.pointerId);
     dragging = true;
     el.onpointermove = (ev) => {
-      const du = (ev.clientX - start.x) / (EU + EG);
-      const dv = (ev.clientY - start.y) / (EU + EG);
+      const du = (ev.clientX - start.x) / (geo.EU + geo.EG);
+      const dv = (ev.clientY - start.y) / (geo.EU + geo.EG);
       if (!moved && Math.abs(ev.clientX - start.x) + Math.abs(ev.clientY - start.y) < 3) return;
       if (!moved) snapshot(true); // the layout as it was before this drag
       moved = true;
@@ -509,8 +711,7 @@
       dragging = false;
       if (moved) edit(() => {}, { now: true, noUndo: true });
       render();
-      const ed = $('.editor');
-      if (ed) ed.focus({ preventScroll: true });
+      pv.layer.focus({ preventScroll: true });
     };
   }
 
@@ -527,7 +728,7 @@
       for (const v of [o.y, o.y + o.h / 2, o.y + o.h]) if (ey.some((e) => near(e, v))) ys.add(v);
     }
     // drawn in the middle of the gap, so it reads for left and right edges alike
-    const at = (v) => PADE + v * (EU + EG) - EG / 2;
+    const at = (v) => geo.PADE + v * (geo.EU + geo.EG) - geo.EG / 2;
     for (const x of xs) editor.append(h('div', { class: 'guide v', style: `left:${at(x)}px` }));
     for (const y of ys) editor.append(h('div', { class: 'guide h', style: `top:${at(y)}px` }));
   }
@@ -560,33 +761,26 @@
       else if (!sel) return;
       else pick([]);
       render();
-      const ed = $('.editor');
-      if (ed) ed.focus({ preventScroll: true });
+      pv.layer.focus({ preventScroll: true });
     };
   }
 
   function editorKeys(e) {
     if (/INPUT|SELECT/.test(document.activeElement.tagName)) return;
     const ctrl = e.ctrlKey || e.metaKey;
-    if (ctrl && (e.key === 'z' || e.key === 'Z' || e.key === 'y')) {
-      e.preventDefault();
-      if (e.key === 'y' || e.shiftKey) undoRedo(redo, undo);
-      else undoRedo(undo, redo);
-      $('.editor').focus({ preventScroll: true }); // the redraw replaced the focused editor
-      return;
-    }
     const L = prof().layout;
     if (ctrl && (e.key === 'a' || e.key === 'A')) {
       e.preventDefault();
       pick(L.keys.map((k, i) => i));
       render();
-      $('.editor').focus({ preventScroll: true });
+      pv.layer.focus({ preventScroll: true });
       return;
     }
-    if (e.key === 'Escape' && sel) {
+    if (e.key === 'Escape') {
+      if (!sel) return setEditing(false);
       pick([]);
       render();
-      $('.editor').focus({ preventScroll: true });
+      pv.layer.focus({ preventScroll: true });
       return;
     }
     if (!sel) return;
@@ -604,7 +798,7 @@
           o.y += dy;
         }
       }, { rerender: true });
-      $('.editor').focus({ preventScroll: true });
+      pv.layer.focus({ preventScroll: true });
     } else if ((e.key === 'Delete' || e.key === 'Backspace') && sel.kind !== 'mouse') {
       deleteKey();
     } else if (e.key === 'd' && (e.ctrlKey || e.metaKey) && sel.kind !== 'mouse') {
@@ -662,18 +856,17 @@
 
   function deleteKey() {
     const gone = pickedKeys().sort((a, b) => b - a);
+    if (!gone.length) return;
     edit(() => {
       for (const i of gone) prof().layout.keys.splice(i, 1);
       pick([]);
     }, { now: true, rerender: true });
+    toast(gone.length > 1 ? `${gone.length} keys deleted` : 'Key deleted', true);
   }
 
   function inspector() {
     const L = prof().layout;
-    if (!sel) {
-      return card('Layout',
-        toggle('Mouse', () => L.mouse.show, (v) => (L.mouse.show = v), { rerender: true }));
-    }
+    if (!sel) return null;
     if (sel.kind === 'multi') {
       const keys = pickedKeys().map((i) => L.keys[i]);
       const act = (fn) => edit(fn, { now: true, rerender: true });
@@ -739,41 +932,72 @@
     return h('div', { class: 'grid4' }, f('x', 0), f('y', 0), f('w', 0.25), f('h', 0.25));
   }
 
-  // Theme tile: three mini keys (one pressed) in the theme's own key style, font and board.
+  // Theme tile: your own layout drawn small in the theme's colours, one key pressed.
   function themeTile(id, th, selected, onPick) {
     const c = th.colors;
-    const r = th.cap === 'pill' ? '999px' : Math.round(((th.radius ?? 10) * 34) / (th.keySize || 56)) + 'px';
-    const skirt = th.cap === 'keycap';
-    const key = (label, pressed) => h('span', {
-      class: 'mk',
-      text: label,
-      style: `border-radius:${r};font-family:${th.font};font-weight:${th.fontWeight || 700};` + (pressed
-        ? `background:${c.pressed};color:${c.pressedText};border-color:${c.pressedBorder};` + (skirt ? `box-shadow:0 1px 0 ${c.pressedBorder}` : th.effect === 'glow' ? `box-shadow:0 0 14px ${c.glow}` : '')
-        : `background:${c.idle};color:${c.idleText};border-color:${c.idleBorder};text-shadow:${th.textShadow || 'none'}` + (skirt ? `;box-shadow:0 3px 0 ${c.idleBorder}` : ''))
-    });
-    const plate = th.plate && th.plate !== 'none' ? th.plate : '';
-    const board = h('span', { class: 'board' + (plate ? ' ' + plate : '') }, key('W', false), key('A', true), key('D', false));
-    if (plate) board.style.cssText = `--pl:${c.plate || 'rgba(20,24,32,0.5)'};--plb:${c.plateBorder || c.idleBorder}`;
-    return h('button', { class: 'tile' + (selected ? ' sel' : ''), onclick: onPick, title: th.name || id },
-      h('div', { class: 'mini scene' }, board),
-      h('span', { class: 'tname', text: th.name || id }));
+    const unit = 40;
+    const b = GKLayout.build(prof().layout, Object.assign({}, th, { keySize: unit, gap: (th.gap / th.keySize) * unit }));
+    const k = Math.min(128 / b.width, 58 / b.height);
+    const px = (v) => (v * k).toFixed(1) + 'px';
+    const r = th.cap === 'pill' ? '999px' : px(((th.radius ?? 10) / th.keySize) * unit);
+    const prev = h('div', { class: 'tprev', style: `width:${px(b.width)};height:${px(b.height)}` });
+    const add = (o, style) => {
+      const e = h('i');
+      e.style.cssText = `left:${px(o.x)};top:${px(o.y)};width:${px(o.w)};height:${px(o.h)};` + style;
+      prev.append(e);
+    };
+    if (b.plate) add(b.plate, `border-radius:${px(b.plate.r)};background:${th.plate === 'frame' ? 'transparent' : c.plate || 'rgba(20,24,32,.5)'};border-color:${c.plateBorder || c.idleBorder}`);
+    if (b.panel) add(b.panel, `border-radius:${b.panel.radius.includes('/') ? '46% 46% 42% 42% / 34% 34% 40% 40%' : px(8)};background:${c.panel};border-color:${c.idleBorder}`);
+    let first = true;
+    for (const it of b.items) {
+      if (it.kind !== 'key' && it.kind !== 'mbtn') continue;
+      const on = first && it.kind === 'key';
+      if (it.kind === 'key') first = false;
+      add(it, `border-radius:${it.kind === 'key' ? r : px(3)};background:${on ? c.pressed : c.idle};border-color:${on ? c.pressedBorder : c.idleBorder}` +
+        (th.cap === 'keycap' && !on ? `;box-shadow:0 ${px(2.5)} 0 ${c.idleBorder}` : ''));
+    }
+    const fav = ui.favs.has(id);
+    const star = h('span', { class: 'star' + (fav ? ' on' : ''), role: 'button', title: fav ? 'Unpin' : 'Pin to the top', text: '★', onclick: (e) => {
+      e.stopPropagation();
+      fav ? ui.favs.delete(id) : ui.favs.add(id);
+      store.set('favs', [...ui.favs]);
+      fillPanel();
+    } });
+    const tile = h('button', { class: 'tile' + (selected ? ' sel' : ''), onclick: onPick, title: th.name || id },
+      h('div', { class: 'mini tm bd-' + ui.backdrop }, prev), h('span', { class: 'tname', text: th.name || id }), star);
+    // hover: the big preview shows this theme until the pointer leaves
+    tile.onmouseenter = () => showLook(themeFor(id, keptOverrides()), null);
+    tile.onmouseleave = clearLook;
+    return tile;
+  }
+
+  // Picking a theme keeps the see-through level and size; the rest of the old theme's tweaks go.
+  function keptOverrides() {
+    const o = prof().themeOverrides || {};
+    const kept = {};
+    for (const k of ['fill', 'scale']) if (o[k] !== undefined) kept[k] = o[k];
+    return kept;
   }
 
   function themeGallery(compact) {
     const p = prof();
     const current = S.themes[p.theme] ? p.theme : S.defaultTheme;
-    const entries = Object.entries(S.themes).sort(([a], [b]) => (b === S.defaultTheme) - (a === S.defaultTheme));
-    return h('div', { class: 'gallery' + (compact ? ' compact' : '') }, entries.map(([id, th]) => themeTile(id, th, id === current, () => edit(() => {
-      p.theme = id;
-      // keep the see-through level the user chose; drop the rest of the old theme's tweaks
-      p.themeOverrides = p.themeOverrides && p.themeOverrides.fill !== undefined ? { fill: p.themeOverrides.fill } : {};
-    }, { now: true, rerender: true }))));
+    const rank = (id) => (ui.favs.has(id) ? 0 : id === S.defaultTheme ? 1 : 2);
+    const entries = Object.entries(S.themes).sort(([a, x], [b, y]) => rank(a) - rank(b) || String(x.name || a).localeCompare(String(y.name || b)));
+    return h('div', { class: 'gallery' + (compact ? ' compact' : ''), 'data-k': 'theme themes look favourite' }, entries.map(([id, th]) => themeTile(id, th, id === current, () => {
+      if (id === current) return;
+      edit(() => {
+        p.theme = id;
+        p.themeOverrides = keptOverrides();
+      }, { now: true, rerender: true });
+      dip();
+    })));
   }
 
   function seeThrough() {
     const p = prof();
     const t = resolvedTheme();
-    return slider('See-through %', () => Math.round((1 - (t.fill ?? 1)) * 100), (v) => {
+    return slider('See-through', () => Math.round((1 - (t.fill ?? 1)) * 100), (v) => {
       p.themeOverrides = Object.assign({}, p.themeOverrides, { fill: (100 - v) / 100 });
     }, 0, 100, 5);
   }
@@ -810,85 +1034,134 @@
     }
   }
 
-  function renderLook() {
-    const p = prof();
-    const t = resolvedTheme();
-    const o = () => (p.themeOverrides = p.themeOverrides || {});
-    const setO = (k) => (v) => (o()[k] = v);
-    const setC = (k) => (v) => {
-      o().colors = Object.assign({}, o().colors, { [k]: v });
-    };
-    main.append(h('div', { class: 'stack' },
-      card('Theme', themeGallery(), seeThrough(),
-        h('div', { class: 'row end' }, h('button', { class: 'ghost', text: 'Save as theme…', onclick: saveAsTheme }))),
-      card('Colours',
-        accentRow(p),
-        h('div', { class: 'cgrid' },
-          colorRow('Key', () => t.colors.idle, setC('idle')),
-          colorRow('Pressed', () => t.colors.pressed, setC('pressed')),
-          colorRow('Key border', () => t.colors.idleBorder, setC('idleBorder')),
-          colorRow('Pressed border', () => t.colors.pressedBorder, setC('pressedBorder')),
-          colorRow('Text', () => t.colors.idleText, setC('idleText')),
-          colorRow('Pressed text', () => t.colors.pressedText, setC('pressedText')),
-          colorRow('Mouse body', () => t.colors.panel, setC('panel')),
-          colorRow('Glow', () => t.colors.glow, setC('glow')),
-          colorRow('Movement ring', () => t.colors.ring, setC('ring')),
-          colorRow('Indicator', () => t.colors.indicator, setC('indicator'))),
-        h('div', { class: 'row end' },
-          h('button', { class: 'ghost', text: 'Reset colours', onclick: () => edit(() => delete o().colors, { now: true, rerender: true }) }),
-          h('button', { class: 'ghost', text: 'Reset all', onclick: () => edit(() => (p.themeOverrides = {}), { now: true, rerender: true }) }))),
-      card('Style',
-        h('div', { class: 'row' }, h('label', { text: 'Keys' }), seg([['glass', 'Glass'], ['pill', 'Pill'], ['keycap', '3D']], t.cap || 'glass', (v) => edit(() => setO('cap')(v), { now: true, rerender: true }))),
-        h('div', { class: 'row' }, h('label', { text: 'Board' }), seg([['none', 'None'], ['glass', 'Glass'], ['frame', 'Frame'], ['solid', 'Solid']], t.plate || 'none', (v) => edit(() => setO('plate')(v), { now: true, rerender: true }))),
-        select('Press effect', [['glow', 'Glow'], ['sink', 'Sink'], ['ripple', 'Ripple'], ['fill', 'Fill'], ['flash', 'Flash']], () => t.effect || 'glow', setO('effect')),
-        toggle('Icons', () => t.icons !== false, setO('icons')),
-        toggle('Combo caption', () => p.layout.caption, (v) => (p.layout.caption = v))),
-      h('div', { class: 'cards' },
-        card('Size',
-          slider('Key size', () => t.keySize, setO('keySize'), 24, 120, 1),
-          slider('Gap', () => t.gap, setO('gap'), 0, 24, 1),
-          slider('Roundness', () => t.radius, setO('radius'), 0, 40, 1),
-          slider('Border', () => t.borderWidth, setO('borderWidth'), 0, 4, 0.25),
-          slider('Opacity', () => t.opacity, setO('opacity'), 0.05, 1, 0.01)),
-        card('Text',
-          select('Font', fontOptions(t.font), () => t.font, setO('font')),
-          slider('Label size', () => t.fontSize, setO('fontSize'), 0.1, 0.5, 0.01),
-          slider('Weight', () => t.fontWeight, setO('fontWeight'), 100, 900, 50),
-          toggle('Label shadow', () => t.textShadow !== 'none' && Boolean(t.textShadow), (v) => setO('textShadow')(v ? '0 1px 3px rgba(0, 0, 0, 0.55)' : 'none')),
-          toggle('Background blur', () => t.blur, setO('blur'), { rerender: true }),
-          t.blur ? slider('Blur amount', () => t.blurPx, setO('blurPx'), 0, 30, 1) : null))));
+  // ---- Panel sections. adv: Advanced mode (or a search) shows every control.
+  const o = () => (prof().themeOverrides = prof().themeOverrides || {});
+  const setO = (k) => (v) => (o()[k] = v);
+  const setC = (k) => (v) => {
+    o().colors = Object.assign({}, o().colors, { [k]: v });
+  };
+
+  // Key tint: one pick for the resting keys (fill, edge, label, mouse body).
+  const TINTS = [['#ffffff', 'Clear'], ['#0b0d12', 'Smoke'], ['#9fb3c8', 'Steel'], ['#cfe8ff', 'Ice'], ['#f2dcc0', 'Sand'], ['#c8e6c9', 'Sage'], ['#f6c7d4', 'Blush']];
+  function tintColors(css) {
+    const c = GKPicker.parse(css);
+    const lum = (0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b) / 255;
+    const rgba = (a) => `rgba(${Math.round(c.r)}, ${Math.round(c.g)}, ${Math.round(c.b)}, ${a})`;
+    const light = GKPicker.hex({ r: c.r + (255 - c.r) * 0.8, g: c.g + (255 - c.g) * 0.8, b: c.b + (255 - c.b) * 0.8 });
+    return lum < 0.3
+      ? { idle: rgba(0.62), idleBorder: 'rgba(255, 255, 255, 0.16)', idleText: '#e9edf3', panel: rgba(0.55) }
+      : { idle: rgba(0.16), idleBorder: rgba(0.42), idleText: light, panel: rgba(0.12) };
+  }
+  function tintRow(p) {
+    const cur = (p.themeOverrides && p.themeOverrides.colors && p.themeOverrides.colors.idle) || '';
+    const apply = (css) => edit(() => (o().colors = Object.assign({}, o().colors, tintColors(css))), { now: true, rerender: true });
+    const dots = TINTS.map(([c, name]) => h('button', { class: 'dot' + (cur === tintColors(c).idle ? ' sel' : ''), title: name, 'aria-label': name, style: `--c:${c}`, onclick: () => apply(c) }));
+    const custom = h('button', { class: 'dot custom', title: 'Custom', 'aria-label': 'Custom tint', onclick: () => GKPicker.open(custom, '#ffffff', (v) => edit(() => (o().colors = Object.assign({}, o().colors, tintColors(v))))) });
+    return h('div', { class: 'row dotrow', 'data-k': 'key tint colour color keys', title: 'Resting keys, edges and labels' }, h('label', { text: 'Key tint' }), h('div', { class: 'dots' }, dots, custom));
   }
 
-  function renderMouse() {
+  const SIZES = [['0.75', 'S'], ['1', 'M'], ['1.3', 'L'], ['1.6', 'XL']];
+  function sizeRow(t) {
+    const cur = SIZES.find(([v]) => Math.abs(+v - (t.scale || 1)) < 0.01);
+    return h('div', { class: 'row', 'data-k': 'size scale bigger smaller' }, h('label', { text: 'Size' }),
+      seg(SIZES, cur ? cur[0] : null, (v) => edit(() => setO('scale')(+v), { now: true, rerender: true })));
+  }
+
+  function resetTheme() {
+    snapshot(true);
+    edit(() => (prof().themeOverrides = {}), { now: true, rerender: true, noUndo: true });
+    toast('Back to the theme', true);
+  }
+
+  function secTheme(adv) {
+    const p = prof();
+    const t = resolvedTheme();
+    return [
+      card(null,
+        accentRow(p),
+        tintRow(p),
+        sizeRow(t),
+        seeThrough(),
+        adv ? slider('Key size', () => t.keySize, setO('keySize'), 24, 120, 1) : null,
+        adv ? slider('Opacity', () => t.opacity, setO('opacity'), 0.05, 1, 0.01) : null,
+        h('div', { class: 'row end', 'data-k': 'save theme reset' },
+          h('button', { class: 'ghost', text: 'Reset to theme', disabled: !Object.keys(p.themeOverrides || {}).length, onclick: resetTheme }),
+          h('button', { text: 'Save as theme…', onclick: saveAsTheme }))),
+      themeGallery(),
+      adv ? card('Colours', h('div', { class: 'cgrid' },
+        colorRow('Key', () => t.colors.idle, setC('idle')),
+        colorRow('Pressed', () => t.colors.pressed, setC('pressed')),
+        colorRow('Key border', () => t.colors.idleBorder, setC('idleBorder')),
+        colorRow('Pressed border', () => t.colors.pressedBorder, setC('pressedBorder')),
+        colorRow('Text', () => t.colors.idleText, setC('idleText')),
+        colorRow('Pressed text', () => t.colors.pressedText, setC('pressedText')),
+        colorRow('Board', () => t.colors.plate || 'transparent', setC('plate')),
+        colorRow('Board edge', () => t.colors.plateBorder || 'transparent', setC('plateBorder')),
+        colorRow('Mouse body', () => t.colors.panel, setC('panel')),
+        colorRow('Glow', () => t.colors.glow, setC('glow')),
+        colorRow('Movement ring', () => t.colors.ring, setC('ring')),
+        colorRow('Indicator', () => t.colors.indicator, setC('indicator')))) : null
+    ];
+  }
+
+  function secKeys(adv) {
+    const p = prof();
+    const t = resolvedTheme();
+    const segRow = (label, opts, value, key, tip) => h('div', { class: 'row', 'data-k': (label + ' ' + (tip || '')).toLowerCase(), title: tip },
+      h('label', { text: label }), seg(opts, value, (v) => edit(() => setO(key)(v), { now: true, rerender: true })));
+    return [
+      card('Keys',
+        segRow('Style', [['glass', 'Glass'], ['pill', 'Pill'], ['keycap', '3D']], t.cap || 'glass', 'cap', 'Key shape'),
+        segRow('Board', [['none', 'None'], ['glass', 'Glass'], ['frame', 'Frame'], ['solid', 'Solid']], t.plate || 'none', 'plate', 'Panel behind the keys'),
+        select('Press effect', [['glow', 'Glow'], ['sink', 'Sink'], ['ripple', 'Ripple'], ['fill', 'Fill'], ['flash', 'Flash']], () => t.effect || 'glow', setO('effect')),
+        select('Font', fontOptions(t.font), () => t.font, setO('font')),
+        toggle('Icons', () => t.icons !== false, setO('icons'))),
+      adv ? card('Shape',
+        slider('Gap', () => t.gap, setO('gap'), 0, 24, 1),
+        slider('Roundness', () => t.radius, setO('radius'), 0, 40, 1),
+        slider('Border', () => t.borderWidth, setO('borderWidth'), 0, 4, 0.25)) : null,
+      adv ? card('Text',
+        slider('Label size', () => t.fontSize, setO('fontSize'), 0.1, 0.5, 0.01),
+        slider('Weight', () => t.fontWeight, setO('fontWeight'), 100, 900, 50),
+        toggle('Label shadow', () => t.textShadow !== 'none' && Boolean(t.textShadow), (v) => setO('textShadow')(v ? '0 1px 3px rgba(0, 0, 0, 0.55)' : 'none')),
+        toggle('Combo caption', () => p.layout.caption, (v) => (p.layout.caption = v))) : null,
+      adv ? card('Blur',
+        toggle('Background blur', () => t.blur, setO('blur'), { rerender: true }),
+        t.blur ? slider('Blur amount', () => t.blurPx, setO('blurPx'), 0, 30, 1) : null) : null
+    ];
+  }
+
+  function secMouse(adv) {
     const m = prof().layout.mouse;
     const mv = m.movement;
     const b = m.buttons;
-    const left = h('div', { class: 'cards' },
+    const segRow = (label, opts, value, pickFn, tip) => h('div', { class: 'row', 'data-k': (label + ' ' + (tip || '')).toLowerCase(), title: tip }, h('label', { text: label }), seg(opts, value, pickFn));
+    return [
       card('Mouse',
         toggle('Show mouse', () => m.show, (v) => (m.show = v), { rerender: true }),
-        h('div', { class: 'row' }, h('label', { text: 'Shape' }), seg([['mouse', 'Mouse'], ['ergo', 'Ergo'], ['panel', 'Panel']], m.shape, (v) => edit(() => (m.shape = v), { now: true, rerender: true }))),
-        h('div', { class: 'row' }, h('label', { text: 'Place' }), seg([['left', 'Left'], ['right', 'Right'], ['below', 'Below']], null, (v) => edit(() => GKLayout.placeMouse(prof().layout, v), { now: true, rerender: true }))),
-        toggle('M1 (left)', () => b.m1, (v) => (b.m1 = v)),
-        toggle('M2 (right)', () => b.m2, (v) => (b.m2 = v)),
-        toggle('Scroll / middle', () => b.scroll, (v) => (b.scroll = v)),
-        toggle('Side buttons', () => b.side, (v) => (b.side = v)),
-        toggle('Scroll flash', () => m.wheel, (v) => (m.wheel = v)),
-        toggle('Click counters', () => m.counters, (v) => (m.counters = v))),
-      card('Movement',
+        m.show ? segRow('Place', [['left', 'Left'], ['right', 'Right'], ['below', 'Below']], GKLayout.mouseSide(prof().layout), (v) => edit(() => GKLayout.placeMouse(prof().layout, v), { now: true, rerender: true }), 'Next to the keys') : null,
+        m.show ? segRow('Shape', [['mouse', 'Mouse'], ['panel', 'Panel']], m.shape, (v) => edit(() => (m.shape = v), { now: true, rerender: true })) : null,
+        m.show ? toggle('Side buttons', () => b.side, (v) => (b.side = v)) : null,
+        m.show && adv ? toggle('M1 (left)', () => b.m1, (v) => (b.m1 = v)) : null,
+        m.show && adv ? toggle('M2 (right)', () => b.m2, (v) => (b.m2 = v)) : null,
+        m.show && adv ? toggle('Scroll / middle', () => b.scroll, (v) => (b.scroll = v)) : null,
+        m.show && adv ? toggle('Scroll flash', () => m.wheel, (v) => (m.wheel = v)) : null,
+        m.show && adv ? toggle('Click counters', () => m.counters, (v) => (m.counters = v)) : null),
+      m.show ? card('Movement',
         toggle('Show movement', () => mv.show, (v) => (mv.show = v), { rerender: true }),
-        h('div', { class: 'row' }, h('label', { text: 'Style' }), seg([['spring', 'Spring'], ['arrow', 'Arrow'], ['trail', 'Trail']], mv.style, (v) => edit(() => (mv.style = v), { now: true, rerender: true }))),
-        slider('Sensitivity', () => mv.sensitivity, (v) => (mv.sensitivity = v), 0.1, 5, 0.05),
-        slider('Curve', () => mv.curve, (v) => (mv.curve = v), 0.2, 1.5, 0.05),
-        slider('Smoothing (ms)', () => mv.smoothingMs, (v) => (mv.smoothingMs = v), 0, 200, 1),
-        slider('Snappiness', () => mv.stiffness, (v) => (mv.stiffness = v), 20, 2000, 10),
-        slider('Settling', () => mv.damping, (v) => (mv.damping = v), 0.2, 2, 0.05),
-        toggle('Bounce', () => mv.overshoot, (v) => (mv.overshoot = v)),
-        mv.style === 'trail' ? slider('Trail length (ms)', () => mv.trailMs, (v) => (mv.trailMs = v), 50, 1000, 10) : null,
-        h('div', { class: 'row end' }, h('button', { class: 'ghost', text: 'Reset movement', onclick: () => edit(() => {
+        mv.show ? segRow('Style', [['spring', 'Spring'], ['arrow', 'Arrow'], ['trail', 'Trail']], mv.style, (v) => edit(() => (mv.style = v), { now: true, rerender: true })) : null,
+        mv.show ? slider('Sensitivity', () => mv.sensitivity, (v) => (mv.sensitivity = v), 0.1, 5, 0.05) : null,
+        mv.show && adv ? slider('Curve', () => mv.curve, (v) => (mv.curve = v), 0.2, 1.5, 0.05) : null,
+        mv.show && adv ? slider('Smoothing (ms)', () => mv.smoothingMs, (v) => (mv.smoothingMs = v), 0, 200, 1) : null,
+        mv.show && adv ? slider('Snappiness', () => mv.stiffness, (v) => (mv.stiffness = v), 20, 2000, 10) : null,
+        mv.show && adv ? slider('Settling', () => mv.damping, (v) => (mv.damping = v), 0.2, 2, 0.05) : null,
+        mv.show && adv ? toggle('Bounce', () => mv.overshoot, (v) => (mv.overshoot = v)) : null,
+        mv.show && adv && mv.style === 'trail' ? slider('Trail length (ms)', () => mv.trailMs, (v) => (mv.trailMs = v), 50, 1000, 10) : null,
+        mv.show && adv ? h('div', { class: 'row end' }, h('button', { class: 'ghost', text: 'Reset movement', onclick: () => edit(() => {
           const d = S.defaultLayout.mouse.movement;
           for (const k of ['sensitivity', 'curve', 'smoothingMs', 'stiffness', 'damping', 'overshoot', 'trailMs']) mv[k] = d[k];
-        }, { now: true, rerender: true }) }))));
-    main.append(left);
+        }, { now: true, rerender: true }) })) : null) : null
+    ];
   }
 
   const PRESETS = GKAnim.PRESETS;
@@ -901,19 +1174,19 @@
     a.preset = p;
   }
 
-  function renderAnimation() {
+  function secMotion(adv) {
     const a = prof().animation;
     const v = (k) => (a[k] !== undefined ? a[k] : PRESETS[a.preset][k]);
     const set = (k) => (x) => (a[k] = x);
     const custom = ANIM_KEYS.some((k) => a[k] !== undefined);
-    const idle = card('Idle fade',
-      slider('Fade after (s)', () => a.idleFadeSec || 0, set('idleFadeSec'), 0, 60, 1),
-      slider('Faded opacity', () => a.idleOpacity ?? 0.25, set('idleOpacity'), 0, 1, 0.05));
-    main.append(h('div', { class: 'cards' }, h('div', { class: 'stack' },
-      card('Preset',
-        h('div', { class: 'row' }, seg([['smooth', 'Smooth'], ['snappy', 'Snappy'], ['instant', 'Instant']], a.preset, (p) => edit(() => toPreset(p), { now: true, rerender: true })))),
-      idle),
-      card('Key press',
+    return [
+      card('Motion',
+        h('div', { class: 'row', 'data-k': 'animation preset smooth snappy instant motion' }, h('label', { text: 'Feel' }),
+          seg([['smooth', 'Smooth'], ['snappy', 'Snappy'], ['instant', 'Instant']], a.preset, (pr) => edit(() => toPreset(pr), { now: true, rerender: true })))),
+      card('Idle fade',
+        slider('Fade after (s)', () => a.idleFadeSec || 0, set('idleFadeSec'), 0, 60, 1),
+        adv ? slider('Faded opacity', () => a.idleOpacity ?? 0.25, set('idleOpacity'), 0, 1, 0.05) : null),
+      adv ? card('Key press',
         slider('Fade in (ms)', () => v('attackMs'), set('attackMs'), 0, 300, 1),
         slider('Min visible (ms)', () => v('minHoldMs'), set('minHoldMs'), 0, 300, 1),
         slider('Release fade (ms)', () => v('releaseMs'), set('releaseMs'), 0, 1500, 5),
@@ -923,7 +1196,92 @@
         slider('Spring damping', () => v('damping'), set('damping'), 0.1, 2, 0.05),
         slider('Glow', () => v('glow'), set('glow'), 0, 1, 0.05),
         slider('Glow length (ms)', () => v('glowMs'), set('glowMs'), 0, 1500, 10),
-        custom ? h('div', { class: 'row end' }, h('button', { class: 'ghost', text: 'Back to preset', onclick: () => edit(() => toPreset(a.preset), { now: true, rerender: true }) })) : null)));
+        custom ? h('div', { class: 'row end' }, h('button', { class: 'ghost', text: 'Back to preset', onclick: () => edit(() => toPreset(a.preset), { now: true, rerender: true }) })) : null) : null
+    ];
+  }
+
+  // ---- Panel: icon tabs, search, Simple/Advanced
+  const SECTIONS = [
+    ['theme', 'Theme', '<path d="M12 3a9 9 0 1 0 0 18c1 0 1.5-.8 1.5-1.6 0-1-.8-1.4-.8-2.3 0-1 .8-1.6 1.8-1.6H17a4 4 0 0 0 4-4C21 6.5 17 3 12 3z M7.5 11.5h.01 M10 7.5h.01 M14.5 7.5h.01"/>', secTheme],
+    ['keys', 'Keys', '<path d="M4 5h7v7H4z M13 5h7v7h-7z M4 14h16v5H4z"/>', secKeys],
+    ['layout', 'Layout', '<path d="M3 6h18v12H3z M7 10h1 M11 10h2 M16 10h1 M8 14h8"/>', secLayout],
+    ['mouse', 'Mouse', '<path d="M12 3a6 6 0 0 0-6 6v6a6 6 0 0 0 12 0V9a6 6 0 0 0-6-6z M12 3v6"/>', secMouse],
+    ['motion', 'Motion', '<path d="M4 18c4 0 4-12 8-12s4 12 8 12"/>', secMotion]
+  ];
+
+  function openSection(id) {
+    if (tab !== 'customise') return;
+    ui.section = id;
+    ui.query = '';
+    const q = main.querySelector('.search');
+    if (q) q.value = '';
+    document.body.classList.add('drawer');
+    render();
+  }
+
+  function renderPanel() {
+    if (main.querySelector('.ptop')) return fillPanel();
+    main.textContent = '';
+    const search = h('input', { class: 'search', type: 'search', placeholder: 'Find a setting', 'aria-label': 'Find a setting', spellcheck: false });
+    search.oninput = () => {
+      ui.query = search.value.trim().toLowerCase();
+      fillPanel();
+    };
+    const tabs = h('div', { class: 'ptabs', role: 'tablist' }, SECTIONS.map(([id, name, icon]) => {
+      const b = h('button', { role: 'tab', 'data-s': id, onclick: () => openSection(id) });
+      b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg>`;
+      b.append(h('span', { text: name }));
+      return b;
+    }));
+    main.append(h('div', { class: 'ptop' }, h('div', { class: 'row' }, search, h('span', { id: 'modeSeg' })), tabs), h('div', { class: 'pbody', id: 'pbody' }));
+    fillPanel();
+  }
+
+  function fillPanel() {
+    const body = $('#pbody');
+    if (!body || !cfg) return;
+    const keep = body.dataset.s === ui.section && !ui.query ? body.scrollTop : 0;
+    body.textContent = '';
+    for (const b of main.querySelectorAll('.ptabs button')) {
+      b.classList.toggle('on', !ui.query && b.dataset.s === ui.section);
+      b.setAttribute('aria-selected', String(!ui.query && b.dataset.s === ui.section));
+    }
+    const mode = seg([['simple', 'Simple'], ['advanced', 'Advanced']], ui.mode, (v) => {
+      ui.mode = v;
+      store.set('mode', v);
+      fillPanel();
+    });
+    mode.id = 'modeSeg';
+    $('#modeSeg').replaceWith(mode);
+    if (!ui.query) {
+      const sec = SECTIONS.find(([id]) => id === ui.section) || SECTIONS[0];
+      body.append(...sec[3](ui.mode === 'advanced').filter(Boolean));
+      body.dataset.s = ui.section;
+      body.scrollTop = keep;
+      return;
+    }
+    // search: every control of every section, filtered by its label (and hover tip)
+    for (const [, name, , fn] of SECTIONS) body.append(h('div', { class: 'shead', text: name }), ...fn(true).filter(Boolean));
+    const q = ui.query;
+    for (const e of body.querySelectorAll('[data-k]')) e.hidden = !e.dataset.k.includes(q);
+    for (const c of body.querySelectorAll('.card')) {
+      const title = c.querySelector('h3');
+      if (title && title.textContent.toLowerCase().includes(q)) for (const e of c.querySelectorAll('[data-k]')) e.hidden = false;
+      c.hidden = !c.querySelector('[data-k]:not([hidden])');
+    }
+    let any = false;
+    for (const hd of body.querySelectorAll('.shead')) {
+      let n = hd.nextElementSibling;
+      let shown = false;
+      while (n && !n.classList.contains('shead')) {
+        if (!n.hidden) shown = true;
+        n = n.nextElementSibling;
+      }
+      hd.hidden = !shown;
+      any = any || shown;
+    }
+    if (!any) body.append(h('div', { class: 'empty', text: 'Nothing found' }));
+    body.dataset.s = '';
   }
 
   function copyRow(text) {
@@ -968,7 +1326,7 @@
       ow.enabled ? placement() : null];
 
     main.append(h('div', { class: 'stack narrow' }, head, ...body,
-      card('Look', themeGallery(true), seeThrough(), h('div', { class: 'row end' }, h('button', { class: 'ghost', text: 'More →', onclick: () => go('look') })))));
+      h('div', { class: 'row end' }, h('button', { class: 'primary', text: 'Customise →', onclick: () => go('customise') }))));
   }
 
   // First run: where it's shown, a layout, a theme. Nothing is turned on until Done.
@@ -990,8 +1348,8 @@
       cfg.welcome = false;
       if (welcome.mode === 'nvidia') cfg.overlayWindow.enabled = true;
       setupMode = welcome.mode;
-      tab = 'setup';
-      for (const x of document.querySelectorAll('.side > button')) x.classList.toggle('active', x.dataset.tab === 'setup');
+      tab = 'customise';
+      for (const x of document.querySelectorAll('.side > button')) x.classList.toggle('active', x.dataset.tab === 'customise');
     }, { now: true, rerender: true });
     const choice = (on, onclick, ...kids) => h('button', { class: 'tile choice' + (on ? ' sel' : ''), onclick }, ...kids);
     let title, body;
@@ -1192,32 +1550,6 @@
         warnings.length ? h('details', {}, h('summary', { class: 'warn', text: `${warnings.length} setting(s) were fixed when loading config.json` }), h('div', { class: 'list' }, warnings.map((w) => h('span', { class: 'mono', text: w })))) : null),
       card('Files',
         h('div', { class: 'row' }, h('button', { text: 'Show config.json', onclick: () => gk.openConfig() }), h('button', { text: 'Open themes folder', onclick: () => gk.openThemes() })))));
-  }
-
-  function renderGames() {
-    const rules = cfg.gameProfiles;
-    const names = Object.keys(cfg.profiles);
-    const list = h('div', { class: 'list' }, rules.map((r, i) => {
-      const proc = h('input', { value: r.process, placeholder: 'game.exe', class: 'grow' });
-      proc.onchange = () => edit(() => (r.process = proc.value.trim().toLowerCase()), { now: true });
-      const p = h('select', {}, names.map((n) => h('option', { value: n, text: n })));
-      p.value = r.profile;
-      p.onchange = () => edit(() => (r.profile = p.value), { now: true });
-      return h('div', { class: 'row' }, proc, h('span', { class: 'muted', text: '→' }), p, h('button', { class: 'ghost', text: 'Remove', onclick: () => edit(() => rules.splice(i, 1), { now: true, rerender: true }) }));
-    }));
-    main.append(h('div', { class: 'cols' }, h('div', { class: 'stack' },
-      card('Per-game profiles',
-        list,
-        h('div', { class: 'row' },
-          h('button', { text: '+ Add rule', onclick: () => edit(() => rules.push({ process: 'game.exe', profile: cfg.activeProfile }), { now: true, rerender: true }) }),
-          h('button', { text: 'Detect game…', disabled: S.status.gameSwitching === false, onclick: async () => {
-            toast('Switch to your game now (4 seconds)…');
-            const exe = await gk.detectGame();
-            if (!exe) return toast('No game detected');
-            edit(() => rules.push({ process: exe, profile: cfg.activeProfile }), { now: true, rerender: true });
-            toast(`Added ${exe}`);
-          } })),
-        S.status.gameSwitching === false ? h('p', { class: 'warn', text: 'Needs the raw input module.' }) : null))));
   }
 
   (async () => {

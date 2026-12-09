@@ -1,5 +1,5 @@
 // Linux dev check (Xvfb + Playwright): a brand-new config opens the first-run setup;
-// OBS, a layout and a theme are picked, Done saves them and shows the Setup tab.
+// OBS, a layout and a theme are picked, Done saves them and opens Customise.
 // Run: xvfb-run -a node tools/e2e/welcome.e2e.js [screenshot-prefix]
 const { _electron: electron } = require('playwright');
 const fs = require('fs');
@@ -19,7 +19,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   while (!win) win = (await app.waitForEvent('window')).url().includes('settings') ? app.windows().find((w) => w.url().includes('settings')) : null;
   const errors = [];
   win.on('pageerror', (e) => errors.push(e.message));
-  await win.setViewportSize({ width: 1080, height: 720 });
+  await win.setViewportSize({ width: 1280, height: 800 });
   await win.waitForSelector('.welcome');
   await win.screenshot({ path: OUT + '-1.png' });
   await win.click('.choice >> text=OBS');
@@ -32,7 +32,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await win.screenshot({ path: OUT + '-3.png' });
   const href = await win.getAttribute('.dragobs', 'href');
   await win.click('button:text-is("Done")');
-  await win.waitForSelector('.setup-head');
+  await win.waitForSelector('.ptabs'); // Customise
   await sleep(500);
   const c = JSON.parse(fs.readFileSync(path.join(cfgDir, 'config.json'), 'utf8'));
   const fps = JSON.parse(fs.readFileSync(path.join(ROOT, 'profiles/fps-compact.glasskeys.json'), 'utf8')).profile.layout;

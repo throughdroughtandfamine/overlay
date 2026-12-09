@@ -53,6 +53,7 @@ test('placeMouse puts the mouse left, right or below the keys without overlap, s
     if (side === 'left') assert.ok(m.x + m.w <= Math.min(...ks.map((k) => k.x)));
     if (side === 'right') assert.ok(m.x >= right);
     if (side === 'below') assert.ok(m.y >= bottom);
+    assert.strictEqual(GKLayout.mouseSide(layout), side);
   }
 });
 

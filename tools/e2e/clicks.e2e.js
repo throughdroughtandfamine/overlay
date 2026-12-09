@@ -26,10 +26,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   while (!win) win = (await app.waitForEvent('window')).url().includes('settings') ? app.windows().find((w) => w.url().includes('settings')) : null;
   const errors = [];
   win.on('pageerror', (e) => errors.push(e.message));
-  await win.setViewportSize({ width: 1080, height: 720 });
-  await win.waitForSelector('.setup-head'); // opens on Setup
-  await win.click('.side >> text=Layout');
-  await win.waitForSelector('.editor .ek');
+  await win.setViewportSize({ width: 1280, height: 800 });
+  await win.waitForSelector('.ptabs'); // opens on Customise
+  await win.click('#modeSeg >> text=Advanced'); // every control shows
   const read = () => fs.readFileSync(file, 'utf8');
   const failures = [];
   let checked = 0;
@@ -42,9 +41,18 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     if (read() === before) failures.push(label);
   }
 
-  for (const tab of ['Setup', 'Look', 'Mouse', 'Animation', 'Advanced']) {
-    await win.click(`.side >> text=${tab}`);
-    await sleep(500);
+  // panel sections of Customise, then the Setup and Advanced tabs
+  const go = async (name) => {
+    if (['Setup', 'Advanced', 'Customise'].includes(name)) await win.click(`.side >> text=${name}`);
+    else {
+      await win.click('.side >> text=Customise');
+      await win.click(`.ptabs >> text=${name}`);
+    }
+    await sleep(400);
+  };
+  for (const tab of ['Theme', 'Keys', 'Mouse', 'Motion', 'Setup', 'Advanced']) {
+    await go(tab);
+    await sleep(100);
     await win.evaluate(() => document.querySelectorAll('main details').forEach((d) => (d.open = true)));
     const switches = await win.locator('main .switch input').count();
     for (let i = 0; i < switches; i++) {
@@ -64,8 +72,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   }
 
   // Idle fade survives a preset change.
-  await win.click('.side >> text=Animation');
-  await sleep(400);
+  await go('Motion');
   const fade = win.locator('main .row', { hasText: 'Fade after' }).locator('input[type=number]');
   await fade.fill('5');
   await fade.press('Tab');
@@ -76,9 +83,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const anim = JSON.parse(read()).profiles.Default.animation;
   if (anim.idleFadeSec !== 5 || anim.preset !== 'snappy') failures.push('Animation > idle fade kept across presets');
 
-  // Look: a theme tile and the See-through slider.
-  await win.click('.side >> text=Look');
-  await sleep(400);
+  // Theme: a theme tile and the See-through slider.
+  await go('Theme');
   await win.locator('.tile:not(.sel)').first().click();
   await sleep(500);
   checked++;
@@ -114,8 +120,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   if (pos.fx !== 0 || pos.fy !== 0) failures.push('Setup > NVIDIA > top-left spot');
 
   // Two slider edits in a row, then typing a key label one character at a time.
-  await win.click('.side >> text=Look');
-  await sleep(400);
+  await go('Theme');
   for (const v of ['60', '66']) {
     const box = win.locator('main .row', { hasText: 'Key size' }).locator('input[type=number]');
     await box.fill(v);
@@ -124,9 +129,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     checked++;
     if (JSON.parse(read()).profiles.Default.themeOverrides.keySize !== Number(v)) failures.push(`Theme > Key size = ${v}`);
   }
-  await win.click('.side >> text=Layout');
-  await sleep(400);
-  await win.locator('.editor .ek', { hasText: /^Q$/ }).click();
+  await go('Layout');
+  await win.click('#editBtn');
+  await sleep(500);
+  await win.locator('#editLayer .ek[title="Q"]').click();
   await sleep(400);
   await win.locator('#inspLabel').fill('');
   await win.locator('#inspLabel').pressSequentially('ABIL', { delay: 120 });
@@ -134,16 +140,19 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   checked++;
   if (!JSON.parse(read()).profiles.Default.layout.keys.some((k) => k.label === 'ABIL')) failures.push('Layout > typing a key label');
 
-  // Undo brings the label back; a template replaces the layout (confirm dialog accepted).
-  await win.locator('text=↶ Undo').click();
+  // Undo brings the label back; a template replaces the layout (no dialog, an Undo toast).
+  await win.locator('#undoBtn').click();
   await sleep(500);
   checked++;
   if (!JSON.parse(read()).profiles.Default.layout.keys.some((k) => k.label === 'Q')) failures.push('Layout > Undo');
-  win.once('dialog', (d) => d.accept());
-  await win.locator('.toolbar select').selectOption({ label: 'WASD Minimal' });
+  await win.locator('select[aria-label="Start from a layout"]').selectOption({ label: 'WASD Minimal' });
   await sleep(600);
   checked++;
   if (JSON.parse(read()).profiles.Default.layout.keys.length !== 5) failures.push('Layout > Start from WASD Minimal');
+  await win.locator('#toast button', { hasText: 'Undo' }).click();
+  await sleep(600);
+  checked++;
+  if (JSON.parse(read()).profiles.Default.layout.keys.length === 5) failures.push('Layout > toast Undo');
 
   // Hotkey recorder: click the field, press the combination.
   await win.click('.side >> text=Advanced');

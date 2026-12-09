@@ -100,7 +100,6 @@ function registerIpc(core, { firewallScript, overlay }) {
   });
   ipcMain.handle('key:capture', () => core.captureNext());
   // Settings > Games > Detect: the user switches to the game within a few seconds.
-  ipcMain.handle('game:detect', () => new Promise((r) => setTimeout(() => r(core.foregroundProcess()), 4000)));
   ipcMain.handle('edit:set', (e, on) => core.setEdit(on));
   ipcMain.handle('overlay:move', (e, displayId, x, y, final) => overlay.moveTo(displayId, +x, +y, final === 'key' ? 'key' : Boolean(final)));
   ipcMain.handle('overlay:place', (e, displayId, anchor) => overlay.place(displayId, String(anchor)));

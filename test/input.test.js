@@ -65,8 +65,7 @@ test('raw capture mode never loads uiohook and forwards drained events', () => {
     stop() {},
     setMotion() {},
     getDelta: () => ({ dx: 4, dy: -2 }),
-    drain() { return queue.splice(0); },
-    foregroundProcess: () => 'cs2.exe'
+    drain() { return queue.splice(0); }
   };
   const got = [];
   const input = createInput({
@@ -82,7 +81,6 @@ test('raw capture mode never loads uiohook and forwards drained events', () => {
   input.setMotion(true);
   assert.deepStrictEqual(got, ['+w', '-w', '+m2', '*down', 'motion']);
   assert.deepStrictEqual(input.readMotion(), { dx: 2, dy: -1 });
-  assert.strictEqual(input.foregroundProcess(), 'cs2.exe');
 });
 
 test('compatibility mode uses hooks even when raw input exists', () => {

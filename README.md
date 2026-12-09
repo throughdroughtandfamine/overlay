@@ -7,7 +7,7 @@ A smooth, minimal keyboard and mouse input overlay for streaming and recording o
 - **Smooth by design.** The animation runs on a fixed physics step, independent of frame rate (60, 144 and 240 Hz look the same). It only changes GPU-composited `transform` and `opacity`, and the render loop **stops completely** when nothing moves.
 - **A mouse that looks like a mouse.** M1 and M2 follow the shell, the wheel lights up per scroll direction, and the movement indicator lives inside the body: a spring dot (optional overshoot), a velocity arrow, or a fading trail. A nonlinear response curve makes slow aim and fast flicks both readable. Prefer a flat panel? Switch **Mouse → Shape**.
 - **Light on your PC.** On Windows, keys, buttons, wheel and motion come from **Raw Input**. No hooks are inserted into Windows' input path, and mouse moves never reach JavaScript. Idle CPU is 0%.
-- **Minimal UI, powerful underneath.** One JSON config with a schema, hot-reloaded. A layout editor with a snap grid. 24 themes, each a complete look (key style, press effect, board, font), accent colours and a full colour picker. Optional idle fade. Profiles with import/export and per-game switching.
+- **Minimal UI, powerful underneath.** One JSON config with a schema, hot-reloaded. A layout editor with a snap grid. 24 themes, each a complete look (key style, press effect, board, font), accent colours and a full colour picker. Optional idle fade. Profiles with import/export.
 - **Private.** Keystrokes are never stored, logged or sent anywhere except the overlay pages on your PC. Only the keys your layout shows are forwarded. No telemetry and no update checks.
 
 ## Install
@@ -61,7 +61,7 @@ GlassKeys opens on its **Setup** tab. Pick **OBS** or **NVIDIA** at the top; it 
 3. Set the width and height shown there. Any size works: the overlay scales to fill the source and stays sharp, so make the source bigger rather than stretching it in OBS.
 4. Leave **"Shutdown source when not visible"** off.
 
-**See-through keys:** drag **See-through %** (Setup or Look) up. At 100% only the outlines and labels remain and the game shows through every key; pressed keys still light up.
+**See-through keys:** drag **Customise → Theme → See-through** up. At 100% only the outlines and labels remain and the game shows through every key; pressed keys still light up.
 
 **2-PC setups:** turn on **Advanced → Allow other PCs (LAN)** and use the LAN URL shown there on the streaming PC. LAN access is off by default. If the streaming PC can't connect, click **Fix firewall (admin)…**. That's the only thing in GlassKeys that asks for administrator rights, and it only runs when you click it.
 
@@ -89,19 +89,21 @@ Change them in **Advanced → Hotkeys**: click a field and press the combination
 
 ## Customising
 
-![Look tab: theme tiles](docs/settings-look.png)
+![Customise: preview in the middle, settings on the right](docs/settings-look.png)
 
-| Settings tab | What's there |
+GlassKeys opens on **Customise**: the real overlay large in the middle, settings on the right. The preview responds to your actual keys, clicks and mouse movement. Above it: backdrops (bright, dark, light, transparent or your own screenshot), undo/redo, **Compare** (hold to see the saved look), Fit/100% and **Edit layout**. Click a key, the board or the mouse in the preview to jump to its settings. **Simple** shows the essentials; **Advanced** shows everything. **Find a setting** searches every section. Below 1100 px wide the settings slide in as a drawer.
+
+| Section | What's there |
 |---|---|
-| **Layout** | Start from a template (FPS, MMO, MOBA, WASD, rhythm, arrows, shortcuts) or drag keys on a ¼-key snap grid; drag the corner to resize. Undo/redo with Ctrl+Z / Ctrl+Y. *Press a key…* assigns any key or mouse button. Add keys and combos (e.g. Ctrl+C). Shift-click or drag a box to select several keys, Ctrl+A for all; then align, spread evenly or make them the same size. Guide lines show when edges line up. Arrow keys nudge, Delete removes, Ctrl+D duplicates. |
-| **Setup** | **OBS**: the Browser Source steps and connection status. **NVIDIA**: the on-screen overlay, the screen map for placing it, size and click-through. Both have a quick theme pick. On first start a three-step setup picks OBS or on-screen, a layout and a theme; for OBS, drag the tile into a scene to add the Browser Source at the right size. |
-| **Look** | 24 themes as live tiles, See-through %, key style (glass, pill, 3D), board, press effect, icons, combo caption, **Accent** (one click recolours pressed keys, glow and the movement dot), every colour with a picker (saturation/brightness, hue, opacity, hex, swatches and an eyedropper), key size, gap, roundness, border, font (six bundled), label shadow, blur. **Save as theme** keeps the current look as your own theme. The colour picker and screen map work with the keyboard (arrow keys). |
-| **Mouse** | Place (left, right or below the keys), shape (*Mouse*, *Ergo* or flat *Panel*), buttons (M1, M2, scroll/middle, side buttons), scroll flash, click counters, movement style and tuning. |
-| **Animation** | Presets **Smooth / Snappy / Instant**, plus fade-in, minimum visible time, release fade and easing, press scale, spring stiffness and damping, glow. **Idle fade** dims the overlay after a few seconds without input (never while a key is held) and brings it back on the next press. |
-| **Advanced** | Hotkey recorder, port, LAN access, input capture mode, status, config files. |
-| **Games** | Per-game profiles: `cs2.exe → CS2` switches automatically while that game is focused. *Detect game…* fills in the name for you. |
+| **Theme** | 24 themes as tiles drawn with your layout; hover to preview, star your favourites (they sort first). **Accent**, **Key tint**, **Size** (S/M/L/XL), **See-through**. Advanced: key size, opacity, every colour with a picker (saturation/brightness, hue, opacity, hex, swatches, eyedropper). **Save as theme** keeps the current look as your own. |
+| **Keys** | Key style (glass, pill, 3D), board, press effect, font (six bundled), icons. Advanced: roundness, border, gap, label shadow, combo caption, blur. |
+| **Layout** | Start from a template (FPS, MMO, MOBA, WASD, rhythm, arrows, shortcuts). **Edit layout** edits right on the preview: drag keys on a ¼-key snap grid, drag the corner to resize, Shift-click or drag a box to select several, Ctrl+A for all, then align, spread evenly or match sizes. Guide lines show when edges line up. *Press a key…* assigns any key or mouse button. Arrow keys nudge, Delete removes, Ctrl+D duplicates, Esc ends. |
+| **Mouse** | Show, place (left, right or below the keys), shape (*Mouse* or flat *Panel*), side buttons, movement. Advanced: buttons, scroll flash, click counters, movement tuning. |
+| **Motion** | Feel **Smooth / Snappy / Instant**, idle fade (dims the overlay after a few seconds without input). Advanced: fade-in, minimum visible time, release fade, easing, press scale, spring, glow. |
 
-A **live preview of the real overlay** is docked at the bottom of every tab. It responds to your actual keys, clicks and mouse movement, so you can see it working before you go live.
+Undo and redo (Ctrl+Z / Ctrl+Y) cover every change on Customise; deleting or resetting shows an **Undo** button instead of asking first.
+
+The other tabs: **Setup** (OBS Browser Source steps and status; on-screen overlay, screen map, size and click-through) and **Advanced** (hotkeys, port, LAN access, input capture, status, config files). On first start a three-step setup picks OBS or on-screen, a layout and a theme; for OBS, drag the tile into a scene to add the Browser Source at the right size. The settings window remembers its size and position.
 
 Every change applies live, to OBS too, with no restart.
 
@@ -111,13 +113,12 @@ All settings live in one human-readable file: `%APPDATA%\GlassKeys\config.json` 
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `activeProfile` | `"Default"` | Profile used when no game rule matches |
+| `activeProfile` | `"Default"` | Profile in use |
 | `server.port` | `8766` | Overlay port |
 | `server.lan` | `false` | Allow other PCs on your LAN |
 | `input.capture` | `"auto"` | `auto` = Windows Raw Input (no hooks); `hook` = uiohook compatibility mode |
 | `overlayWindow.enabled` / `.clickThrough` | `false` / `true` | On-screen window |
 | `hotkeys.toggleEdit` / `.toggleOverlay` | see above | Global hotkeys |
-| `gameProfiles` | `[]` | `[{ "process": "cs2.exe", "profile": "CS2" }]` |
 | `profiles.<name>.theme` | `"clear-glass"` | Theme file name |
 | `profiles.<name>.themeOverrides` | `{}` | Any theme field (see below), e.g. `{ "keySize": 64, "colors": { "pressed": "#ff4d6d" } }` |
 | `profiles.<name>.layout.keys[]` | 13 keys | `{ "label", "codes": ["w"], "x", "y", "w", "h", "combo" }`, positions in key units |
@@ -255,7 +256,7 @@ The native module (`native/rawinput`, Raw Input plus foreground-app lookup) reso
 
 ```
 src/main/      input.js (capture) → hub.js (≤1 message per client frame) → server.js (HTTP+WS)
-               core.js (config, themes, profiles, game rules), service.js (tray menu, hotkeys)
+               core.js (config, themes, profiles), service.js (tray menu, hotkeys)
                daemon.js (background process, plain Node) ⇄ rpc.js ⇄ ui.js (settings and on-screen windows)
                main.js (launcher; in-process mode on Linux and for tests)
 src/overlay/   anim.js (physics core, no DOM) + overlay.js (DOM writes: transform/opacity only)

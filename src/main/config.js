@@ -12,7 +12,20 @@ function clone(v) {
 
 // Normalize and repair cross-field invariants (at least one profile, valid
 // active profile, game rules pointing at existing profiles).
+// Settings removed in later versions, dropped quietly (no warning).
+function migrate(raw) {
+  if (!raw || typeof raw !== 'object') return raw;
+  raw = Object.assign({}, raw);
+  delete raw.gameProfiles; // per-game switching, removed in 0.8
+  for (const p of Object.values(raw.profiles || {})) {
+    const m = p && p.layout && p.layout.mouse;
+    if (m && m.shape === 'ergo') m.shape = 'mouse'; // ergo mouse, removed in 0.8
+  }
+  return raw;
+}
+
 function clean(raw, warnings) {
+  raw = migrate(raw);
   const c = normalize(raw, undefined, '', warnings);
   if (!c) return null;
   if (Object.keys(c.profiles).length === 0) {
@@ -24,11 +37,6 @@ function clean(raw, warnings) {
     warnings.push(`activeProfile: "${c.activeProfile}" does not exist, using "${first}"`);
     c.activeProfile = first;
   }
-  c.gameProfiles = c.gameProfiles.filter((g) => {
-    if (c.profiles[g.profile]) return true;
-    warnings.push(`gameProfiles: profile "${g.profile}" does not exist, rule for ${g.process} ignored`);
-    return false;
-  });
   return c;
 }
 
@@ -169,7 +177,6 @@ function renameProfile(config, from, to) {
   for (const k of Object.keys(c.profiles)) rebuilt[k === from ? n : k] = c.profiles[k];
   c.profiles = rebuilt;
   if (c.activeProfile === from) c.activeProfile = n;
-  for (const g of c.gameProfiles) if (g.profile === from) g.profile = n;
   return c;
 }
 
@@ -178,7 +185,6 @@ function deleteProfile(config, name) {
   if (!c.profiles[name] || Object.keys(c.profiles).length <= 1) return c;
   delete c.profiles[name];
   if (c.activeProfile === name) c.activeProfile = Object.keys(c.profiles)[0];
-  c.gameProfiles = c.gameProfiles.filter((g) => g.profile !== name);
   return c;
 }
 

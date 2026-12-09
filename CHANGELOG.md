@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.8.0
+- Settings open on **Customise**: the real overlay large in the middle (Fit or 100%), settings on the right in five sections (Theme, Keys, Layout, Mouse, Motion).
+- Preview backdrops: bright, dark, light, transparent, or your own screenshot (kept on this PC).
+- Click a key, the board or the mouse in the preview to jump to its settings. Hold **Compare** to see the saved look.
+- **Edit layout** edits keys right on the preview.
+- **Simple** shows the essentials (Accent, Key tint, Size S/M/L/XL, See-through); **Advanced** shows everything. **Find a setting** searches every section.
+- Undo and redo for every change; deleting or resetting shows an Undo button instead of asking.
+- Theme tiles are drawn with your layout, preview on hover, and can be starred as favourites.
+- The settings window takes the theme's accent, opens larger and remembers its size and position. Below 1100 px the settings become a drawer.
+- Removed: per-game profile switching and the Ergo mouse shape (existing configs switch to the Mouse shape).
+
 ## 0.7.0
 - First start: a three-step setup (OBS or on screen, layout, theme). For OBS, drag the tile into a scene to add the Browser Source at the right size.
 - Layout editor: select several keys (Shift-click, drag a box, Ctrl+A), then align, spread evenly or match sizes. Guide lines show when edges line up.

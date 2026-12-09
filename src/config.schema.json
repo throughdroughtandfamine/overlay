@@ -117,28 +117,6 @@
       },
       "additionalProperties": false
     },
-    "gameProfiles": {
-      "type": "array",
-      "default": [],
-      "description": "Switch profile while a game is in the foreground (Windows).",
-      "items": {
-        "type": "object",
-        "properties": {
-          "process": {
-            "type": "string",
-            "description": "Executable name, e.g. \"cs2.exe\"."
-          },
-          "profile": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "process",
-          "profile"
-        ],
-        "additionalProperties": false
-      }
-    },
     "profiles": {
       "type": "object",
       "default": {},
@@ -808,11 +786,10 @@
           "type": "string",
           "enum": [
             "mouse",
-            "ergo",
             "panel"
           ],
           "default": "mouse",
-          "description": "mouse: a mouse silhouette with the movement indicator in its body. ergo: a right-hand ergonomic silhouette. panel: a rounded panel with the buttons along the bottom."
+          "description": "mouse: a mouse silhouette with the movement indicator in its body. panel: a rounded panel with the buttons along the bottom."
         },
         "x": {
           "type": "number",

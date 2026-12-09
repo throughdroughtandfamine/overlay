@@ -3,7 +3,8 @@
 // process, or in-process. Separate process: it exits once neither window is wanted.
 const os = require('os');
 const path = require('path');
-const { app, BrowserWindow } = require('electron');
+const fs = require('fs');
+const { app, BrowserWindow, screen } = require('electron');
 const { createMirror } = require('./mirror');
 const { createOverlayWindow } = require('./overlay-window');
 const { registerIpc } = require('./ipc');
@@ -57,6 +58,19 @@ function startUi({ peer, inproc, gpuOff, firewallScript, openSettings = false })
     maybeLeave();
   }
 
+  // The settings window opens where it was left (if that spot is still on a screen).
+  const boundsFile = () => path.join(path.dirname(core.store.file), 'settings-window.json');
+  function savedBounds() {
+    try {
+      const b = JSON.parse(fs.readFileSync(boundsFile(), 'utf8'));
+      const onScreen = screen.getAllDisplays().some(({ workArea: w }) =>
+        b.x < w.x + w.width - 100 && b.x + b.width > w.x + 100 && b.y >= w.y - 10 && b.y < w.y + w.height - 100);
+      return onScreen && b.width >= 880 && b.height >= 640 ? b : null;
+    } catch (err) {
+      return null;
+    }
+  }
+
   function showSettings() {
     if (settings && !settings.isDestroyed()) {
       if (settings.isMinimized()) settings.restore();
@@ -64,9 +78,12 @@ function startUi({ peer, inproc, gpuOff, firewallScript, openSettings = false })
       settings.focus();
       return;
     }
+    const last = savedBounds();
     settings = new BrowserWindow({
-      width: 1100,
-      height: 860,
+      width: last ? last.width : Math.min(1280, screen.getPrimaryDisplay().workArea.width - 40),
+      height: last ? last.height : Math.min(860, screen.getPrimaryDisplay().workArea.height - 40),
+      x: last ? last.x : undefined,
+      y: last ? last.y : undefined,
       minWidth: 880,
       minHeight: 640,
       show: false,
@@ -86,7 +103,16 @@ function startUi({ peer, inproc, gpuOff, firewallScript, openSettings = false })
     settings.webContents.on('will-navigate', (e) => e.preventDefault());
     settings.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     settings.loadFile(path.join(__dirname, '..', 'settings', 'index.html'), ACRYLIC ? { query: { acrylic: '1' } } : undefined);
-    settings.once('ready-to-show', () => settings && settings.show());
+    settings.once('ready-to-show', () => {
+      if (!settings) return;
+      if (last && last.maximized) settings.maximize();
+      settings.show();
+    });
+    settings.on('close', () => {
+      try {
+        fs.writeFileSync(boundsFile(), JSON.stringify(Object.assign(settings.getNormalBounds(), { maximized: settings.isMaximized() })));
+      } catch (err) { /* only a convenience */ }
+    });
     // Closing destroys the window (frees its renderer).
     settings.on('closed', () => {
       settings = null;

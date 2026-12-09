@@ -58,8 +58,7 @@
 
   // Mouse silhouette: dome top, M1 and M2 following its curve, wheel between them,
   // movement indicator in the body.
-  // ergo: a right-hand shape, fuller on the thumb side with a wider M1.
-  function mouseShape(r, m, u, g, items, ergo) {
+  function mouseShape(r, m, u, g, items) {
     const pad = Math.max(3, g * 0.7);
     const split = Math.max(2, g * 0.45);
     const small = Math.max(3, u * 0.07);
@@ -69,11 +68,11 @@
     const bh = r.h * 0.42;
     const sw = b.scroll !== false ? Math.max(8, r.w * 0.13) : 0;
     const both = r.w - 2 * pad - sw - (sw ? 2 : 1) * split;
-    const bw1 = both * (ergo ? 0.56 : 0.5);
+    const bw1 = both * 0.5;
     const bw2 = both - bw1;
     // per corner: [x radius, y radius] of the outer top corner of each button
-    const tl = ergo ? [top.rx * 1.16, top.ry * 1.12] : [top.rx, top.ry];
-    const tr = ergo ? [top.rx * 0.84, top.ry * 0.88] : [top.rx, top.ry];
+    const tl = [top.rx, top.ry];
+    const tr = tl;
     const cxy = (c, bw) => [Math.max(small, Math.min(bw - small, c[0] - pad)), Math.max(small, c[1] - pad)];
     const [c1x, c1y] = cxy(tl, bw1);
     const [c2x, c2y] = cxy(tr, bw2);
@@ -85,7 +84,7 @@
       // back (M4) and forward (M5) on the left flank, forward in front
       sideW = Math.max(4, r.w * 0.075);
       const sh = r.h * 0.12;
-      const sx = r.x + pad * (ergo ? 0.6 : 0.8);
+      const sx = r.x + pad * 0.8;
       const sy = r.y + r.h * 0.5;
       items.push({ kind: 'mbtn', codes: ['m5'], combo: false, label: '', small: true, x: sx, y: sy, w: sideW, h: sh, radius: '999px' });
       items.push({ kind: 'mbtn', codes: ['m4'], combo: false, label: '', small: true, x: sx, y: sy + sh + split * 1.5, w: sideW, h: sh, radius: '999px' });
@@ -99,9 +98,7 @@
     }
     const my = r.y + pad + bh + split;
     const mh = Math.max(0, r.y + r.h - pad - bot.ry * 0.25 - my);
-    const radius = ergo
-      ? `${tl[0]}px ${tr[0]}px ${bot.rx * 0.8}px ${bot.rx * 1.2}px / ${tl[1]}px ${tr[1]}px ${bot.ry * 0.95}px ${bot.ry * 1.05}px`
-      : `${top.rx}px ${top.rx}px ${bot.rx}px ${bot.rx}px / ${top.ry}px ${top.ry}px ${bot.ry}px ${bot.ry}px`;
+    const radius = `${top.rx}px ${top.rx}px ${bot.rx}px ${bot.rx}px / ${top.ry}px ${top.ry}px ${bot.ry}px ${bot.ry}px`;
     const inset = pad * 2 + sideW; // keep the ring clear of the side buttons, centred
     return { radius, move: ring(r.x + inset, my, r.w - inset * 2, mh, u * 0.05) };
   }
@@ -130,7 +127,7 @@
     const m = layout.mouse;
     if (m && m.show !== false) {
       const r = rectOf(m, u, g);
-      const shape = m.shape === 'panel' ? panelShape(r, m, u, g, items) : mouseShape(r, m, u, g, items, m.shape === 'ergo');
+      const shape = m.shape === 'panel' ? panelShape(r, m, u, g, items) : mouseShape(r, m, u, g, items);
       panel = { x: r.x, y: r.y, w: r.w, h: r.h, radius: shape.radius, move: m.movement && m.movement.show === false ? null : shape.move };
     }
 
@@ -208,6 +205,18 @@
     return layout;
   }
 
+  // Where the mouse sits relative to the keys: 'left', 'right', 'below' or null.
+  function mouseSide(layout) {
+    const m = layout.mouse;
+    const keys = layout.keys || [];
+    if (!m || !keys.length) return null;
+    const e = 1e-6;
+    if (m.x >= Math.max(...keys.map((k) => k.x + k.w)) - e) return 'right';
+    if (m.x + m.w <= Math.min(...keys.map((k) => k.x)) + e) return 'left';
+    if (m.y >= Math.max(...keys.map((k) => k.y + k.h)) - e) return 'below';
+    return null;
+  }
+
   // Editor helpers on {x, y, w, h} items, changed in place.
   const r2 = (v) => Math.round(v * 100) / 100;
   function align(items, how) {
@@ -239,5 +248,5 @@
     return items;
   }
 
-  return { build, outerSize, inputNames, plateInset, placeMouse, align, distribute, PAD };
+  return { build, outerSize, inputNames, plateInset, placeMouse, mouseSide, align, distribute, PAD };
 });

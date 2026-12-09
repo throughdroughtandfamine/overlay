@@ -1,5 +1,5 @@
-// Everything except windows: config, themes, hub, server, input and per-game
-// profiles. Electron-free, so tests and benchmarks can run it.
+// Everything except windows: config, themes, hub, server and input.
+// Electron-free, so tests and benchmarks can run it.
 const path = require('path');
 const { EventEmitter } = require('events');
 const { createConfigStore } = require('./config');
@@ -10,7 +10,6 @@ const GKKeys = require('../shared/keys');
 const GKLayout = require('../shared/layout');
 
 const SRC_DIR = path.join(__dirname, '..');
-const FOREGROUND_POLL_MS = 1500;
 
 function createCore({ configDir, createInput = require('./input').createInput }) {
   const events = new EventEmitter();
@@ -18,8 +17,6 @@ function createCore({ configDir, createInput = require('./input').createInput })
   let edit = false;
   let hidden = false; // hotkey "hide overlay": nothing is shown or forwarded
   let capture = null; // one-shot key capture for the layout editor
-  let gameProfile = null; // profile picked by a per-game rule, or null
-  let foregroundTimer = null;
   let input = null;
 
   const store = createConfigStore({
@@ -32,7 +29,7 @@ function createCore({ configDir, createInput = require('./input').createInput })
 
   function profileName() {
     const c = store.get();
-    return gameProfile && c.profiles[gameProfile] ? gameProfile : c.activeProfile;
+    return c.activeProfile;
   }
 
   function profile() {
@@ -66,34 +63,6 @@ function createCore({ configDir, createInput = require('./input').createInput })
     } catch (err) {
       events.emit('error', server.status().error);
     }
-  }
-
-  function syncForegroundPolling() {
-    const rules = store.get().gameProfiles;
-    const want = rules.length > 0 && input && input.hasForeground;
-    if (want && !foregroundTimer) {
-      foregroundTimer = setInterval(checkForeground, FOREGROUND_POLL_MS);
-      foregroundTimer.unref();
-    } else if (!want && foregroundTimer) {
-      clearInterval(foregroundTimer);
-      foregroundTimer = null;
-      setGameProfile(null);
-    }
-  }
-
-  function checkForeground() {
-    const exe = input ? input.foregroundProcess() : null;
-    if (!exe) return; // unknown (no native module) or nothing focused: keep current
-    const rule = store.get().gameProfiles.find((g) => g.process.toLowerCase() === exe);
-    // Our own windows (settings, overlay) must not switch the profile away.
-    if (!rule && /^(glasskeys|electron)\.exe$/.test(exe)) return;
-    setGameProfile(rule ? rule.profile : null);
-  }
-
-  function setGameProfile(name) {
-    if (name === gameProfile) return;
-    gameProfile = name;
-    apply('game');
   }
 
   let captureMode = null;
@@ -130,7 +99,6 @@ function createCore({ configDir, createInput = require('./input').createInput })
     hub.setFilter(hidden ? [] : GKLayout.inputNames(p.layout, GKKeys.expand));
     if (input) input.setMotion(movementShown(p) && !hidden);
     syncServer().then(() => server.broadcastConfig());
-    syncForegroundPolling();
     events.emit('change', reason);
   }
 
@@ -153,8 +121,6 @@ function createCore({ configDir, createInput = require('./input').createInput })
       apply('start');
     },
     async stop() {
-      if (foregroundTimer) clearInterval(foregroundTimer);
-      foregroundTimer = null;
       if (input) input.stop();
       store.close();
       await server.close();
@@ -198,13 +164,12 @@ function createCore({ configDir, createInput = require('./input').createInput })
       });
     },
     configMessage,
-    foregroundProcess: () => (input ? input.foregroundProcess() : null),
     profileName,
     profile,
     theme,
     themes: () => themes,
     status() {
-      return Object.assign({ sources: server.obsSourceCount(), motion: input ? input.motionSource() : 'off', capture: input ? input.captureMode() : 'off', gameSwitching: input ? input.hasForeground : false, profile: profileName(), game: gameProfile, configError: store.error(), warnings: store.warnings() }, server.status());
+      return Object.assign({ sources: server.obsSourceCount(), motion: input ? input.motionSource() : 'off', capture: input ? input.captureMode() : 'off', profile: profileName(), configError: store.error(), warnings: store.warnings() }, server.status());
     }
   };
 }

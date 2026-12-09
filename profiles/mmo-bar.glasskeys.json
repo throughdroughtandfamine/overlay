@@ -223,7 +223,7 @@
       ],
       "mouse": {
         "show": true,
-        "shape": "ergo",
+        "shape": "mouse",
         "x": 6.3,
         "y": 0.25,
         "w": 2.4,

@@ -37,7 +37,6 @@ function createMirror(peer) {
     savePosition: (key, pos) => peer.request('savePosition', key, pos),
     setEdit: (on) => peer.request('setEdit', on),
     captureNext: () => peer.request('captureKey'),
-    foregroundProcess: () => peer.request('foreground'),
     quitAll: () => peer.request('quit')
   };
 }

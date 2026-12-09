@@ -52,7 +52,6 @@ function defaultConfig() {
     input: { capture: 'auto' },
     overlayWindow: { enabled: false, clickThrough: true, positions: {} },
     hotkeys: { toggleEdit: 'CommandOrControl+Alt+Shift+E', toggleOverlay: 'CommandOrControl+Alt+Shift+H' },
-    gameProfiles: [],
     profiles: { Default: defaultProfile() }
   };
 }

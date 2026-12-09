@@ -29,20 +29,23 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const errors = [];
   win.on('pageerror', (e) => errors.push(e.message));
   win.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-  await win.setViewportSize({ width: 1080, height: 720 });
-  await win.waitForSelector('.setup-head'); // opens on Setup
-  await win.click('.side >> text=Layout');
-  await win.waitForSelector('.editor .ek');
-  await sleep(500);
+  await win.setViewportSize({ width: 1280, height: 800 });
+  await win.waitForSelector('.ptabs'); // opens on Customise
+  await sleep(800);
+  await win.screenshot({ path: OUT + '-customise.png' });
+  await win.click('#editBtn');
+  await win.waitForSelector('#editLayer .ek');
+  await sleep(300);
   await win.screenshot({ path: OUT + '-layout.png' });
-  console.log('keys in editor:', await win.locator('.editor .ek').count());
+  console.log('keys in editor:', await win.locator('#editLayer .ek[data-i]').count());
 
-  // select W, drag it right by one unit
-  const w = win.locator('.editor .ek', { hasText: /^W$/ });
+  // select W, drag it right by two units and down by three (one unit = Q to W on screen)
+  const w = win.locator('#editLayer .ek[title="W"]');
   const box = await w.boundingBox();
-  await win.mouse.move(box.x + 20, box.y + 20);
+  const unit = box.x - (await win.locator('#editLayer .ek[title="Q"]').boundingBox()).x;
+  await win.mouse.move(box.x + 10, box.y + 10);
   await win.mouse.down();
-  await win.mouse.move(box.x + 20 + 52 * 2, box.y + 20 + 52 * 3, { steps: 6 });
+  await win.mouse.move(box.x + 10 + unit * 2, box.y + 10 + unit * 3, { steps: 6 });
   await win.mouse.up();
   await sleep(600);
   const saved = JSON.parse(fs.readFileSync(path.join(cfgDir, 'config.json'), 'utf8'));
@@ -60,13 +63,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   // Editor: marquee picks keys, Align top lines them up, arrows move the group, guides show while dragging
   {
-    const ed = await win.$('.editor');
-    const eb = await ed.boundingBox();
     const keysNow = () => JSON.parse(fs.readFileSync(path.join(cfgDir, 'config.json'), 'utf8')).profiles.Default.layout.keys;
-    const q = await win.$('.ek[data-i="1"]'); // Q
+    const q = await win.$('#editLayer .ek[data-i="1"]'); // Q
     const qb = await q.boundingBox();
     // a box from empty space above-left of Q down through the second row
-    await win.mouse.move(qb.x - 8, eb.y + 6);
+    await win.mouse.move(qb.x - 4, qb.y - 4);
     await win.mouse.down();
     await win.mouse.move(qb.x + qb.width * 3.2, qb.y + qb.height * 1.6, { steps: 6 });
     await win.mouse.up();
@@ -76,7 +77,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     await win.screenshot({ path: OUT + '-multi.png' });
     const picked = await win.$$eval('.ek.sel', (x) => x.map((e) => +e.dataset.i));
     const ys = new Set(keysNow().filter((k, i) => picked.includes(i)).map((k) => k.y));
-    await win.focus('.editor');
+    await win.focus('#editLayer');
     const before = keysNow().filter((k, i) => picked.includes(i)).map((k) => k.x);
     await win.keyboard.press('ArrowRight');
     await sleep(500);
@@ -99,7 +100,46 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     console.log('editor multi-select:', ok ? 'OK' : 'FAIL ' + JSON.stringify({ n, ys: [...ys], before, after, all, guidesShown }));
   }
 
-  for (const tab of ['Setup', 'Look', 'Mouse', 'Animation', 'Games', 'Advanced']) {
+  await win.click('#editBtn'); // done editing
+  // Customise: click the mouse on the preview -> Mouse section; star a theme -> first tile;
+  // own screenshot as backdrop; Compare doesn't save anything; Size buttons scale.
+  {
+    const cfgNow = () => JSON.parse(fs.readFileSync(path.join(cfgDir, 'config.json'), 'utf8'));
+    await sleep(400);
+    await win.click('#editLayer .hit.mouse');
+    await sleep(300);
+    const jumped = await win.getAttribute('.ptabs button.on', 'data-s');
+    await win.click('.ptabs >> text=Theme');
+    await sleep(300);
+    const tile = win.locator('.tile', { hasText: 'Terminal' });
+    await tile.hover();
+    await tile.locator('.star').click();
+    await sleep(300);
+    const firstTile = await win.locator('.tile .tname').first().innerText();
+    await win.setInputFiles('#bdFile', path.join(ROOT, 'docs', 'hero.png'));
+    await sleep(800);
+    const bd = await win.getAttribute('#preview', 'class');
+    const before = JSON.stringify(cfgNow());
+    const cb = await win.locator('#compareBtn').boundingBox();
+    await win.mouse.move(cb.x + 10, cb.y + 10);
+    await win.mouse.down();
+    await sleep(300);
+    await win.screenshot({ path: OUT + '-compare.png' });
+    await win.mouse.up();
+    await sleep(300);
+    const unchanged = JSON.stringify(cfgNow()) === before;
+    await win.click('.row[data-k^="size"] .seg >> text=L');
+    await sleep(500);
+    const scale = cfgNow().profiles.Default.themeOverrides.scale;
+    const ok = jumped === 'mouse' && firstTile === 'Terminal' && /bd-image/.test(bd) && unchanged && scale === 1.3;
+    console.log('customise:', ok ? 'OK' : 'FAIL ' + JSON.stringify({ jumped, firstTile, bd, unchanged, scale }));
+  }
+  for (const sec of ['Theme', 'Keys', 'Layout', 'Mouse', 'Motion']) {
+    await win.click(`.ptabs >> text=${sec}`);
+    await sleep(500);
+    await win.screenshot({ path: OUT + '-' + sec.toLowerCase() + '.png' });
+  }
+  for (const tab of ['Setup', 'Advanced']) {
     await win.click(`.side >> text=${tab}`);
     await sleep(800);
     await win.screenshot({ path: OUT + '-' + tab.toLowerCase() + '.png' });
@@ -128,7 +168,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await sleep(800);
   if (ov) await ov.screenshot({ path: OUT + '-overlaywin-neon.png' });
   // Look -> Save as theme: writes a user theme and switches the profile to it
-  await win.click('.side >> text=Look');
+  await win.click('.side >> text=Customise');
+  await win.click('.ptabs >> text=Theme');
   await win.click('text=Save as theme…');
   await win.fill('#dlgInput', 'My Look');
   await win.press('#dlgInput', 'Enter');

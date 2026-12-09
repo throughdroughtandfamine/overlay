@@ -390,7 +390,8 @@
       if (msg.m) engine.addMotion(msg.m[0], msg.m[1]);
       wake();
     } else if (msg.t === 'config') {
-      build(msg);
+      realMsg = msg;
+      build(look ? Object.assign({}, msg, look) : msg);
       wake();
     } else if (msg.t === 'state') {
       held.clear();
@@ -582,6 +583,24 @@
       setTimeout(connect, retry);
       retry = Math.min(retry * 2, 5000);
     };
+  }
+
+  // Settings preview only: the settings page can show a look that isn't saved
+  // (theme hover, hold to compare). { gk: 'look', theme?, profile? } or { gk: 'look', clear: true }.
+  let realMsg = null;
+  let look = null;
+  if (role === 'preview') {
+    addEventListener('message', (e) => {
+      const d = e.data;
+      if (e.source !== parent || !d || d.gk !== 'look') return;
+      look = d.clear ? null : { theme: d.theme || undefined, profile: d.profile || undefined };
+      if (look && !look.theme) delete look.theme;
+      if (look && !look.profile) delete look.profile;
+      if (realMsg) {
+        build(look ? Object.assign({}, realMsg, look) : realMsg);
+        wake();
+      }
+    });
   }
 
   addEventListener('resize', () => {

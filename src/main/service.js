@@ -163,7 +163,6 @@ function createService({ core, shell = null, launchUi, quit }) {
       if (reopen) settingsWanted = true;
       return true;
     },
-    foreground: () => core.foregroundProcess(),
     quit: () => {
       setImmediate(quit);
       return true;

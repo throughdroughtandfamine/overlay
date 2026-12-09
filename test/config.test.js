@@ -67,16 +67,13 @@ test('profile helpers: create, rename, delete, export/import', () => {
   let c = clean(defaultConfig(), []);
   const created = createProfile(c, 'CS2', 'Default');
   c = created.config;
-  c.gameProfiles.push({ process: 'cs2.exe', profile: 'CS2' });
   c = renameProfile(c, 'CS2', 'Counter-Strike');
   assert.ok(c.profiles['Counter-Strike']);
-  assert.strictEqual(c.gameProfiles[0].profile, 'Counter-Strike');
   const exported = JSON.parse(JSON.stringify(exportProfile(c, 'Counter-Strike')));
   const imported = importProfile(c, exported);
   assert.strictEqual(imported.name, 'Counter-Strike 2');
   assert.deepStrictEqual(imported.config.profiles['Counter-Strike 2'], c.profiles['Counter-Strike']);
   c = deleteProfile(imported.config, 'Counter-Strike');
-  assert.deepStrictEqual(c.gameProfiles, []);
   c = deleteProfile(deleteProfile(c, 'Counter-Strike 2'), 'Default');
   assert.deepStrictEqual(Object.keys(c.profiles), ['Default'], 'the last profile cannot be deleted');
   assert.throws(() => importProfile(c, 'nope'));
@@ -165,4 +162,15 @@ test('every bundled layout is valid, uses known keys and a bundled theme', () =>
     assert.ok(themes.has(profile.theme), `${f}: theme ${profile.theme}`);
     for (const k of profile.layout.keys) for (const code of k.codes) assert.ok(known.has(code), `${f}: ${code}`);
   }
+});
+
+test('removed settings migrate quietly: per-game rules, ergo mouse', () => {
+  const raw = defaultConfig();
+  raw.gameProfiles = [{ process: 'cs2.exe', profile: 'Default' }];
+  raw.profiles.Default.layout.mouse.shape = 'ergo';
+  const w = [];
+  const c = clean(raw, w);
+  assert.deepStrictEqual(w, []);
+  assert.strictEqual(c.gameProfiles, undefined);
+  assert.strictEqual(c.profiles.Default.layout.mouse.shape, 'mouse');
 });

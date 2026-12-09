@@ -182,8 +182,6 @@ function createInput(handlers, deps = {}) {
 
   return {
     start, stop, setMotion, readMotion,
-    foregroundProcess: () => (rawInput && rawInput.foregroundProcess ? rawInput.foregroundProcess() : null),
-    hasForeground: Boolean(rawInput && rawInput.foregroundProcess),
     captureMode: () => mode,
     motionSource: () => motion
   };

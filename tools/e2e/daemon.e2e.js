@@ -48,9 +48,8 @@ const get = (url) => new Promise((resolve) => http.get(url, (r) => { r.resume();
   // 2. Settings in a UI process (as the background would start it), saving through the pipe.
   const app = await electron.launch({ executablePath: ELECTRON, args: [ROOT, '--no-sandbox', '--ui', '--settings'], env });
   const win = await app.firstWindow();
-  await win.waitForSelector('.setup-head', { timeout: 15000 });
+  await win.waitForSelector('.ptabs', { timeout: 15000 });
   console.log('settings opened in the UI process');
-  await win.click('.side >> text=Look');
   await sleep(400);
   const before = JSON.parse(fs.readFileSync(path.join(dir, 'config.json'), 'utf8')).profiles.Default.theme;
   const tiles = win.locator('button.tile');
@@ -59,6 +58,14 @@ const get = (url) => new Promise((resolve) => http.get(url, (r) => { r.resume();
   const after = JSON.parse(fs.readFileSync(path.join(dir, 'config.json'), 'utf8')).profiles.Default.theme;
   console.log('theme saved through the pipe:', before, '->', after);
   if (before === after) fail('theme click did not save');
+  // Save as theme: the UI process writes the file, the background picks it up and switches to it.
+  await win.click('text=Save as theme…');
+  await win.fill('#dlgInput', 'Pipe Look');
+  await win.press('#dlgInput', 'Enter');
+  await sleep(2000);
+  const mine = JSON.parse(fs.readFileSync(path.join(dir, 'config.json'), 'utf8')).profiles.Default.theme;
+  console.log('save as theme through the pipe:', mine);
+  if (mine !== 'pipe-look') fail('save as theme in background mode');
   const uiPid = app.process().pid;
   await win.close();
   await sleep(2500);
