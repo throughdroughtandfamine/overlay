@@ -7,7 +7,7 @@
 - Screen map: the monitor list shows each display's scaling.
 
 ## 0.3.0
-- Much lighter in OBS mode: the background part (input, overlay server, tray, hotkeys) now runs without a browser engine. About 20 MB instead of 50 MB, in one process instead of five (Linux measurement; CI measures Windows).
+- Much lighter in OBS mode: the background part (input, overlay server, tray, hotkeys) now runs without a browser engine. On Windows: 17 MB in one process instead of 37 MB in three.
 - Settings and the on-screen window run in a separate process that starts when needed and exits completely when they close.
 - Turning on the on-screen window no longer restarts all of GlassKeys, only its window process. Settings stay open.
 - `GlassKeys.exe --quit` stops a running GlassKeys.

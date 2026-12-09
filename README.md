@@ -185,7 +185,15 @@ The dot path at 60 Hz and 240 Hz differs by at most 1.8 px on a 54 px radius, so
 
 With the frame cap removed, the overlay ran at about 1,000 fps with a p95 frame time of 1.4–2 ms, well inside the 4.2 ms budget of a 240 Hz display.
 
-**Whole app** (`xvfb-run node tools/bench/app-usage.js`, Linux container with software rendering; Windows numbers will differ). *Private* memory is what Windows Task Manager shows as "Memory"; PSS also counts the mapped program file.
+**Whole app on Windows** (packaged exe, measured by CI on a GitHub Windows runner, `tools/diag/windows-input.js --app`; private working set = Task Manager's "Memory"):
+
+| Mode | Memory | Processes |
+|---|---|---|
+| OBS mode (tray only) | **17 MB** | 1 |
+| On-screen window | 81 MB | 5 |
+| *Before 0.3, OBS mode* | *37 MB* | *3* |
+
+**Whole app on Linux** (`xvfb-run node tools/bench/app-usage.js`, Linux container with software rendering; Windows numbers will differ). *Private* memory is what Windows Task Manager shows as "Memory"; PSS also counts the mapped program file.
 
 | Mode | CPU (one core) | Private memory | PSS | Processes |
 |---|---|---|---|---|
@@ -196,9 +204,9 @@ With the frame cap removed, the overlay ran at about 1,000 fps with a p95 frame 
 
 ¹ In this container there is no GPU, so compositing runs on the CPU, and input comes through X11 hooks rather than Raw Input. On Windows with a GPU both shares drop. In OBS mode the drawing happens inside OBS, and GlassKeys itself only forwards input.
 
-**How it stays small.** The part that runs all the time (input, the overlay server, config, tray icon and hotkeys) is plain Node with no browser engine. Chromium starts only while Settings or the on-screen window is open, and it exits completely when you close them. CI measures the packaged app on Windows on every build (`tools/diag/windows-input.js --app`).
+**How it stays small.** The part that runs all the time (input, the overlay server, config, tray icon and hotkeys) is plain Node with no browser engine. Chromium starts only while Settings or the on-screen window is open, and it exits completely when you close them. CI measures the packaged app on Windows on every build.
 
-**Compared with NohBoard.** NohBoard is a native WinForms app. It redraws its whole keyboard on a 33 ms timer even when nothing happens, and it captures input with low-level hooks. GlassKeys uses less idle CPU (truly 0: no timers, no frames) and adds no hooks to Windows' input path. In OBS mode its memory is now in NohBoard's range (a few tens of MB). With the on-screen window it needs Chromium to draw, so it uses more. NohBoard has not been measured side by side on the same machine.
+**Compared with NohBoard.** NohBoard is a native WinForms app. It redraws its whole keyboard on a 33 ms timer even when nothing happens, and it captures input with low-level hooks. GlassKeys uses less idle CPU (truly 0: no timers, no frames) and adds no hooks to Windows' input path. In OBS mode it now uses about 17 MB, in NohBoard's range (a few tens of MB). With the on-screen window it needs Chromium to draw, so it uses more. NohBoard has not been measured side by side on the same machine.
 
 ## Privacy
 
