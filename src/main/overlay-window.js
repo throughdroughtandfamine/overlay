@@ -21,6 +21,7 @@ function createOverlayWindow(core, { onMoved = () => {} } = {}) {
     return GKLayout.outerSize(core.profile().layout, core.theme());
   }
 
+
   function clampTo(display, pos, sz) {
     const wa = display.workArea;
     return {
@@ -45,11 +46,7 @@ function createOverlayWindow(core, { onMoved = () => {} } = {}) {
     if (!win) return;
     const [x, y] = win.getPosition();
     const k = displayKey(screen.getDisplayMatching(win.getBounds()));
-    const c = JSON.parse(JSON.stringify(core.store.get()));
-    delete c.overlayWindow.positions[k]; // re-insert so it becomes the most recent
-    c.overlayWindow.positions[k] = { x, y };
-    core.saveQuiet(c);
-    onMoved();
+    Promise.resolve(core.savePosition(k, { x, y })).catch(() => {}).then(onMoved);
   }
 
   function displayById(id) {

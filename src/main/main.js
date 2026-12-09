@@ -1,11 +1,15 @@
-// Electron entry: tray, hotkeys, settings window and optional overlay window
-// around core.js. No telemetry, no update checks, no outbound connections.
+// Electron entry. Three ways to run:
+//   launcher (Windows default): starts the background process (plain Node, no
+//     Chromium: see daemon.js) or asks a running one to show settings, then exits.
+//   --ui: the UI process that daemon.js starts for settings and the on-screen window.
+//   in-process: everything in this process (Linux, tests, or if the background can't start).
+// --background: start in the tray without opening settings. --quit: stop a running GlassKeys.
+// No telemetry, no update checks, no outbound connections.
 const fs = require('fs');
 const path = require('path');
-const { app, BrowserWindow, Tray, Menu, nativeImage, globalShortcut } = require('electron');
-const { createCore } = require('./core');
-const { createOverlayWindow } = require('./overlay-window');
-const { registerIpc } = require('./ipc');
+const { spawn } = require('child_process');
+const { app, Tray, Menu, nativeImage, globalShortcut } = require('electron');
+const rpc = require('./rpc');
 
 const ROOT = path.join(__dirname, '..', '..');
 const ASSETS = path.join(__dirname, '..', 'assets');
@@ -15,183 +19,154 @@ const FIREWALL_SCRIPT = app.isPackaged
 
 // Tests point GLASSKEYS_CONFIG_DIR at a temp folder (config and Chromium data).
 if (process.env.GLASSKEYS_CONFIG_DIR) app.setPath('userData', process.env.GLASSKEYS_CONFIG_DIR);
+const DIR = app.getPath('userData');
+const argv = process.argv;
+const background = argv.includes('--background');
 
-// Without an on-screen window OBS draws the overlay, so skip the GPU process (~65 MB).
-// Turning the window on later relaunches the app with the GPU (see onChange).
 function overlayWindowWanted() {
   try {
-    return Boolean(JSON.parse(fs.readFileSync(path.join(app.getPath('userData'), 'config.json'), 'utf8')).overlayWindow.enabled);
+    return Boolean(JSON.parse(fs.readFileSync(path.join(DIR, 'config.json'), 'utf8')).overlayWindow.enabled);
   } catch (err) {
     return false;
   }
 }
-const gpuOff = !overlayWindowWanted();
+
+function mode() {
+  if (argv.includes('--ui')) return 'ui';
+  const m = process.env.GLASSKEYS_MODE;
+  if (m === 'inproc' || m === 'daemon') return m === 'daemon' ? 'launcher' : 'inproc';
+  return process.platform === 'win32' ? 'launcher' : 'inproc';
+}
+
+const MODE = mode();
+// Without an on-screen window nothing here draws to the screen, so skip the GPU process (~65 MB).
+const gpuOff = MODE !== 'launcher' && !overlayWindowWanted();
 if (gpuOff) app.disableHardwareAcceleration();
+app.setAppUserModelId('com.glasskeys.app');
 
+if (MODE === 'launcher') launcher();
+else if (MODE === 'ui') uiProcess();
+else inproc();
 
-if (!app.requestSingleInstanceLock()) {
-  app.quit();
-} else {
-  app.setAppUserModelId('com.glasskeys.app');
-  app.on('second-instance', () => showSettings());
-  app.whenReady().then(start);
-  app.on('window-all-closed', () => { /* keep running in the tray */ });
-}
-
-let core = null;
-let overlay = null;
-let tray = null;
-let settings = null;
-let ipc = null;
-let quitting = false;
-let hotkeys = { toggleEdit: '', toggleOverlay: '' };
-
-async function start() {
-  core = createCore({ configDir: app.getPath('userData') });
-  overlay = createOverlayWindow(core, { onMoved: () => pushState() });
-  core.events.on('change', onChange);
-  core.events.on('error', () => pushState());
-  await core.start();
-
-  ipc = registerIpc(core, { firewallScript: FIREWALL_SCRIPT, setEdit, overlay });
-  tray = new Tray(nativeImage.createFromPath(path.join(ASSETS, 'tray.png')));
-  tray.setToolTip('GlassKeys');
-  tray.on('click', () => showSettings());
-  onChange();
-  if (!process.argv.includes('--background')) showSettings();
-}
-
-function onChange() {
-  if (gpuOff && core.store.get().overlayWindow.enabled) {
-    app.relaunch({ args: process.argv.slice(1).filter((a) => a !== '--background') });
-    return quit();
+// ---- launcher -----------------------------------------------------------
+async function launcher() {
+  const running = await rpc.connect(DIR, 'cli');
+  if (argv.includes('--quit')) {
+    if (running) await running.request('quit').catch(() => {});
+    return app.exit(0);
   }
-  overlay.sync();
-  registerHotkeys();
-  buildTrayMenu();
-  pushState();
-}
-
-let pushTimer = null;
-function pushState() {
-  if (!settings || settings.isDestroyed()) return;
-  clearTimeout(pushTimer);
-  pushTimer = setTimeout(() => {
-    if (settings && !settings.isDestroyed()) settings.webContents.send('state:changed', ipc.state());
-  }, 30);
-}
-
-function setEdit(on) {
-  core.setEdit(on);
-  overlay.sync();
-  buildTrayMenu();
-  pushState();
-  return core.isEdit();
-}
-
-function toggleOverlay() {
-  core.setHidden(!core.isHidden());
-}
-
-function toggleEdit() {
-  if (!core.store.get().overlayWindow.enabled) return showSettings();
-  setEdit(!core.isEdit());
-}
-
-function registerHotkeys() {
-  const want = core.store.get().hotkeys;
-  if (want.toggleEdit === hotkeys.toggleEdit && want.toggleOverlay === hotkeys.toggleOverlay) return;
-  globalShortcut.unregisterAll();
-  hotkeys = Object.assign({}, want);
-  for (const [accel, fn] of [[want.toggleEdit, toggleEdit], [want.toggleOverlay, toggleOverlay]]) {
-    if (!accel) continue;
-    try {
-      globalShortcut.register(accel, fn);
-    } catch (err) {
-      // invalid accelerator text: ignored (Settings shows the field as is)
+  if (running) {
+    if (!background) await running.request('show').catch(() => {});
+    return app.exit(0);
+  }
+  const passthrough = argv.filter((a) => a === '--no-sandbox');
+  const uiCmd = [process.execPath].concat(app.isPackaged ? [] : [app.getAppPath()], passthrough);
+  const env = Object.assign({}, process.env, {
+    ELECTRON_RUN_AS_NODE: '1',
+    GLASSKEYS_CONFIG_DIR: DIR,
+    GLASSKEYS_UI_CMD: JSON.stringify(uiCmd)
+  });
+  const child = spawn(process.execPath, [path.join(__dirname, 'daemon.js')].concat(background ? [] : ['--settings']), {
+    env, detached: true, stdio: 'ignore', windowsHide: true
+  });
+  child.on('error', () => {});
+  child.unref();
+  for (let i = 0; i < 40; i++) {
+    await new Promise((r) => setTimeout(r, 200));
+    const peer = await rpc.connect(DIR, 'cli', 500);
+    if (peer) {
+      peer.close();
+      return app.exit(0);
     }
+    if (child.exitCode !== null) break;
   }
+  // The background process didn't come up: run everything in this process instead.
+  try { child.kill(); } catch (err) { /* gone */ }
+  inproc();
 }
 
-function buildTrayMenu() {
-  if (!tray) return;
-  const c = core.store.get();
-  const active = core.profileName();
-  const profileItems = Object.keys(c.profiles).map((name) => ({
-    label: name,
-    type: 'radio',
-    checked: name === active,
-    click: () => core.save(Object.assign({}, core.store.get(), { activeProfile: name }))
-  }));
-  tray.setContextMenu(Menu.buildFromTemplate([
-    { label: 'GlassKeys', enabled: false },
-    { label: 'Profile', submenu: profileItems },
-    { type: 'separator' },
-    {
-      label: 'On-screen overlay',
-      type: 'checkbox',
-      checked: c.overlayWindow.enabled,
-      click: (item) => {
-        const next = JSON.parse(JSON.stringify(core.store.get()));
-        next.overlayWindow.enabled = item.checked;
-        core.save(next);
+// ---- UI process -----------------------------------------------------------
+async function uiProcess() {
+  await app.whenReady();
+  const peer = await rpc.connect(DIR, 'ui', 4000);
+  if (!peer) return app.exit(1);
+  const { startUi } = require('./ui');
+  startUi({ peer, inproc: false, gpuOff, firewallScript: FIREWALL_SCRIPT, openSettings: argv.includes('--settings') });
+  app.on('window-all-closed', () => { /* ui.js decides when to leave */ });
+}
+
+// ---- in-process -----------------------------------------------------------
+function electronShell(onEvent) {
+  const tray = new Tray(nativeImage.createFromPath(path.join(ASSETS, 'tray.png')));
+  tray.setToolTip('GlassKeys');
+  tray.on('click', () => onEvent({ type: 'click' }));
+  const toTemplate = (items) => items.map((it) => {
+    if (it.type === 'separator') return { type: 'separator' };
+    if (it.submenu) return { label: it.label, submenu: toTemplate(it.submenu) };
+    const t = { label: it.label, enabled: it.enabled !== false, click: () => onEvent({ type: 'menu', id: it.id }) };
+    if (it.radio) Object.assign(t, { type: 'radio', checked: Boolean(it.checked) });
+    else if (it.checked !== undefined) Object.assign(t, { type: 'checkbox', checked: Boolean(it.checked) });
+    return t;
+  });
+  return {
+    trayShown: true,
+    menu: (items) => tray.setContextMenu(Menu.buildFromTemplate(toTemplate(items))),
+    hotkeys(list) {
+      globalShortcut.unregisterAll();
+      for (const h of list) {
+        try {
+          globalShortcut.register(h.accel, () => onEvent({ type: 'hotkey', id: h.id }));
+        } catch (err) {
+          // invalid accelerator text: ignored (Settings shows the field as is)
+        }
       }
     },
-    { label: 'Edit overlay position', type: 'checkbox', checked: core.isEdit(), enabled: c.overlayWindow.enabled, accelerator: c.hotkeys.toggleEdit || undefined, click: (item) => setEdit(item.checked) },
-    { label: 'Hide overlay', type: 'checkbox', checked: core.isHidden(), accelerator: c.hotkeys.toggleOverlay || undefined, click: () => toggleOverlay() },
-    { type: 'separator' },
-    { label: 'Settings…', click: () => showSettings() },
-    { label: 'Quit', click: () => quit() }
-  ]));
+    stop() {
+      globalShortcut.unregisterAll();
+      tray.destroy();
+    }
+  };
 }
 
-function showSettings() {
-  if (settings && !settings.isDestroyed()) {
-    settings.show();
-    settings.focus();
-    return;
+function inproc() {
+  if (!app.requestSingleInstanceLock()) return app.quit();
+  const { createCore } = require('./core');
+  const { createService } = require('./service');
+  const { startUi } = require('./ui');
+  let core = null;
+  let service = null;
+  let shell = null;
+  let quitting = false;
+
+  async function quit() {
+    if (quitting) return;
+    quitting = true;
+    service.stop();
+    if (shell) shell.stop();
+    await core.stop();
+    app.quit();
   }
-  settings = new BrowserWindow({
-    width: 1100,
-    height: 860,
-    minWidth: 880,
-    minHeight: 640,
-    show: false,
-    backgroundColor: '#0f1115',
-    title: 'GlassKeys',
-    icon: path.join(ASSETS, 'icon.png'),
-    autoHideMenuBar: true,
-    webPreferences: {
-      preload: path.join(__dirname, 'preload.js'),
-      contextIsolation: true,
-      nodeIntegration: false,
-      sandbox: true,
-      spellcheck: false
+
+  app.on('window-all-closed', () => { /* keep running in the tray */ });
+  app.on('second-instance', () => service && service.showSettings());
+  app.on('before-quit', () => {
+    if (!quitting && core) {
+      quitting = true;
+      if (shell) shell.stop();
+      core.stop();
     }
   });
-  settings.webContents.on('will-navigate', (e) => e.preventDefault());
-  settings.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-  settings.loadFile(path.join(__dirname, '..', 'settings', 'index.html'));
-  settings.once('ready-to-show', () => settings.show());
-  // Closing destroys the window (frees its renderer); the app stays in the tray.
-  settings.on('closed', () => {
-    settings = null;
-    if (core.isEdit()) setEdit(false);
+
+  app.whenReady().then(async () => {
+    core = createCore({ configDir: DIR });
+    await core.start();
+    // The UI half lives in this process for good: the tray app is the Electron app.
+    const [servicePeer, uiPeer] = rpc.localPair();
+    service = createService({ core, quit, launchUi: () => {} });
+    shell = electronShell((ev) => service.onShell(ev));
+    service.setShell(shell);
+    startUi({ peer: uiPeer, inproc: true, gpuOff, firewallScript: FIREWALL_SCRIPT, openSettings: !background });
+    service.attachUi(servicePeer);
+    service.start();
   });
 }
-
-async function quit() {
-  quitting = true;
-  globalShortcut.unregisterAll();
-  overlay.destroy();
-  await core.stop();
-  app.quit();
-}
-
-app.on('before-quit', () => {
-  if (!quitting && core) {
-    quitting = true;
-    globalShortcut.unregisterAll();
-    core.stop();
-  }
-});

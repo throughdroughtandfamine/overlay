@@ -189,4 +189,4 @@ function createInput(handlers, deps = {}) {
   };
 }
 
-module.exports = { createInput, decodeRaw, KEYCODES };
+module.exports = { createInput, decodeRaw, KEYCODES, loadRawInput };

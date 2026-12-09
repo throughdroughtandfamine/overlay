@@ -85,7 +85,7 @@ The window is transparent, frameless, always on top and click-through. You see i
 | `Ctrl+Alt+Shift+E` | Edit mode (move the on-screen overlay) |
 | `Ctrl+Alt+Shift+H` | Show / hide the overlay everywhere. While hidden, **no input is forwarded at all** (handy before typing a password). |
 
-Change them in **Advanced → Hotkeys**: click a field and press the combination (Backspace clears). The tray menu switches profiles, toggles the on-screen overlay, edit mode and hide, and opens settings. Start with `GlassKeys.exe --background` to go straight to the tray (useful for autostart).
+Change them in **Advanced → Hotkeys**: click a field and press the combination (Backspace clears). The tray menu switches profiles, toggles the on-screen overlay, edit mode and hide, and opens settings. Start with `GlassKeys.exe --background` to go straight to the tray (useful for autostart). `GlassKeys.exe --quit` stops a running GlassKeys.
 
 ## Customising
 
@@ -185,17 +185,20 @@ The dot path at 60 Hz and 240 Hz differs by at most 1.8 px on a 54 px radius, so
 
 With the frame cap removed, the overlay ran at about 1,000 fps with a p95 frame time of 1.4–2 ms, well inside the 4.2 ms budget of a 240 Hz display.
 
-**Whole app** (`xvfb-run node tools/bench/app-usage.js`, Linux container with software rendering; Windows numbers will differ):
+**Whole app** (`xvfb-run node tools/bench/app-usage.js`, Linux container with software rendering; Windows numbers will differ). *Private* memory is what Windows Task Manager shows as "Memory"; PSS also counts the mapped program file.
 
-| Mode | CPU (one core) | Memory (PSS, all processes) |
-|---|---|---|
-| OBS mode, idle (tray only) | **0 %** | 136 MB (GPU process skipped) |
-| On-screen window, idle | **0.05 %** | 255 MB |
-| On-screen window, constant mouse movement + keys | 20.7 % ¹ | 270 MB |
+| Mode | CPU (one core) | Private memory | PSS | Processes |
+|---|---|---|---|---|
+| OBS mode, idle (tray only) | **0 %** | **20 MB** | 109 MB | 1 |
+| On-screen window, idle | **0 %** | 102 MB | 290 MB | 6 |
+| On-screen window, constant mouse movement + keys | 17 % ¹ | 116 MB | 305 MB | 6 |
+| *Before 0.3, OBS mode* | *0 %* | *50 MB* | *152 MB* | *5* |
 
 ¹ In this container there is no GPU, so compositing runs on the CPU, and input comes through X11 hooks rather than Raw Input. On Windows with a GPU both shares drop. In OBS mode the drawing happens inside OBS, and GlassKeys itself only forwards input.
 
-**Compared with NohBoard.** NohBoard is a native WinForms app. It redraws its whole keyboard on a 33 ms timer even when nothing happens, and it captures input with low-level hooks. GlassKeys uses less idle CPU (truly 0: no timers, no frames) and adds no hooks to Windows' input path. **Memory is the one thing it can't match**: Electron's baseline is roughly 100–200 MB, while NohBoard typically uses a few tens of MB. To keep this low, no window and no GPU process run in OBS mode (turning on the on-screen window restarts GlassKeys once with the GPU), the settings window is destroyed when you close it, and there is no updater. NohBoard has not been measured side by side on the same machine.
+**How it stays small.** The part that runs all the time (input, the overlay server, config, tray icon and hotkeys) is plain Node with no browser engine. Chromium starts only while Settings or the on-screen window is open, and it exits completely when you close them. CI measures the packaged app on Windows on every build (`tools/diag/windows-input.js --app`).
+
+**Compared with NohBoard.** NohBoard is a native WinForms app. It redraws its whole keyboard on a 33 ms timer even when nothing happens, and it captures input with low-level hooks. GlassKeys uses less idle CPU (truly 0: no timers, no frames) and adds no hooks to Windows' input path. In OBS mode its memory is now in NohBoard's range (a few tens of MB). With the on-screen window it needs Chromium to draw, so it uses more. NohBoard has not been measured side by side on the same machine.
 
 ## Privacy
 
@@ -237,7 +240,9 @@ The native module (`native/rawinput`, Raw Input plus foreground-app lookup) reso
 
 ```
 src/main/      input.js (capture) → hub.js (≤1 message per client frame) → server.js (HTTP+WS)
-               core.js (config, themes, profiles, game rules), main.js (tray, hotkeys, windows)
+               core.js (config, themes, profiles, game rules), service.js (tray menu, hotkeys)
+               daemon.js (background process, plain Node) ⇄ rpc.js ⇄ ui.js (settings and on-screen windows)
+               main.js (launcher; in-process mode on Linux and for tests)
 src/overlay/   anim.js (physics core, no DOM) + overlay.js (DOM writes: transform/opacity only)
 src/settings/  settings window and layout editor (no framework)
 src/shared/    key names and layout geometry, used by both sides

@@ -9,7 +9,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { execFileSync, spawn } = require('child_process');
+const { execFileSync, spawn, spawnSync } = require('child_process');
 const WebSocket = require('ws');
 const { createCore } = require('../../src/main/core');
 const { defaultConfig } = require('../../src/main/defaults');
@@ -29,6 +29,16 @@ public static class Inj {
   public static void Key(ushort vk, ushort scan, bool up) { INPUT x = new INPUT(); x.type = 1; x.u.ki.vk = vk; x.u.ki.scan = scan; x.u.ki.flags = up ? 2u : 0u; Send(x); }
 }`;
 
+// GlassKeys processes with their private working set (Task Manager's "Memory" column).
+function usage(label) {
+  const ps = "Get-CimInstance Win32_PerfFormattedData_PerfProc_Process | Where-Object { $_.Name -like 'GlassKeys*' } | ForEach-Object { '{0} {1:N1} {2:N1}' -f $_.IDProcess, ($_.WorkingSetPrivate / 1MB), ($_.WorkingSet / 1MB) }";
+  const out = execFileSync('powershell.exe', ['-NoProfile', '-Command', ps], { encoding: 'utf8' }).trim();
+  const rows = out ? out.split(/\r?\n/) : [];
+  const total = rows.reduce((s, r) => s + Number(r.split(' ')[1].replace(/,/g, '')), 0);
+  console.log(`memory, ${label}: ${rows.length} process(es), ${total.toFixed(1)} MB private working set [pid private MB, working set MB: ${rows.join(' | ')}]`);
+  return rows.length;
+}
+
 function inject(lines) {
   const script = `Add-Type -TypeDefinition @'\n${CSHARP}\n'@\n${lines.join('\n')}`;
   execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], { stdio: 'inherit' });
@@ -47,11 +57,17 @@ const key = (vk, scan) => [`[Inj]::Key(${vk}, ${scan}, $false)`, `[Inj]::Key(${v
   let core = null;
   let app = null;
   let port = cfg.server.port;
+  const appEnv = Object.assign({}, process.env, { GLASSKEYS_CONFIG_DIR: dir });
   if (appExe) {
-    cfg.overlayWindow.enabled = true;
+    // Started like a user would: the launcher leaves, the background process stays.
+    app = spawn(appExe, ['--background'], { env: appEnv, stdio: 'ignore' });
+    await sleep(8000);
+    console.log(`launcher exit code: ${app.exitCode}`);
+    usage('OBS mode (tray only)');
+    cfg.overlayWindow.enabled = true; // hot reload: the UI process starts with the overlay window
     fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify(cfg));
-    app = spawn(appExe, ['--background'], { env: Object.assign({}, process.env, { GLASSKEYS_CONFIG_DIR: dir }), stdio: 'ignore' });
-    await sleep(8000); // app, tray and overlay window up
+    await sleep(8000);
+    usage('on-screen window');
     console.log(`host: full app ${path.basename(appExe)} with its overlay window, port ${port}`);
   } else {
     core = createCore({ configDir: dir });
@@ -93,7 +109,22 @@ const key = (vk, scan) => [`[Inj]::Key(${vk}, ${scan}, $false)`, `[Inj]::Key(${v
   console.log(`movement received: ${motion.toFixed(1)} px in ${msgs.filter((m) => m.m).length} messages`);
   ws.close();
   if (core) await core.stop();
-  if (app) app.kill();
+  if (app) {
+    spawnSync(appExe, ['--quit'], { env: appEnv, stdio: 'ignore' });
+    await sleep(3000);
+    const left = usage('after --quit');
+    if (left) {
+      console.log('FAIL: GlassKeys processes still running after --quit');
+      process.exit(1);
+    }
+    // For comparison: the old all-in-Electron mode, OBS mode.
+    cfg.overlayWindow.enabled = false;
+    fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify(cfg));
+    const old = spawn(appExe, ['--background'], { env: Object.assign({}, appEnv, { GLASSKEYS_MODE: 'inproc' }), stdio: 'ignore' });
+    await sleep(8000);
+    usage('in-process mode (before 0.3), OBS mode');
+    spawnSync('taskkill', ['/PID', String(old.pid), '/T', '/F'], { stdio: 'ignore' });
+  }
   if (missing.length || motion === 0) {
     console.log(`FAIL: missing ${[...missing, motion === 0 ? 'movement' : ''].filter(Boolean).join(', ')}`);
     process.exit(1);

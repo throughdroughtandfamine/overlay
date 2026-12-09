@@ -29,7 +29,7 @@ function lanAddresses() {
   return out;
 }
 
-function registerIpc(core, { firewallScript, setEdit, overlay }) {
+function registerIpc(core, { firewallScript, overlay }) {
   const templates = loadTemplates();
   const state = () => {
     const s = core.status();
@@ -53,26 +53,26 @@ function registerIpc(core, { firewallScript, setEdit, overlay }) {
   const parentWin = (e) => BrowserWindow.fromWebContents(e.sender);
 
   ipcMain.handle('state:get', state);
-  ipcMain.handle('config:save', (e, next) => {
-    save(next);
+  ipcMain.handle('config:save', async (e, next) => {
+    await save(next);
     return state();
   });
-  ipcMain.handle('profile:create', (e, name, copyFrom) => {
+  ipcMain.handle('profile:create', async (e, name, copyFrom) => {
     const r = createProfile(core.store.get(), name, copyFrom);
     r.config.activeProfile = r.name;
-    save(r.config);
+    await save(r.config);
     return r.name;
   });
-  ipcMain.handle('profile:rename', (e, from, to) => {
-    save(renameProfile(core.store.get(), from, to));
+  ipcMain.handle('profile:rename', async (e, from, to) => {
+    await save(renameProfile(core.store.get(), from, to));
     return core.store.get().activeProfile;
   });
-  ipcMain.handle('profile:delete', (e, name) => {
-    save(deleteProfile(core.store.get(), name));
+  ipcMain.handle('profile:delete', async (e, name) => {
+    await save(deleteProfile(core.store.get(), name));
   });
-  ipcMain.handle('profile:activate', (e, name) => {
+  ipcMain.handle('profile:activate', async (e, name) => {
     const c = core.store.get();
-    if (c.profiles[name]) save(Object.assign({}, c, { activeProfile: name }));
+    if (c.profiles[name]) await save(Object.assign({}, c, { activeProfile: name }));
   });
   ipcMain.handle('profile:export', async (e, name) => {
     const r = await dialog.showSaveDialog(parentWin(e), {
@@ -95,13 +95,13 @@ function registerIpc(core, { firewallScript, setEdit, overlay }) {
     const data = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^﻿/, ''));
     const res = importProfile(core.store.get(), data, path.basename(file).replace(/(\.glasskeys)?\.json$/i, ''));
     res.config.activeProfile = res.name;
-    save(res.config);
+    await save(res.config);
     return { name: res.name, warnings: res.warnings };
   });
   ipcMain.handle('key:capture', () => core.captureNext());
   // Settings > Games > Detect: the user switches to the game within a few seconds.
   ipcMain.handle('game:detect', () => new Promise((r) => setTimeout(() => r(core.foregroundProcess()), 4000)));
-  ipcMain.handle('edit:set', (e, on) => setEdit(on));
+  ipcMain.handle('edit:set', (e, on) => core.setEdit(on));
   ipcMain.handle('overlay:move', (e, displayId, x, y, final) => overlay.moveTo(displayId, +x, +y, Boolean(final)));
   ipcMain.handle('overlay:place', (e, displayId, anchor) => overlay.place(displayId, String(anchor)));
   ipcMain.handle('shell:config', () => shell.showItemInFolder(core.store.file));

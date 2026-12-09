@@ -160,15 +160,18 @@ function createCore({ configDir, createInput = require('./input').createInput })
       await server.close();
     },
     save(next) {
-      // Window positions are app-managed (saveQuiet); a settings save carries a stale copy.
+      // Window positions are app-managed (savePosition); a settings save carries a stale copy.
       const positions = store.get().overlayWindow.positions;
       const c = store.save(Object.assign({}, next, { overlayWindow: Object.assign({}, next.overlayWindow, { positions }) }));
       apply('save');
       return c;
     },
-    // Saves without re-sending the config to overlays (window positions).
-    saveQuiet(next) {
-      return store.save(next);
+    // On-screen window position for one monitor; the most recent one is listed last.
+    savePosition(key, pos) {
+      const c = JSON.parse(JSON.stringify(store.get()));
+      delete c.overlayWindow.positions[key];
+      c.overlayWindow.positions[key] = pos;
+      return store.save(c);
     },
     setEdit(on) {
       edit = Boolean(on);

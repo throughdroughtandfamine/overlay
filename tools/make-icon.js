@@ -42,6 +42,42 @@ function png(size, pixel) {
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(raw, { level: 9 })), chunk('IEND', Buffer.alloc(0))]);
 }
 
+// .ico with 32-bit BMP entries (the native tray loads it with LoadImage).
+function ico(sizes, pixel) {
+  const imgs = sizes.map((size) => {
+    const hdr = Buffer.alloc(40);
+    hdr.writeUInt32LE(40, 0);
+    hdr.writeInt32LE(size, 4);
+    hdr.writeInt32LE(size * 2, 8); // colour + mask
+    hdr.writeUInt16LE(1, 12);
+    hdr.writeUInt16LE(32, 14);
+    const px = Buffer.alloc(size * size * 4);
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const [r, g, b, a] = pixel((x + 0.5) / size, (y + 0.5) / size, 1 / size);
+        const o = ((size - 1 - y) * size + x) * 4; // bottom-up BGRA
+        px[o] = b; px[o + 1] = g; px[o + 2] = r; px[o + 3] = a;
+      }
+    }
+    const mask = Buffer.alloc(Math.ceil(size / 32) * 4 * size);
+    return { size, data: Buffer.concat([hdr, px, mask]) };
+  });
+  const head = Buffer.alloc(6 + 16 * imgs.length);
+  head.writeUInt16LE(1, 2);
+  head.writeUInt16LE(imgs.length, 4);
+  let off = head.length;
+  imgs.forEach((im, i) => {
+    const e = 6 + i * 16;
+    head[e] = im.size; head[e + 1] = im.size;
+    head.writeUInt16LE(1, e + 4);
+    head.writeUInt16LE(32, e + 6);
+    head.writeUInt32LE(im.data.length, e + 8);
+    head.writeUInt32LE(off, e + 12);
+    off += im.data.length;
+  });
+  return Buffer.concat([head, ...imgs.map((im) => im.data)]);
+}
+
 // signed distance to a rounded box
 function sdBox(x, y, cx, cy, hw, hh, r) {
   const qx = Math.abs(x - cx) - hw + r;
@@ -78,4 +114,5 @@ fs.writeFileSync(path.join(root, 'build', 'icon.png'), png(512, icon));
 fs.writeFileSync(path.join(root, 'src', 'assets', 'tray.png'), png(16, icon));
 fs.writeFileSync(path.join(root, 'src', 'assets', 'tray@2x.png'), png(32, icon));
 fs.writeFileSync(path.join(root, 'src', 'assets', 'icon.png'), png(256, icon));
+fs.writeFileSync(path.join(root, 'src', 'assets', 'tray.ico'), ico([16, 20, 24, 32, 48], icon));
 console.log('icons written');

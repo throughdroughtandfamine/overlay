@@ -7,5 +7,5 @@ mkdir -p prebuilt/win32-x64
 x86_64-w64-mingw32-gcc -O2 -s -shared -std=c11 -Wall -Wextra -Wno-unused-parameter \
   -I../../node_modules/node-api-headers/include \
   -o prebuilt/win32-x64/rawinput.node rawinput.c \
-  -luser32 -lkernel32 -static-libgcc
+  -luser32 -lshell32 -lkernel32 -static-libgcc
 echo "built prebuilt/win32-x64/rawinput.node"
