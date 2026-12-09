@@ -43,12 +43,23 @@
       x += w + g;
     }
     const bottom = parts.length ? by - g : r.y + r.h - pad;
-    return { radius: null, move: ring(r.x + pad, r.y + pad, r.w - 2 * pad, Math.max(0, bottom - r.y - pad), u * 0.12) };
+    let mx = r.x + pad;
+    const mh = Math.max(0, bottom - r.y - pad);
+    if (b.side) {
+      // back / forward as a narrow column at the left, like the thumb buttons
+      const sw = Math.max(10, u * 0.42);
+      const sh = (mh - g) / 2;
+      items.push({ kind: 'mbtn', codes: ['m5'], combo: false, label: 'M5', small: true, x: mx, y: r.y + pad, w: sw, h: sh });
+      items.push({ kind: 'mbtn', codes: ['m4'], combo: false, label: 'M4', small: true, x: mx, y: r.y + pad + sh + g, w: sw, h: sh });
+      mx += sw + g;
+    }
+    return { radius: null, move: ring(mx, r.y + pad, r.x + r.w - pad - mx, mh, u * 0.12) };
   }
 
   // Mouse silhouette: dome top, M1 and M2 following its curve, wheel between them,
   // movement indicator in the body.
-  function mouseShape(r, m, u, g, items) {
+  // ergo: a right-hand shape, fuller on the thumb side with a wider M1.
+  function mouseShape(r, m, u, g, items, ergo) {
     const pad = Math.max(3, g * 0.7);
     const split = Math.max(2, g * 0.45);
     const small = Math.max(3, u * 0.07);
@@ -57,14 +68,30 @@
     const bot = { rx: r.w / 2, ry: Math.min(r.h * 0.42, r.w * 0.75) };
     const bh = r.h * 0.42;
     const sw = b.scroll !== false ? Math.max(8, r.w * 0.13) : 0;
-    const bw = (r.w - 2 * pad - sw - (sw ? 2 : 1) * split) / 2;
-    const cx = Math.max(small, Math.min(bw - small, top.rx - pad));
-    const cy = Math.max(small, top.ry - pad);
-    const btn = (codes, x, radius) => items.push({ kind: 'mbtn', codes, combo: false, label: '', counter: Boolean(m.counters), x, y: r.y + pad, w: bw, h: bh, radius });
-    if (b.m1 !== false) btn(['m1'], r.x + pad, `${cx}px ${small}px ${small}px ${small}px / ${cy}px ${small}px ${small}px ${small}px`);
-    if (b.m2 !== false) btn(['m2'], r.x + r.w - pad - bw, `${small}px ${cx}px ${small}px ${small}px / ${small}px ${cy}px ${small}px ${small}px`);
+    const both = r.w - 2 * pad - sw - (sw ? 2 : 1) * split;
+    const bw1 = both * (ergo ? 0.56 : 0.5);
+    const bw2 = both - bw1;
+    // per corner: [x radius, y radius] of the outer top corner of each button
+    const tl = ergo ? [top.rx * 1.16, top.ry * 1.12] : [top.rx, top.ry];
+    const tr = ergo ? [top.rx * 0.84, top.ry * 0.88] : [top.rx, top.ry];
+    const cxy = (c, bw) => [Math.max(small, Math.min(bw - small, c[0] - pad)), Math.max(small, c[1] - pad)];
+    const [c1x, c1y] = cxy(tl, bw1);
+    const [c2x, c2y] = cxy(tr, bw2);
+    const btn = (codes, x, bw, radius) => items.push({ kind: 'mbtn', codes, combo: false, label: '', counter: Boolean(m.counters), x, y: r.y + pad, w: bw, h: bh, radius });
+    if (b.m1 !== false) btn(['m1'], r.x + pad, bw1, `${c1x}px ${small}px ${small}px ${small}px / ${c1y}px ${small}px ${small}px ${small}px`);
+    if (b.m2 !== false) btn(['m2'], r.x + r.w - pad - bw2, bw2, `${small}px ${c2x}px ${small}px ${small}px / ${small}px ${c2y}px ${small}px ${small}px`);
+    let sideW = 0;
+    if (b.side) {
+      // back (M4) and forward (M5) on the left flank, forward in front
+      sideW = Math.max(4, r.w * 0.075);
+      const sh = r.h * 0.12;
+      const sx = r.x + pad * (ergo ? 0.6 : 0.8);
+      const sy = r.y + r.h * 0.5;
+      items.push({ kind: 'mbtn', codes: ['m5'], combo: false, label: '', small: true, x: sx, y: sy, w: sideW, h: sh, radius: '999px' });
+      items.push({ kind: 'mbtn', codes: ['m4'], combo: false, label: '', small: true, x: sx, y: sy + sh + split * 1.5, w: sideW, h: sh, radius: '999px' });
+    }
     if (sw) {
-      const sx = r.x + (r.w - sw) / 2;
+      const sx = r.x + pad + bw1 + split;
       const sy = r.y + pad + bh * 0.14;
       const sh = bh * 0.6;
       items.push({ kind: 'scroll', codes: ['m3'], combo: false, label: '', x: sx, y: sy, w: sw, h: sh, radius: '999px' });
@@ -72,16 +99,24 @@
     }
     const my = r.y + pad + bh + split;
     const mh = Math.max(0, r.y + r.h - pad - bot.ry * 0.25 - my);
-    return {
-      radius: `${top.rx}px ${top.rx}px ${bot.rx}px ${bot.rx}px / ${top.ry}px ${top.ry}px ${bot.ry}px ${bot.ry}px`,
-      move: ring(r.x + pad * 2, my, r.w - pad * 4, mh, u * 0.05)
-    };
+    const radius = ergo
+      ? `${tl[0]}px ${tr[0]}px ${bot.rx * 0.8}px ${bot.rx * 1.2}px / ${tl[1]}px ${tr[1]}px ${bot.ry * 0.95}px ${bot.ry * 1.05}px`
+      : `${top.rx}px ${top.rx}px ${bot.rx}px ${bot.rx}px / ${top.ry}px ${top.ry}px ${bot.ry}px ${bot.ry}px`;
+    const inset = pad * 2 + sideW; // keep the ring clear of the side buttons, centred
+    return { radius, move: ring(r.x + inset, my, r.w - inset * 2, mh, u * 0.05) };
+  }
+
+  // Room between the board plate's edge and the keys (0 without a plate).
+  function plateInset(theme) {
+    return theme.plate && theme.plate !== 'none' ? Math.round(theme.gap * 1.4 + theme.keySize * 0.1) : 0;
   }
 
   // Returns every element to draw, in px relative to the stage origin.
-  //   items: [{ kind, codes, combo, label, counter, x, y, w, h, radius? }]
+  //   items: [{ kind, codes, combo, label, counter, small?, x, y, w, h, radius? }]
   //     kind: 'key' | 'mbtn' | 'scroll' | 'chev-up' | 'chev-down'
   //   panel: { x, y, w, h, radius, move: { x, y, w, h, r } } | null
+  //   plate: { x, y, w, h, r } | null (the board behind everything)
+  //   caption: { x, y, w, h } | null (combo caption strip below)
   function build(layout, theme) {
     const u = theme.keySize;
     const g = theme.gap;
@@ -95,7 +130,7 @@
     const m = layout.mouse;
     if (m && m.show !== false) {
       const r = rectOf(m, u, g);
-      const shape = (m.shape === 'panel' ? panelShape : mouseShape)(r, m, u, g, items);
+      const shape = m.shape === 'panel' ? panelShape(r, m, u, g, items) : mouseShape(r, m, u, g, items, m.shape === 'ergo');
       panel = { x: r.x, y: r.y, w: r.w, h: r.h, radius: shape.radius, move: m.movement && m.movement.show === false ? null : shape.move };
     }
 
@@ -108,7 +143,28 @@
       maxX = Math.max(maxX, panel.x + panel.w);
       maxY = Math.max(maxY, panel.y + panel.h);
     }
-    return { items, panel, width: maxX, height: maxY, pad: PAD };
+
+    let plate = null;
+    const inset = plateInset(theme);
+    if (inset) {
+      const move = (o) => { o.x += inset; o.y += inset; };
+      items.forEach(move);
+      if (panel) {
+        move(panel);
+        if (panel.move) move(panel.move);
+      }
+      maxX += inset * 2;
+      maxY += inset * 2;
+      plate = { x: 0, y: 0, w: maxX, h: maxY, r: Math.round(theme.radius * 1.15 + inset * 0.55) };
+    }
+
+    let caption = null;
+    if (layout.caption) {
+      const ch = Math.round(u * 0.62);
+      caption = { x: 0, y: maxY + g, w: maxX, h: ch };
+      maxY += g + ch;
+    }
+    return { items, panel, plate, caption, width: maxX, height: maxY, pad: PAD };
   }
 
   // Outer size of the overlay in px, including padding and theme scale.
@@ -127,5 +183,5 @@
     return [...out];
   }
 
-  return { build, outerSize, inputNames, PAD };
+  return { build, outerSize, inputNames, plateInset, PAD };
 });

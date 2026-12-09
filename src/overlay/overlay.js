@@ -9,12 +9,17 @@
   const engine = GKAnim.createEngine();
   const out = engine.out;
 
-  let els = []; // per engine index: { inner, on, glow, cnt, count }
+  let els = []; // per engine index: { inner, on, glow, fx, fxKind, fill, cnt, count }
   let defs = []; // per engine index: { groups: [[names]], combo, isDown }
   let codeMap = new Map(); // physical name -> [engine index, ...]
   const held = new Set(); // physical names held right now (a repeated press is harmless)
-  let lastP, lastS, lastG;
+  let lastP, lastS, lastG, lastF, lastX;
   let mv = null; // movement indicator elements
+  let ribs = null; // wheel ribs (spin), with their spacing
+  let lastWheel = -1;
+  let sinkPx = 0; // sink/keycap press travel; 0 = depress by scale
+  let caption = null; // combo caption: { box, chips: [{ el, plus, w }], order: [index], timer }
+  const FX_MS = { ripple: 480, flash: 260 };
   let mouseStyle = 'spring';
   let lastDot = '', lastArrow = '';
   let trailDrawn = false;
@@ -59,7 +64,11 @@
       '--chev-on': c.pressed,
       '--fill': String(theme.fill ?? 1),
       '--shadow': (theme.fill ?? 1) < 1 ? 'none' : theme.shadow || 'none', // a shadow under see-through keys reads as a dark smudge
-      '--blur': (theme.blurPx || 0) + 'px'
+      '--blur': (theme.blurPx || 0) + 'px',
+      '--plate': c.plate || c.panel,
+      '--plate-border': c.plateBorder || c.idleBorder,
+      '--ls': (theme.letterSpacing ?? 0.06) + 'em',
+      '--skirt': Math.max(2, Math.round(u * 0.085)) + 'px'
     };
   }
 
@@ -118,12 +127,25 @@
     stage.style.width = layout.width + 'px';
     stage.style.height = layout.height + 'px';
     stage.classList.toggle('blur', Boolean(theme.blur));
+    const cap = theme.cap || 'glass';
+    const effect = theme.effect || 'glow';
+    stage.className = stage.className.replace(/\b(cap|fx|plate)-\S+/g, '').trim() + ` cap-${cap} fx-${effect} plate-${theme.plate || 'none'}`;
     stage.textContent = '';
+    sinkPx = cap === 'keycap' ? Math.max(2, Math.round(theme.keySize * 0.085)) * 0.85 : effect === 'sink' ? theme.keySize * 0.06 : 0;
 
     els = [];
     defs = [];
     codeMap = new Map();
     mv = null;
+    ribs = null;
+    lastWheel = -1;
+    caption = null;
+
+    if (layout.plate) {
+      const pl = el('div', 'plate', stage);
+      place(pl, layout.plate);
+      pl.style.borderRadius = layout.plate.r + 'px';
+    }
 
     // mouse panel background first, so its buttons sit on top
     let panelEl = null;
@@ -134,9 +156,17 @@
       if (layout.panel.radius) pb.style.borderRadius = layout.panel.radius; // mouse silhouette
     }
 
+    const icons = theme.icons !== false;
+    const content = (parent, it) => {
+      const icon = icons && it.kind === 'key' ? GKIcons.iconFor(it.codes, it.label) : null;
+      const l = el('span', 'lbl' + (icon ? ' ico' : ''), parent);
+      if (icon) l.innerHTML = GKIcons.svg(icon);
+      else l.textContent = it.label;
+    };
+
     layout.items.forEach((it, i) => {
       const groups = it.codes.map((c) => GKKeys.expand(c));
-      defs.push({ groups, combo: it.combo && groups.length > 1, isDown: false });
+      defs.push({ groups, combo: it.combo && groups.length > 1, isDown: false, kind: it.kind, label: it.label, codes: it.codes });
       for (const n of new Set(groups.flat())) {
         if (!codeMap.has(n)) codeMap.set(n, []);
         codeMap.get(n).push(i);
@@ -149,31 +179,46 @@
         c.style.setProperty('--ch', it.h + 'px');
         el('i', 'off', c);
         const on = el('i', 'on', c);
-        els.push({ inner: null, on, glow: null, cnt: null, count: 0 });
+        els.push({ inner: null, on, glow: null, fx: null, fxKind: null, fill: null, cnt: null, count: 0 });
         return;
       }
 
-      const k = el('div', 'k', stage);
+      const k = el('div', 'k' + (it.kind === 'mbtn' ? ' mb' : '') + (it.small ? ' small' : '') + (it.kind === 'scroll' ? ' sc' : ''), stage);
       place(k, it);
       if (it.radius) k.style.setProperty('--r', it.radius);
+      if (cap === 'keycap') el('div', 'k-skirt', k);
       const inner = el('div', 'k-in', k);
       const base = el('div', 'k-base', inner);
-      const glow = el('div', 'k-glow', inner);
+      const glow = effect === 'glow' ? el('div', 'k-glow', inner) : null;
+      // ripple and flash for the theme's effect; mouse buttons always ripple on a click
+      const fxKind = effect === 'ripple' || effect === 'flash' ? effect : it.kind === 'mbtn' ? 'ripple' : null;
+      let fx = null;
+      let fill = null;
+      if (fxKind || effect === 'fill') {
+        const clip = el('div', 'k-clip', inner);
+        if (effect === 'fill') fill = el('div', 'k-fill', clip);
+        if (fxKind) fx = el('div', 'k-fx ' + fxKind, clip);
+      }
       const on = el('div', 'k-on', inner);
       if (it.kind === 'scroll') {
-        el('div', 'scroll-wheel', base);
+        const wheel = el('div', 'scroll-wheel', base);
+        const r = el('div', 'ribs', wheel);
+        ribs = { el: r, sp: Math.max(3, Math.round(it.w * 0.16)) };
+        r.style.setProperty('--sp', ribs.sp + 'px');
         el('div', 'scroll-wheel', on);
-      } else if (it.label) {
-        el('span', 'lbl', base).textContent = it.label;
-        el('span', 'lbl', on).textContent = it.label;
+      } else if (it.label || it.kind === 'key') {
+        content(base, it);
+        content(on, it);
       }
       let cnt = null;
       if (it.counter) {
         cnt = el('span', 'cnt', inner);
         cnt.textContent = '0';
       }
-      els.push({ inner, on, glow, cnt, count: 0 });
+      els.push({ inner, on, glow, fx, fxKind, fill, cnt, count: 0 });
     });
+
+    if (layout.caption) buildCaption(layout, content);
 
     if (layout.panel && layout.panel.move) {
       buildMovement(panelEl, layout.panel, profile.layout.mouse.movement || {}, theme);
@@ -181,16 +226,79 @@
 
     const n = els.length;
     engine.setKeyCount(n);
+    els.forEach((e, i) => engine.setFx(i, e.fxKind ? FX_MS[e.fxKind] : 0));
     engine.setAnimation(profile.animation);
     const movement = profile.layout.mouse && profile.layout.mouse.show !== false ? profile.layout.mouse.movement : null;
     engine.setMouse(movement && movement.show !== false && layout.panel && layout.panel.move ? Object.assign({ enabled: true }, movement) : null);
     lastP = new Float32Array(n).fill(-1);
     lastS = new Float32Array(n).fill(-1);
     lastG = new Float32Array(n).fill(-1);
+    lastF = new Float32Array(n).fill(-1);
+    lastX = new Float32Array(n).fill(-1);
     lastDot = lastArrow = '';
     applyHeld();
     document.body.classList.toggle('edit', Boolean(msg.edit) && role === 'window');
     measure();
+  }
+
+  // Combo caption: one chip per key, made once; showing a combo only moves and fades
+  // chips (transform/opacity), so it never lays out while you type.
+  const MOD_RANK = { ctrl: 0, lctrl: 0, rctrl: 0, shift: 1, lshift: 1, rshift: 1, alt: 2, lalt: 2, ralt: 2, meta: 3, lmeta: 3, rmeta: 3 };
+  function buildCaption(layout, content) {
+    const r = layout.caption;
+    const box = el('div', 'caption', stage);
+    place(box, r);
+    const chips = [];
+    layout.items.forEach((it, i) => {
+      if (it.kind !== 'key') return;
+      const plus = el('span', 'cplus', box);
+      plus.textContent = '+';
+      const chip = el('span', 'chip', box);
+      content(chip, it);
+      chips[i] = { el: chip, plus, w: 0, pw: 0, rank: MOD_RANK[it.codes[0]] ?? 9 };
+    });
+    for (const c of chips) if (c) { c.w = c.el.offsetWidth; c.pw = c.plus.offsetWidth; } // measured once
+    caption = { box, chips, order: [], timer: 0, width: r.w };
+  }
+
+  function updateCaption(i, isDown) {
+    const c = caption;
+    if (!c || !c.chips[i]) return;
+    c.order = c.order.filter((j) => j !== i);
+    if (isDown) c.order.push(i);
+    clearTimeout(c.timer);
+    if (!c.order.length) {
+      c.timer = setTimeout(() => c.box.classList.remove('show'), 650); // the last combo lingers, then fades
+      return;
+    }
+    const shown = c.order.slice().sort((a, b) => c.chips[a].rank - c.chips[b].rank || c.order.indexOf(a) - c.order.indexOf(b));
+    let total = 0;
+    shown.forEach((j, n) => (total += c.chips[j].w + (n ? c.chips[j].pw : 0)));
+    let x = Math.max(0, (c.width - total) / 2);
+    const visible = new Set(shown);
+    c.chips.forEach((ch, j) => {
+      if (!ch || visible.has(j)) return;
+      ch.el.style.opacity = '0';
+      ch.plus.style.opacity = '0';
+      ch.on = false;
+    });
+    shown.forEach((j, n) => {
+      const ch = c.chips[j];
+      // a chip that appears jumps into place and fades in; shown chips slide over
+      const move = ch.on ? '' : 'opacity 0.12s ease';
+      ch.el.style.transition = move;
+      ch.plus.style.transition = move;
+      ch.on = true;
+      ch.plus.style.opacity = n ? '1' : '0';
+      if (n) {
+        ch.plus.style.transform = `translateX(${x.toFixed(1)}px)`;
+        x += ch.pw;
+      }
+      ch.el.style.transform = `translateX(${x.toFixed(1)}px)`;
+      ch.el.style.opacity = '1';
+      x += ch.w;
+    });
+    c.box.classList.add('show');
   }
 
   function buildMovement(panelEl, panel, movement, theme) {
@@ -245,6 +353,7 @@
     } else {
       engine.keyUp(i);
     }
+    if (caption) updateCaption(i, isDown);
   }
 
   function onEvent(ev) {
@@ -257,6 +366,7 @@
     for (const i of targets) {
       if (op === 42 /* * */) {
         if (!defs[i].combo) engine.pulse(i);
+        if (ribs && defs[i].kind.startsWith('chev')) engine.wheelStep(defs[i].kind === 'chev-up' ? 1 : -1);
       } else {
         refresh(i);
       }
@@ -301,19 +411,43 @@
         e.on.style.opacity = p === 0 ? '0' : p.toFixed(3);
         lastP[i] = p;
       }
+      if (e.fill && p !== lastF[i]) {
+        e.fill.style.transform = p === 0 ? 'translateY(101%)' : 'translateY(' + ((1 - p) * 101).toFixed(2) + '%)';
+        lastF[i] = p;
+      }
       if (e.inner) {
-        const s = out.scale[i];
-        if (s !== lastS[i] && (Math.abs(s - lastS[i]) > 0.0002 || s === 1)) {
-          e.inner.style.transform = s === 1 ? 'none' : 'scale(' + s.toFixed(4) + ')';
+        // sink and keycap travel down; the other effects depress by scale
+        const s = sinkPx ? out.dep[i] : out.scale[i];
+        if (s !== lastS[i] && (Math.abs(s - lastS[i]) > 0.0002 || s === 1 || s === 0)) {
+          if (sinkPx) e.inner.style.transform = s === 0 ? 'none' : 'translate3d(0,' + (s * sinkPx).toFixed(2) + 'px,0)';
+          else e.inner.style.transform = s === 1 ? 'none' : 'scale(' + s.toFixed(4) + ')';
           lastS[i] = s;
         }
         const g = out.glow[i];
-        if (g !== lastG[i] && (Math.abs(g - lastG[i]) > 0.003 || g === 0)) {
+        if (e.glow && g !== lastG[i] && (Math.abs(g - lastG[i]) > 0.003 || g === 0)) {
           e.glow.style.opacity = g === 0 ? '0' : g.toFixed(3);
           e.glow.style.transform = g === 0 ? 'none' : 'scale(' + (1.09 - 0.09 * Math.min(1, g / 0.6)).toFixed(4) + ')';
           lastG[i] = g;
         }
+        const f = out.fx[i];
+        if (e.fx && f !== lastX[i]) {
+          if (f >= 1) {
+            e.fx.style.opacity = '0';
+          } else if (e.fxKind === 'ripple') {
+            const u = 1 - (1 - f) * (1 - f) * (1 - f); // ease-out: fast spread, slow fade
+            e.fx.style.transform = 'scale(' + (0.12 + 1.2 * u).toFixed(4) + ')';
+            e.fx.style.opacity = (0.6 * (1 - f) * (1 - f)).toFixed(3);
+          } else {
+            e.fx.style.opacity = ((1 - f) * (1 - f)).toFixed(3);
+          }
+          lastX[i] = f;
+        }
       }
+    }
+    if (ribs && out.wheel !== lastWheel) {
+      const frac = out.wheel - Math.floor(out.wheel);
+      ribs.el.style.transform = frac === 0 ? 'none' : 'translate3d(0,' + (-frac * ribs.sp).toFixed(2) + 'px,0)';
+      lastWheel = out.wheel;
     }
     if (!mv) return;
     const r = mv.r;

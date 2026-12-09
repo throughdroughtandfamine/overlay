@@ -657,6 +657,22 @@
     }, 0, 100, 5);
   }
 
+  const FONTS = [
+    ['Inter', "Inter, 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif"],
+    ['Space Grotesk', "'Space Grotesk', Inter, 'Segoe UI', system-ui, sans-serif"],
+    ['Rajdhani', "Rajdhani, 'Segoe UI', system-ui, sans-serif"],
+    ['Orbitron', "Orbitron, 'Space Grotesk', 'Segoe UI', sans-serif"],
+    ['Fredoka', "Fredoka, Inter, 'Segoe UI', system-ui, sans-serif"],
+    ['JetBrains Mono', "'JetBrains Mono', Consolas, 'Cascadia Mono', monospace"],
+    ['System', "'Segoe UI', system-ui, sans-serif"],
+  ];
+  // A font set by hand in the JSON stays selectable.
+  function fontOptions(current) {
+    const list = FONTS.map(([name, css]) => [css, name]);
+    if (current && !list.some(([css]) => css === current)) list.push([current, current.split(',')[0].replace(/'/g, '')]);
+    return list;
+  }
+
   function renderLook() {
     const p = prof();
     const t = resolvedTheme();
@@ -683,6 +699,12 @@
         h('div', { class: 'row end' },
           h('button', { class: 'ghost', text: 'Reset colours', onclick: () => edit(() => delete o().colors, { now: true, rerender: true }) }),
           h('button', { class: 'ghost', text: 'Reset all', onclick: () => edit(() => (p.themeOverrides = {}), { now: true, rerender: true }) }))),
+      card('Style',
+        h('div', { class: 'row' }, h('label', { text: 'Keys' }), seg([['glass', 'Glass'], ['pill', 'Pill'], ['keycap', '3D']], t.cap || 'glass', (v) => edit(() => setO('cap')(v), { now: true, rerender: true }))),
+        h('div', { class: 'row' }, h('label', { text: 'Board' }), seg([['none', 'None'], ['glass', 'Glass'], ['frame', 'Frame'], ['solid', 'Solid']], t.plate || 'none', (v) => edit(() => setO('plate')(v), { now: true, rerender: true }))),
+        select('Press effect', [['glow', 'Glow'], ['sink', 'Sink'], ['ripple', 'Ripple'], ['fill', 'Fill'], ['flash', 'Flash']], () => t.effect || 'glow', setO('effect')),
+        toggle('Icons', () => t.icons !== false, setO('icons')),
+        toggle('Combo caption', () => p.layout.caption, (v) => (p.layout.caption = v))),
       h('div', { class: 'cards' },
         card('Size',
           slider('Key size', () => t.keySize, setO('keySize'), 24, 120, 1),
@@ -691,11 +713,7 @@
           slider('Border', () => t.borderWidth, setO('borderWidth'), 0, 4, 0.25),
           slider('Opacity', () => t.opacity, setO('opacity'), 0.05, 1, 0.01)),
         card('Text',
-          row('Font', (() => {
-            const i = h('input', { class: 'grow', value: t.font });
-            i.onchange = () => edit(() => setO('font')(i.value));
-            return i;
-          })()),
+          select('Font', fontOptions(t.font), () => t.font, setO('font')),
           slider('Label size', () => t.fontSize, setO('fontSize'), 0.1, 0.5, 0.01),
           slider('Weight', () => t.fontWeight, setO('fontWeight'), 100, 900, 50),
           toggle('Label shadow', () => t.textShadow !== 'none' && Boolean(t.textShadow), (v) => setO('textShadow')(v ? '0 1px 3px rgba(0, 0, 0, 0.55)' : 'none')),
@@ -710,10 +728,11 @@
     const left = h('div', { class: 'cards' },
       card('Mouse',
         toggle('Show mouse', () => m.show, (v) => (m.show = v), { rerender: true }),
-        h('div', { class: 'row' }, h('label', { text: 'Shape' }), seg([['mouse', 'Mouse'], ['panel', 'Panel']], m.shape, (v) => edit(() => (m.shape = v), { now: true, rerender: true }))),
+        h('div', { class: 'row' }, h('label', { text: 'Shape' }), seg([['mouse', 'Mouse'], ['ergo', 'Ergo'], ['panel', 'Panel']], m.shape, (v) => edit(() => (m.shape = v), { now: true, rerender: true }))),
         toggle('M1 (left)', () => b.m1, (v) => (b.m1 = v)),
         toggle('M2 (right)', () => b.m2, (v) => (b.m2 = v)),
         toggle('Scroll / middle', () => b.scroll, (v) => (b.scroll = v)),
+        toggle('Side buttons', () => b.side, (v) => (b.side = v)),
         toggle('Scroll flash', () => m.wheel, (v) => (m.wheel = v)),
         toggle('Click counters', () => m.counters, (v) => (m.counters = v))),
       card('Movement',

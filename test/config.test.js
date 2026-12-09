@@ -52,12 +52,14 @@ test('default config is valid without warnings', () => {
 
 test('built-in themes are complete and valid', () => {
   const themes = loadThemes();
-  assert.deepStrictEqual(Object.keys(themes).sort(), ['aurora', 'champagne', 'clear-glass', 'crimson', 'ember', 'frost', 'holo', 'midnight', 'mint', 'neon-glass', 'ocean', 'outline', 'sakura', 'smoke-glass']);
+  assert.strictEqual(Object.keys(themes).length, 24);
+  const required = ['idle', 'idleBorder', 'idleText', 'highlight', 'highlightEdge', 'pressed', 'pressedBorder', 'pressedText', 'glow', 'panel', 'ring', 'indicator', 'indicatorGlow'];
   for (const [id, t] of Object.entries(themes)) {
     const w = [];
     normalize(t, { $ref: '#/definitions/theme' }, id, w);
     assert.deepStrictEqual(w, [], id);
-    assert.strictEqual(Object.keys(t.colors).length, 13, id);
+    for (const k of required) assert.ok(t.colors[k], `${id} colors.${k}`);
+    for (const k of ['cap', 'effect', 'plate', 'font']) assert.ok(t[k], `${id} ${k}`); // a complete look
   }
 });
 

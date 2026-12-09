@@ -7,7 +7,7 @@ A smooth, minimal keyboard and mouse input overlay for streaming and recording o
 - **Smooth by design.** The animation runs on a fixed physics step, independent of frame rate (60, 144 and 240 Hz look the same). It only changes GPU-composited `transform` and `opacity`, and the render loop **stops completely** when nothing moves.
 - **A mouse that looks like a mouse.** M1 and M2 follow the shell, the wheel lights up per scroll direction, and the movement indicator lives inside the body: a spring dot (optional overshoot), a velocity arrow, or a fading trail. A nonlinear response curve makes slow aim and fast flicks both readable. Prefer a flat panel? Switch **Mouse → Shape**.
 - **Light on your PC.** On Windows, keys, buttons, wheel and motion come from **Raw Input**. No hooks are inserted into Windows' input path, and mouse moves never reach JavaScript. Idle CPU is 0%.
-- **Minimal UI, powerful underneath.** One JSON config with a schema, hot-reloaded. A layout editor with a snap grid. Fourteen glass themes, accent colours and a full colour picker. Optional idle fade. Profiles with import/export and per-game switching.
+- **Minimal UI, powerful underneath.** One JSON config with a schema, hot-reloaded. A layout editor with a snap grid. 24 themes, each a complete look (key style, press effect, board, font), accent colours and a full colour picker. Optional idle fade. Profiles with import/export and per-game switching.
 - **Private.** Keystrokes are never stored, logged or sent anywhere except the overlay pages on your PC. Only the keys your layout shows are forwarded. No telemetry and no update checks.
 
 ## Install
@@ -89,13 +89,13 @@ Change them in **Advanced → Hotkeys**: click a field and press the combination
 
 ## Customising
 
-![Look tab: fourteen glass themes](docs/settings-look.png)
+![Look tab: theme tiles](docs/settings-look.png)
 
 | Settings tab | What's there |
 |---|---|
 | **Layout** | Start from a template (WASD, MOBA, Rhythm, Shortcuts) or drag keys on a ¼-key snap grid; drag the corner to resize. Undo/redo with Ctrl+Z / Ctrl+Y. *Press a key…* assigns any key or mouse button. Add keys and combos (e.g. Ctrl+C). Arrow keys nudge, Delete removes, Ctrl+D duplicates. |
 | **Setup** | **OBS**: the Browser Source steps and connection status. **NVIDIA**: the on-screen overlay, the screen map for placing it, size and click-through. Both have a quick theme pick. |
-| **Look** | Fourteen glass themes as live tiles, See-through %, **Accent** (one click recolours pressed keys, glow and the movement dot), every colour with a picker (saturation/brightness, hue, opacity, hex, swatches and an eyedropper), key size, gap, roundness, border, font, label shadow, blur. |
+| **Look** | 24 themes as live tiles, See-through %, key style (glass, pill, 3D), board, press effect, icons, combo caption, **Accent** (one click recolours pressed keys, glow and the movement dot), every colour with a picker (saturation/brightness, hue, opacity, hex, swatches and an eyedropper), key size, gap, roundness, border, font (six bundled), label shadow, blur. |
 | **Mouse** | Shape (*Mouse* silhouette or flat *Panel*), buttons (M1, M2, scroll/middle), scroll flash, click counters, movement style and tuning. |
 | **Animation** | Presets **Smooth / Snappy / Instant**, plus fade-in, minimum visible time, release fade and easing, press scale, spring stiffness and damping, glow. **Idle fade** dims the overlay after a few seconds without input (never while a key is held) and brings it back on the next press. |
 | **Advanced** | Hotkey recorder, port, LAN access, input capture mode, status, config files. |
@@ -137,7 +137,11 @@ All settings live in one human-readable file: `%APPDATA%\GlassKeys\config.json` 
 |---|---|
 | `name` | Display name |
 | `keySize`, `gap`, `radius`, `borderWidth` | Pixels (a 1-unit key is `keySize` wide) |
-| `font`, `fontWeight`, `fontSize` | CSS font list; label size as a fraction of `keySize` |
+| `font`, `fontWeight`, `fontSize`, `letterSpacing` | CSS font list (bundled: Inter, Space Grotesk, Rajdhani, Orbitron, Fredoka, JetBrains Mono); label size as a fraction of `keySize` |
+| `cap` | Key style: `glass`, `pill`, `keycap` (3D) |
+| `effect` | Press effect: `glow`, `sink`, `ripple`, `fill`, `flash` |
+| `plate` | Board behind the keys: `none`, `glass`, `frame`, `solid` |
+| `icons` | Arrow, Enter, Shift and similar keys show icons (default `true`) |
 | `scale`, `opacity` | Whole-overlay scale and opacity |
 | `fill` | Key and mouse-panel fill, 0–1 (1 = as designed, 0 = see-through keys) |
 | `shadow` | CSS `box-shadow` for keys, or `"none"` |
@@ -148,10 +152,11 @@ All settings live in one human-readable file: `%APPDATA%\GlassKeys\config.json` 
 | `colors.pressed / pressedBorder / pressedText` | Pressed key |
 | `colors.glow` | Short glow on press |
 | `colors.panel / ring / indicator / indicatorGlow` | Mouse panel and movement indicator |
+| `colors.plate / plateBorder` | Board fill and edge |
 
 Colours are any CSS colour (`#fff`, `rgba(…)`, `transparent`). Shadows, gradients and blur are painted once, so they never affect animation smoothness.
 
-![Themes: Clear Glass, Frost, Smoke Glass, Outline, Holo, Midnight, Neon Glass, Ocean, Aurora, Sakura, Mint, Champagne, Ember, Crimson, and the flat mouse panel](docs/themes.png)
+![All 24 themes](docs/themes.png)
 
 ![Colour picker](docs/settings-colours.png)
 

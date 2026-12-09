@@ -37,3 +37,6 @@ pressed substyles.
 - [uiohook-napi](https://github.com/SnosMe/uiohook-napi): MIT
 - [ws](https://github.com/websockets/ws): MIT
 - [Electron](https://www.electronjs.org/): MIT (bundles Chromium and Node.js under their own licenses)
+
+## Fonts
+`src/overlay/fonts/` bundles Inter, JetBrains Mono, Space Grotesk, Orbitron, Rajdhani and Fredoka (latin subsets, via Fontsource), each under the SIL Open Font License 1.1. See `src/overlay/fonts/OFL.txt` for the copyright holders and the license text.

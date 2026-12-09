@@ -4,9 +4,9 @@
   "gap": 7,
   "radius": 14,
   "borderWidth": 1.25,
-  "font": "Inter, 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif",
-  "fontWeight": 650,
-  "fontSize": 0.25,
+  "font": "Rajdhani, 'Segoe UI', system-ui, sans-serif",
+  "fontWeight": 700,
+  "fontSize": 0.31,
   "scale": 1,
   "opacity": 1,
   "blur": false,
@@ -28,5 +28,10 @@
     "ring": "rgba(255, 120, 140, 0.3)",
     "indicator": "#ff9aaa",
     "indicatorGlow": "rgba(255, 60, 90, 0.9)"
-  }
+  },
+  "cap": "keycap",
+  "effect": "sink",
+  "plate": "solid",
+  "icons": true,
+  "letterSpacing": 0.05
 }

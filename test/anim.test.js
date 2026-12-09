@@ -143,3 +143,46 @@ test('smoothness at 144 Hz: no stepping, no stalls (synthetic replay)', () => {
     assert.strictEqual(s.stalls, 0, `${transport}: stalls`);
   }
 });
+
+test('wheel spin settles on whole notches, and the loop stops after', () => {
+  const GKAnim = require('../src/overlay/anim');
+  const e = GKAnim.createEngine();
+  e.setKeyCount(1);
+  let t = 1000;
+  e.frame(t);
+  e.wheelStep(1);
+  e.wheelStep(1);
+  let active = true;
+  let maxSeen = 0;
+  for (let i = 0; i < 200 && active; i++) {
+    t += 1000 / 144;
+    active = e.frame(t);
+    maxSeen = Math.max(maxSeen, e.out.wheel);
+  }
+  assert.strictEqual(active, false);
+  assert.ok(maxSeen > 1.5 && maxSeen <= 2.05, 'spun two notches without big overshoot: ' + maxSeen);
+  assert.strictEqual(e.out.wheel % 1, 0);
+});
+
+test('press effect clock runs for its length only', () => {
+  const GKAnim = require('../src/overlay/anim');
+  const e = GKAnim.createEngine();
+  e.setKeyCount(2);
+  e.setAnimation({ preset: 'instant' }); // no glow, no spring: only the effect keeps it awake
+  e.setFx(0, 300);
+  let t = 1000;
+  e.frame(t);
+  e.keyDown(0);
+  e.keyUp(0);
+  t += 10;
+  e.frame(t);
+  assert.ok(e.out.fx[0] < 0.1);
+  assert.strictEqual(e.out.fx[1], 1);
+  t += 150;
+  assert.strictEqual(e.frame(t), true);
+  assert.ok(Math.abs(e.out.fx[0] - 0.5) < 0.05);
+  t += 200;
+  e.frame(t);
+  assert.strictEqual(e.out.fx[0], 1);
+  assert.strictEqual(e.frame(t + 10), false);
+});

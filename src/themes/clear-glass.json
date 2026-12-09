@@ -28,5 +28,10 @@
     "ring": "rgba(255, 255, 255, 0.22)",
     "indicator": "#ffffff",
     "indicatorGlow": "rgba(255, 255, 255, 0.7)"
-  }
+  },
+  "cap": "glass",
+  "effect": "glow",
+  "plate": "glass",
+  "icons": true,
+  "letterSpacing": 0.06
 }

@@ -4,8 +4,8 @@
   "gap": 7,
   "radius": 14,
   "borderWidth": 1.25,
-  "font": "Inter, 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif",
-  "fontWeight": 650,
+  "font": "Orbitron, 'Space Grotesk', 'Segoe UI', sans-serif",
+  "fontWeight": 700,
   "fontSize": 0.25,
   "scale": 1,
   "opacity": 1,
@@ -28,5 +28,10 @@
     "ring": "rgba(0, 229, 255, 0.3)",
     "indicator": "#3ff0ff",
     "indicatorGlow": "rgba(0, 229, 255, 0.9)"
-  }
+  },
+  "cap": "glass",
+  "effect": "glow",
+  "plate": "frame",
+  "icons": true,
+  "letterSpacing": 0.08
 }

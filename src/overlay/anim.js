@@ -9,6 +9,7 @@
   const MAX_FRAME_MS = 100; // after a stall, don't fast-forward seconds of physics
   const TRAIL_CAP = 320;
   const REF_SPEED = 1500; // px/s that maps to n = 1 at sensitivity 1
+  const WHEEL_K = 900; // wheel spin spring (critically damped): one notch settles in ~150 ms
 
   const EASE = {
     linear: (u) => u,
@@ -62,11 +63,15 @@
     let mouseOn = false;
 
     let n = 0;
-    let down, t0, p0, rel, pr, glowAt, glowFrom, dep, depV, depPrev;
+    let down, t0, p0, rel, pr, glowAt, glowFrom, dep, depV, depPrev, fxMs, fxAt;
+    let wheel = 0, wheelV = 0, wheelPrev = 0, wheelTarget = 0;
     const out = {
       press: new Float32Array(0),
       scale: new Float32Array(0),
+      dep: new Float32Array(0), // depress 0..1 (the spring behind scale)
       glow: new Float32Array(0),
+      fx: new Float32Array(0), // press effect progress 0..1 (ripple, flash); 1 = done
+      wheel: 0, // wheel spin, in notches
       dotX: 0, dotY: 0, dotOpacity: 0,
       arrowAngle: 0, arrowLen: 0,
       trail: new Float64Array(TRAIL_CAP * 3), trailStart: 0, trailCount: 0, trailMs: M.trailMs, now: 0
@@ -98,9 +103,13 @@
       dep = new Float64Array(n);
       depV = new Float64Array(n);
       depPrev = new Float64Array(n);
+      fxMs = new Float64Array(n);
+      fxAt = new Float64Array(n).fill(-Infinity);
       out.press = new Float32Array(n);
       out.scale = new Float32Array(n).fill(1);
+      out.dep = new Float32Array(n);
       out.glow = new Float32Array(n);
+      out.fx = new Float32Array(n).fill(1);
       qType.length = 0;
       qKey.length = 0;
     }
@@ -131,6 +140,7 @@
       t0[i] = t;
       rel[i] = Infinity;
       down[i] = 1;
+      fxAt[i] = t;
       if (A.glow > 0) {
         glowFrom[i] = Math.max(glowValue(i, t), A.glow);
         glowAt[i] = t;
@@ -161,6 +171,18 @@
             depV[i] = 0;
           }
         }
+      }
+      if (wheel !== wheelTarget || wheelV !== 0) {
+        wheelPrev = wheel;
+        wheelV += (WHEEL_K * (wheelTarget - wheel) - 2 * Math.sqrt(WHEEL_K) * wheelV) * dt;
+        wheel += wheelV * dt;
+        if (Math.abs(wheelTarget - wheel) < 1e-3 && Math.abs(wheelV) < 1e-2) {
+          wheelTarget -= Math.floor(wheelTarget); // only the fraction is drawn: keep it small
+          wheel = wheelPrev = wheelTarget;
+          wheelV = 0;
+        }
+      } else {
+        wheelPrev = wheel;
       }
       if (!mouseOn) return;
       // velocity EMA (time-based, so identical at any frame rate)
@@ -254,6 +276,10 @@
         else if (A.stiffness <= 0) d = t < rel[i] ? 1 : 0;
         else d = depPrev[i] + (dep[i] - depPrev[i]) * alpha;
         out.scale[i] = 1 - A.depth * d;
+        out.dep[i] = d;
+        const f = fxMs[i] > 0 ? Math.min(1, Math.max(0, (t - fxAt[i]) / fxMs[i])) : 1;
+        out.fx[i] = f;
+        if (f < 1) active = true;
         if (g > 0) active = true;
         else if (t < rel[i]) {
           // held: animating only during the attack, or while a release is pending (min hold)
@@ -264,6 +290,8 @@
         if (!active && A.depth > 0 && A.stiffness > 0 && (dep[i] !== (t < rel[i] ? 1 : 0) || depV[i] !== 0)) active = true;
       }
 
+      out.wheel = wheelPrev + (wheel - wheelPrev) * alpha;
+      if (wheel !== wheelTarget || wheelV !== 0) active = true;
       out.now = t;
       out.trailMs = M.trailMs;
       if (mouseOn) {
@@ -319,12 +347,16 @@
         mouseOn = Boolean(m && m.enabled !== false);
         trailCount = 0;
       },
+      // Length of a key's press effect (ripple, flash) in ms; 0 = none.
+      setFx(i, ms) { fxMs[i] = ms; },
+      // One wheel notch: +1 up, -1 down.
+      wheelStep(d) { wheelTarget += d; },
       keyDown(i) { qType.push(1); qKey.push(i); },
       keyUp(i) { qType.push(0); qKey.push(i); },
       pulse(i) { qType.push(2); qKey.push(i); },
       // Hold every listed key down immediately (snapshot on connect), no animation.
       setHeld(i) {
-        down[i] = 1; p0[i] = 1; t0[i] = -1e9; rel[i] = Infinity; dep[i] = depPrev[i] = 1;
+        down[i] = 1; p0[i] = 1; t0[i] = -1e9; rel[i] = Infinity; dep[i] = depPrev[i] = 1; fxAt[i] = -Infinity;
       },
       addMotion(dx, dy) { if (mouseOn) { inX += dx; inY += dy; } },
       frame,

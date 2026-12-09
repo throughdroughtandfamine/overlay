@@ -457,9 +457,55 @@
             },
             "indicatorGlow": {
               "type": "string"
+            },
+            "plate": {
+              "type": "string"
+            },
+            "plateBorder": {
+              "type": "string"
             }
           },
           "additionalProperties": false
+        },
+        "cap": {
+          "type": "string",
+          "enum": [
+            "glass",
+            "pill",
+            "keycap"
+          ],
+          "description": "Key shape: glass (flat glass), pill (fully rounded) or keycap (3D cap that sinks when pressed)."
+        },
+        "effect": {
+          "type": "string",
+          "enum": [
+            "glow",
+            "sink",
+            "ripple",
+            "fill",
+            "flash"
+          ],
+          "description": "Press effect."
+        },
+        "plate": {
+          "type": "string",
+          "enum": [
+            "none",
+            "glass",
+            "frame",
+            "solid"
+          ],
+          "description": "Board plate behind the keys and mouse."
+        },
+        "icons": {
+          "type": "boolean",
+          "description": "Draw icons for arrows, Enter, Backspace, Tab, Shift, Caps Lock and Win."
+        },
+        "letterSpacing": {
+          "type": "number",
+          "minimum": -0.1,
+          "maximum": 0.4,
+          "description": "Label letter spacing in em."
         }
       },
       "additionalProperties": false
@@ -586,9 +632,55 @@
             },
             "indicatorGlow": {
               "type": "string"
+            },
+            "plate": {
+              "type": "string"
+            },
+            "plateBorder": {
+              "type": "string"
             }
           },
           "additionalProperties": false
+        },
+        "cap": {
+          "type": "string",
+          "enum": [
+            "glass",
+            "pill",
+            "keycap"
+          ],
+          "description": "Key shape: glass (flat glass), pill (fully rounded) or keycap (3D cap that sinks when pressed)."
+        },
+        "effect": {
+          "type": "string",
+          "enum": [
+            "glow",
+            "sink",
+            "ripple",
+            "fill",
+            "flash"
+          ],
+          "description": "Press effect."
+        },
+        "plate": {
+          "type": "string",
+          "enum": [
+            "none",
+            "glass",
+            "frame",
+            "solid"
+          ],
+          "description": "Board plate behind the keys and mouse."
+        },
+        "icons": {
+          "type": "boolean",
+          "description": "Draw icons for arrows, Enter, Backspace, Tab, Shift, Caps Lock and Win."
+        },
+        "letterSpacing": {
+          "type": "number",
+          "minimum": -0.1,
+          "maximum": 0.4,
+          "description": "Label letter spacing in em."
         }
       },
       "required": [
@@ -638,6 +730,11 @@
               "trailMs": 320
             }
           }
+        },
+        "caption": {
+          "type": "boolean",
+          "default": false,
+          "description": "Show the keys held right now as text under the board (e.g. CTRL + SHIFT + S)."
         }
       },
       "additionalProperties": false
@@ -706,10 +803,11 @@
           "type": "string",
           "enum": [
             "mouse",
+            "ergo",
             "panel"
           ],
           "default": "mouse",
-          "description": "mouse: a mouse silhouette with the movement indicator in its body. panel: a rounded panel with the buttons along the bottom."
+          "description": "mouse: a mouse silhouette with the movement indicator in its body. ergo: a right-hand ergonomic silhouette. panel: a rounded panel with the buttons along the bottom."
         },
         "x": {
           "type": "number",
@@ -750,6 +848,11 @@
             "scroll": {
               "type": "boolean",
               "default": true
+            },
+            "side": {
+              "type": "boolean",
+              "default": false,
+              "description": "Side buttons (M4 back, M5 forward)."
             }
           },
           "additionalProperties": false

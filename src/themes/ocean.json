@@ -2,10 +2,10 @@
   "name": "Ocean",
   "keySize": 58,
   "gap": 7,
-  "radius": 14,
+  "radius": 29,
   "borderWidth": 1.25,
-  "font": "Inter, 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif",
-  "fontWeight": 650,
+  "font": "'Space Grotesk', Inter, 'Segoe UI', system-ui, sans-serif",
+  "fontWeight": 600,
   "fontSize": 0.25,
   "scale": 1,
   "opacity": 1,
@@ -28,5 +28,10 @@
     "ring": "rgba(130, 200, 255, 0.3)",
     "indicator": "#8fdcff",
     "indicatorGlow": "rgba(70, 170, 255, 0.9)"
-  }
+  },
+  "cap": "pill",
+  "effect": "ripple",
+  "plate": "glass",
+  "icons": true,
+  "letterSpacing": 0.04
 }

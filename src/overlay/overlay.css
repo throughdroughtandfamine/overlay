@@ -95,7 +95,7 @@ html, body {
   align-items: center;
   justify-content: center;
   font-size: var(--fs);
-  letter-spacing: 0.06em;
+  letter-spacing: var(--ls);
   white-space: nowrap;
   overflow: hidden;
 }
@@ -231,6 +231,144 @@ html, body {
 }
 
 .k-on .scroll-wheel { border-color: var(--press-text); opacity: 0.6; }
+.sc .scroll-wheel { top: 33%; bottom: 33%; width: 46%; margin-left: -23%; opacity: 0.5; }
+
+/* ---- Board plate (painted once) ---- */
+.plate {
+  position: absolute;
+  box-sizing: border-box;
+}
+.plate-glass .plate {
+  background: linear-gradient(180deg, rgb(from var(--hl) r g b / calc(alpha * 0.7 * var(--fill))) 0%, transparent 40%),
+    rgb(from var(--plate) r g b / calc(alpha * var(--fill)));
+  border: var(--bw) solid rgb(from var(--plate-border) r g b / calc(alpha * 0.55));
+  box-shadow: inset 0 1px 0 rgb(from var(--hl-edge) r g b / calc(alpha * 0.8 * var(--fill))), 0 10px 30px rgba(0, 0, 0, calc(0.28 * var(--fill)));
+}
+.plate-frame .plate {
+  border: calc(var(--bw) * 1.6) solid rgb(from var(--plate-border) r g b / calc(alpha * 0.8));
+  box-shadow: inset 0 0 0 1px rgb(from var(--plate-border) r g b / calc(alpha * 0.18));
+}
+.plate-solid .plate {
+  background: linear-gradient(180deg, rgb(from var(--hl) r g b / calc(alpha * 0.5)) 0%, transparent 30%),
+    rgb(from var(--plate) r g b / calc(alpha * (0.35 + 0.65 * var(--fill))));
+  border: var(--bw) solid rgb(from var(--plate-border) r g b / calc(alpha * 0.35));
+  box-shadow: 0 1px 0 rgb(from var(--hl-edge) r g b / calc(alpha * 0.5)) inset, 0 14px 34px rgba(0, 0, 0, 0.38);
+}
+
+/* ---- Caps ---- */
+.cap-pill .k:not(.mb):not(.sc) { --r: 999px; }
+
+/* Keycap: a static skirt (the cap's sides) under a top face that travels down on press. */
+.k-skirt {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--r);
+  box-sizing: border-box;
+  background: linear-gradient(180deg, transparent 40%, rgba(0, 0, 0, 0.32)), rgb(from var(--idle) r g b / calc(alpha * var(--fill) + 0.12));
+  border: var(--bw) solid rgb(from var(--idle-border) r g b / calc(alpha * 0.6));
+  box-shadow: var(--shadow);
+}
+.cap-keycap .k-in { bottom: var(--skirt); }
+.cap-keycap .k-base { box-shadow: inset 0 1px 0 var(--edge-f), 0 1px 0 rgba(0, 0, 0, 0.25); }
+
+/* ---- Press effects (only opacity/transform animate) ---- */
+.k-clip {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--r);
+  overflow: hidden;
+  pointer-events: none;
+}
+.k-fx {
+  position: absolute;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+.k-fx.ripple {
+  left: 50%;
+  top: 50%;
+  width: 150%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--glow) 0%, rgb(from var(--glow) r g b / calc(alpha * 0.5)) 45%, transparent 70%);
+}
+.mb .k-fx.ripple { width: 220%; }
+.k-fx.flash {
+  inset: 0;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgb(from var(--glow) r g b / calc(alpha * 0.7)));
+}
+.k-fill {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.28) 0%, rgba(255, 255, 255, 0) 45%), var(--press);
+  transform: translateY(101%);
+  will-change: transform;
+}
+.fx-fill .k-on { background: transparent; }
+.fx-fill .k-on::before { display: none; }
+
+/* ---- Icons ---- */
+.lbl.ico svg {
+  width: calc(var(--fs) * 1.55);
+  height: calc(var(--fs) * 1.55);
+}
+
+/* ---- Mouse extras ---- */
+.mb.small .k-base, .mb.small .k-on { border-width: max(1px, calc(var(--bw) * 0.8)); }
+.mb.small .lbl { font-size: calc(var(--fs) * 0.72); }
+
+/* Wheel ribs scroll by one rib per notch (only the fraction of a notch is drawn). */
+.scroll-wheel { overflow: hidden; }
+.ribs {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: calc(100% + var(--sp));
+  background: repeating-linear-gradient(180deg, var(--idle-text) 0 1px, transparent 1px var(--sp));
+  opacity: 0.55;
+  will-change: transform;
+}
+
+/* ---- Combo caption ---- */
+.caption {
+  position: absolute;
+  opacity: 0;
+  transition: opacity 0.22s ease;
+  will-change: opacity;
+}
+.caption.show { opacity: 1; transition-duration: 0.08s; }
+.chip, .cplus {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  opacity: 0;
+  transition: transform 0.14s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.12s ease;
+  will-change: transform, opacity;
+}
+.chip {
+  padding: 0 0.7em;
+  box-sizing: border-box;
+  border-radius: calc(var(--r) * 0.8);
+  background: rgb(from var(--idle) r g b / calc(alpha + 0.25 * var(--fill)));
+  border: var(--bw) solid var(--idle-border);
+  color: var(--idle-text);
+  font-size: var(--fs);
+  letter-spacing: var(--ls);
+  text-shadow: var(--text-shadow);
+}
+.chip .lbl { position: static; display: flex; }
+.cplus {
+  padding: 0 0.45em;
+  color: var(--idle-text);
+  font-size: var(--fs);
+  text-shadow: var(--text-shadow);
+}
 
 /* Edit mode (on-screen window): visible bounds + drag anywhere */
 body.edit #stage::after {
@@ -256,3 +394,13 @@ body.edit {
   padding: 4px 8px;
   border-radius: 6px;
 }
+
+/* Bundled fonts (SIL OFL 1.1, see fonts/OFL.txt). Loaded only when a theme uses them. */
+@font-face { font-family: 'Inter'; src: url('fonts/inter.woff2') format('woff2'); font-weight: 100 900; font-display: block; }
+@font-face { font-family: 'JetBrains Mono'; src: url('fonts/jetbrains-mono.woff2') format('woff2'); font-weight: 100 800; font-display: block; }
+@font-face { font-family: 'Space Grotesk'; src: url('fonts/space-grotesk.woff2') format('woff2'); font-weight: 300 700; font-display: block; }
+@font-face { font-family: 'Orbitron'; src: url('fonts/orbitron.woff2') format('woff2'); font-weight: 400 900; font-display: block; }
+@font-face { font-family: 'Rajdhani'; src: url('fonts/rajdhani-500.woff2') format('woff2'); font-weight: 500; font-display: block; }
+@font-face { font-family: 'Rajdhani'; src: url('fonts/rajdhani-600.woff2') format('woff2'); font-weight: 600; font-display: block; }
+@font-face { font-family: 'Rajdhani'; src: url('fonts/rajdhani-700.woff2') format('woff2'); font-weight: 700; font-display: block; }
+@font-face { font-family: 'Fredoka'; src: url('fonts/fredoka.woff2') format('woff2'); font-weight: 300 700; font-display: block; }

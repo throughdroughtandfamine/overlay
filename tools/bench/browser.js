@@ -24,9 +24,11 @@ const pct = (a, p) => {
   return s.length ? s[Math.min(s.length - 1, Math.floor((p / 100) * s.length))] : 0;
 };
 
-async function runStyle(browser, style) {
+async function runStyle(browser, style, theme, mutate) {
   const profile = defaultProfile();
   profile.layout.mouse.movement.style = style;
+  if (theme) profile.theme = theme;
+  if (mutate) mutate(profile);
   const fx = await startFixture({ profile });
   const page = await browser.newPage({ viewport: { width: 600, height: 280 } });
   const errors = [];
@@ -82,7 +84,7 @@ async function runStyle(browser, style) {
     if (['Layout', 'UpdateLayoutTree', 'Paint', 'PrePaint'].includes(ev.name)) counts[ev.name] = (counts[ev.name] || 0) + 1;
   }
   return {
-    style,
+    case: style + (theme ? ' / ' + theme : '') + (mutate ? ' ' + mutate.toString().replace(/.*p\.layout\.|=.*/g, '') : ''),
     frames: anim.ts.length,
     'interval p50': +med.toFixed(2),
     'interval p95': +pct(iv1, 95).toFixed(2),
@@ -105,6 +107,10 @@ async function runStyle(browser, style) {
   const browser = await chromium.launch({ args });
   const rows = [];
   for (const style of ['spring', 'arrow', 'trail']) rows.push(await runStyle(browser, style));
+  // every press effect, cap and plate (theme), and the combo caption
+  for (const theme of ['smoke-glass', 'holo', 'frost', 'outline', 'esports', 'neon-glass']) rows.push(await runStyle(browser, 'spring', theme));
+  rows.push(await runStyle(browser, 'spring', 'retro', (p) => { p.layout.caption = true; }));
+  rows.push(await runStyle(browser, 'spring', 'retro', (p) => { p.layout.mouse.buttons.side = true; }));
   await browser.close();
   console.log(uncapped ? 'Browser bench (uncapped frame rate)' : 'Browser bench (vsync, headless Chromium)');
   console.table(rows);

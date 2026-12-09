@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.0
+- 24 themes, each a complete look: ten new (Arctic, Candy, Cyber, Esports, Graphite, Mono Line, Paper, Retro, Sunset, Terminal), the rest refreshed.
+- Key styles: glass, pill and 3D keycaps.
+- Press effects: glow, sink, ripple, fill and flash. Each theme picks one; Look → Style changes it.
+- Boards: glass, frame or solid plate behind the keys.
+- Six bundled fonts: Inter, Space Grotesk, Rajdhani, Orbitron, Fredoka, JetBrains Mono.
+- Icons on arrow, Enter, Backspace, Tab, Shift, Caps Lock and Windows keys.
+- Mouse: click ripple, the wheel spins a notch per scroll, side buttons, and an ergonomic shape.
+- Combo caption: shows held keys as “Ctrl + Shift + W” under the keys. Off by default.
+
 ## 0.4.0
 - On-screen overlay placement holds up with several monitors and display scaling. Each monitor remembers the spot as a position relative to its edges, so a corner stays a corner after changing resolution or scaling (100/125/150 %), resizing the overlay, or unplugging and replugging a monitor.
 - The overlay moves back to its spot as soon as Windows reports a monitor change.

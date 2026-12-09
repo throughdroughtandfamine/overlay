@@ -15,18 +15,23 @@
   "shadow": "none",
   "textShadow": "0 1px 3px rgba(40, 0, 60, 0.6)",
   "colors": {
-    "idle": "rgba(150, 110, 255, 0.1)",
-    "idleBorder": "rgba(214, 170, 255, 0.6)",
-    "idleText": "#f1e6ff",
-    "highlight": "rgba(255, 200, 255, 0.14)",
-    "highlightEdge": "rgba(255, 220, 255, 0.45)",
-    "pressed": "linear-gradient(135deg, #ff8ad8, #8f7bff)",
-    "pressedBorder": "#ffd3f4",
-    "pressedText": "#ffffff",
-    "glow": "rgba(200, 140, 255, 0.8)",
-    "panel": "rgba(150, 110, 255, 0.08)",
-    "ring": "rgba(214, 170, 255, 0.3)",
-    "indicator": "#ffb3ec",
-    "indicatorGlow": "rgba(255, 140, 220, 0.8)"
-  }
+    "idle": "rgba(40, 255, 190, 0.06)",
+    "idleBorder": "rgba(120, 255, 210, 0.5)",
+    "idleText": "#e3fff6",
+    "highlight": "rgba(140, 255, 220, 0.1)",
+    "highlightEdge": "rgba(170, 255, 230, 0.4)",
+    "pressed": "linear-gradient(180deg, #b9ffe6 0%, #3fe0aa 100%)",
+    "pressedBorder": "#d8fff1",
+    "pressedText": "#032a1e",
+    "glow": "rgba(70, 235, 175, 0.8)",
+    "panel": "rgba(40, 255, 190, 0.05)",
+    "ring": "rgba(120, 255, 210, 0.28)",
+    "indicator": "#9bffd9",
+    "indicatorGlow": "rgba(70, 235, 175, 0.85)"
+  },
+  "cap": "glass",
+  "effect": "glow",
+  "plate": "glass",
+  "icons": true,
+  "letterSpacing": 0.06
 }
