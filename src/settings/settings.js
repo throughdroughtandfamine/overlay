@@ -1000,13 +1000,15 @@
       prev.append(e);
     };
     if (b.plate) add(b.plate, `border-radius:${px(b.plate.r)};background:${th.plate === 'frame' ? 'transparent' : c.plate || 'rgba(20,24,32,.5)'};border-color:${c.plateBorder || c.idleBorder}`);
-    if (b.panel) add(b.panel, `border-radius:${(b.panel.radius || '').includes('/') ? '46% 46% 42% 42% / 34% 34% 40% 40%' : px(8)};background:${c.panel};border-color:${c.idleBorder}`);
+    const scaled = (radius, fallback) => (radius ? radius.replace(/([\d.]+)px/g, (_, n) => px(+n)) : fallback);
+    if (b.panel) add(b.panel, `border-radius:${scaled(b.panel.radius, px(8))};border-color:${c.idleBorder};` +
+      (b.panel.style === 'float' ? 'background:transparent;border-style:dashed' : `background:${c.panel}`));
     let first = true;
     for (const it of b.items) {
-      if (it.kind !== 'key' && it.kind !== 'mbtn') continue;
+      if (it.kind !== 'key' && it.kind !== 'mbtn' && it.kind !== 'scroll') continue;
       const on = first && it.kind === 'key';
       if (it.kind === 'key') first = false;
-      add(it, `border-radius:${it.kind === 'key' ? r : px(3)};background:${on ? c.pressed : c.idle};border-color:${on ? c.pressedBorder : c.idleBorder}` +
+      add(it, `border-radius:${it.kind === 'key' ? r : scaled(it.radius, px(3))};background:${on ? c.pressed : c.idle};border-color:${on ? c.pressedBorder : c.idleBorder}` +
         (th.cap === 'keycap' && !on ? `;box-shadow:0 ${px(2.5)} 0 ${c.idleBorder}` : ''));
     }
     return prev;
@@ -1212,7 +1214,7 @@
         t.plate && t.plate !== 'none' ? segRow('Board shape', [['rounded', 'Round'], ['pill', 'Pill'], ['chamfered', 'Cut'], ['floating', 'Float']], t.board || 'rounded', 'board', 'Cut corners or lifted with a shadow') : null,
         segRow('Label', [['center', 'Centre'], ['corner', 'Corner']], t.labelPos || 'center', 'labelPos', 'Where the text sits on the key'),
         segRow('Case', [['asis', 'Aa'], ['upper', 'AA'], ['lower', 'aa']], t.labelCase || 'asis', 'labelCase', 'As typed, UPPER or lower'),
-        select('Press effect', [['glow', 'Glow'], ['sink', 'Sink'], ['ripple', 'Ripple'], ['fill', 'Fill'], ['flash', 'Flash']], () => t.effect || 'glow', setO('effect')),
+        select('Press effect', [['glow', 'Glow'], ['sink', 'Sink'], ['pop', 'Pop'], ['lift', 'Lift'], ['ripple', 'Ripple'], ['fill', 'Fill'], ['flash', 'Flash']], () => t.effect || 'glow', setO('effect')),
         select('Font', fontOptions(t.font), () => t.font, setO('font')),
         toggle('Icons', () => t.icons !== false, setO('icons'))),
       adv ? card('Shape',
@@ -1230,6 +1232,18 @@
     ];
   }
 
+  // Mouse styles as small drawings in the current theme's colours.
+  const MOUSE_STYLES = [['mouse', 'Classic'], ['sleek', 'Sleek'], ['compact', 'Compact'], ['float', 'Floating'], ['panel', 'Panel']];
+  function mouseStyles(m) {
+    const t = resolvedTheme();
+    const tiles = MOUSE_STYLES.map(([id, name]) => {
+      const one = { keys: [], mouse: Object.assign(clone(m), { shape: id, x: 0, y: 0, w: 2.2, h: 3, movement: Object.assign({}, m.movement, { show: false }) }) };
+      return h('button', { class: 'mstyle' + (m.shape === id ? ' sel' : ''), title: name, onclick: () => edit(() => (m.shape = id), { now: true, rerender: true }) },
+        h('div', { class: 'mini tm bd-' + ui.backdrop }, miniBoard(one, Object.assign({}, t, { plate: 'none' }))), h('span', { text: name }));
+    });
+    return h('div', { class: 'row dotrow', 'data-k': 'style shape mouse classic sleek compact floating panel' }, h('label', { text: 'Style' }), h('div', { class: 'mstyles' }, tiles));
+  }
+
   function secMouse(adv) {
     const m = prof().layout.mouse;
     const mv = m.movement;
@@ -1239,7 +1253,7 @@
       card('Mouse',
         toggle('Show mouse', () => m.show, (v) => (m.show = v), { rerender: true }),
         m.show ? segRow('Place', [['left', 'Left'], ['right', 'Right'], ['below', 'Below']], GKLayout.mouseSide(prof().layout), (v) => edit(() => GKLayout.placeMouse(prof().layout, v), { now: true, rerender: true }), 'Next to the keys') : null,
-        m.show ? segRow('Shape', [['mouse', 'Mouse'], ['panel', 'Panel']], m.shape, (v) => edit(() => (m.shape = v), { now: true, rerender: true })) : null,
+        m.show ? mouseStyles(m) : null,
         m.show ? toggle('Side buttons', () => b.side, (v) => (b.side = v)) : null,
         m.show && adv ? toggle('M1 (left)', () => b.m1, (v) => (b.m1 = v)) : null,
         m.show && adv ? toggle('M2 (right)', () => b.m2, (v) => (b.m2 = v)) : null,
@@ -1280,8 +1294,8 @@
     const custom = ANIM_KEYS.some((k) => a[k] !== undefined);
     return [
       card('Motion',
-        h('div', { class: 'row', 'data-k': 'animation preset smooth snappy instant motion' }, h('label', { text: 'Feel' }),
-          seg([['smooth', 'Smooth'], ['snappy', 'Snappy'], ['instant', 'Instant']], a.preset, (pr) => edit(() => toPreset(pr), { now: true, rerender: true })))),
+        h('div', { class: 'row', 'data-k': 'animation preset smooth snappy bouncy soft instant motion' }, h('label', { text: 'Feel' }),
+          seg([['smooth', 'Smooth'], ['snappy', 'Snappy'], ['bouncy', 'Bouncy'], ['soft', 'Soft'], ['instant', 'Instant']], a.preset, (pr) => edit(() => toPreset(pr), { now: true, rerender: true })))),
       card('Idle fade',
         slider('Fade after (s)', () => a.idleFadeSec || 0, set('idleFadeSec'), 0, 60, 1),
         adv ? slider('Faded opacity', () => a.idleOpacity ?? 0.25, set('idleOpacity'), 0, 1, 0.05) : null),

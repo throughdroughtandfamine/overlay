@@ -641,7 +641,9 @@
             "sink",
             "ripple",
             "fill",
-            "flash"
+            "flash",
+            "pop",
+            "lift"
           ],
           "description": "Press effect."
         },
@@ -824,10 +826,13 @@
           "type": "string",
           "enum": [
             "mouse",
+            "sleek",
+            "compact",
+            "float",
             "panel"
           ],
           "default": "mouse",
-          "description": "mouse: a mouse silhouette with the movement indicator in its body. panel: a rounded panel with the buttons along the bottom."
+          "description": "mouse: classic silhouette. sleek: long esports shape with a DPI button. compact: egg shape. float: buttons and wheel with no body. panel: a rounded panel with the buttons along the bottom."
         },
         "x": {
           "type": "number",
@@ -967,6 +972,8 @@
           "enum": [
             "smooth",
             "snappy",
+            "bouncy",
+            "soft",
             "instant"
           ],
           "default": "smooth"

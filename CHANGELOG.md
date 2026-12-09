@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.0
+- Mouse styles: Classic, Sleek (long esports shape with a DPI button), Compact, Floating (buttons without a body) and Panel. Mouse → Style shows each one drawn in your theme.
+- Press effects: **Pop** (the key grows and springs back) and **Lift** (it rises off a shadow).
+- Motion → Feel: **Bouncy** (a small spring bounce) and **Soft** (slow, gentle fades).
+- Four new themes: Prism, Carbon, Mist and Arcade (38 in all). Candy now pops; Porcelain and Velvet lift.
+
 ## 0.10.1
 - Fixed: the preview could stay blank when a GlassKeys from an earlier version or another copy was still running in the tray. Starting GlassKeys now replaces it.
 - Fixed: the portable exe no longer leaves a background process running from files it has deleted; it runs as one process.

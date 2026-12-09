@@ -186,3 +186,19 @@ test('press effect clock runs for its length only', () => {
   assert.strictEqual(e.out.fx[0], 1);
   assert.strictEqual(e.frame(t + 10), false);
 });
+
+test('bouncy overshoots on press, then settles and sleeps', () => {
+  const e = engine({ preset: 'bouncy' });
+  e.keyDown(0);
+  let peak = 0;
+  let released = false;
+  runUntilIdle(e, 144, 1000, (t) => {
+    peak = Math.max(peak, e.out.dep[0]);
+    if (!released && t >= 1400) {
+      e.keyUp(0);
+      released = true;
+    }
+  });
+  assert.ok(peak > 1.05, `peak ${peak}`); // a visible bounce past the pressed depth
+  assert.strictEqual(e.out.press[0], 0);
+});

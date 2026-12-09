@@ -421,3 +421,16 @@ body.edit {
 
 /* ---- Focus: dim keys that aren't pressed ---- */
 .k-base, .k-skirt { opacity: var(--idle-keys); }
+
+/* ---- Mouse styles (painted once) ---- */
+.mp-float .mp-base { background: none; box-shadow: none; border-style: dashed; border-color: rgb(from var(--idle-border) r g b / calc(alpha * 0.6)); }
+
+/* Lift: a soft shadow stays on the ground while the key rises (painted once, fades in). */
+.k-lift {
+  position: absolute;
+  inset: 4% 6% -2%;
+  border-radius: var(--r);
+  box-shadow: 0 calc(var(--u) * 0.16) calc(var(--u) * 0.32) rgba(0, 0, 0, 0.5), 0 0 calc(var(--u) * 0.22) var(--glow);
+  opacity: 0;
+  will-change: opacity;
+}

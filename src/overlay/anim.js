@@ -23,6 +23,10 @@
   const PRESETS = {
     smooth: { attackMs: 40, minHoldMs: 60, releaseMs: 240, releaseEase: 'easeOutCubic', pressScale: 0.96, stiffness: 700, damping: 0.7, glow: 0.6, glowMs: 280 },
     snappy: { attackMs: 10, minHoldMs: 45, releaseMs: 110, releaseEase: 'easeOutQuad', pressScale: 0.95, stiffness: 1500, damping: 0.85, glow: 0.4, glowMs: 160 },
+    // underdamped spring: the key overshoots and settles with a small bounce
+    bouncy: { attackMs: 25, minHoldMs: 60, releaseMs: 300, releaseEase: 'easeOutQuart', pressScale: 0.93, stiffness: 900, damping: 0.38, glow: 0.55, glowMs: 320 },
+    // slow, gentle fades for calm streams
+    soft: { attackMs: 70, minHoldMs: 80, releaseMs: 420, releaseEase: 'easeOutQuart', pressScale: 0.97, stiffness: 420, damping: 0.9, glow: 0.45, glowMs: 480 },
     instant: { attackMs: 0, minHoldMs: 35, releaseMs: 0, releaseEase: 'linear', pressScale: 1, stiffness: 0, damping: 1, glow: 0, glowMs: 0 }
   };
 

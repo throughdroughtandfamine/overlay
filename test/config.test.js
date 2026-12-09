@@ -52,7 +52,7 @@ test('default config is valid without warnings', () => {
 
 test('built-in themes are complete and valid', () => {
   const themes = loadThemes();
-  assert.strictEqual(Object.keys(themes).length, 34);
+  assert.strictEqual(Object.keys(themes).length, 38);
   const required = ['idle', 'idleBorder', 'idleText', 'highlight', 'highlightEdge', 'pressed', 'pressedBorder', 'pressedText', 'glow', 'panel', 'ring', 'indicator', 'indicatorGlow'];
   for (const [id, t] of Object.entries(themes)) {
     const w = [];

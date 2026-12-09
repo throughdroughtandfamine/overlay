@@ -18,6 +18,7 @@
   let ribs = null; // wheel ribs (spin), with their spacing
   let lastWheel = -1;
   let sinkPx = 0; // sink/keycap press travel; 0 = depress by scale
+  let popK = 1;
   let caption = null; // combo caption: { box, chips: [{ el, plus, w }], order: [index], timer }
   const FX_MS = { ripple: 480, flash: 260 };
   let mouseStyle = 'spring';
@@ -143,7 +144,9 @@
     stage.className = stage.className.replace(/\b(cap|fx|plate|board|lab|case)-\S+/g, '').trim() +
       ` cap-${cap} fx-${effect} plate-${theme.plate || 'none'} board-${theme.board || 'rounded'} lab-${theme.labelPos || 'center'} case-${theme.labelCase || 'asis'}`;
     stage.textContent = '';
-    sinkPx = cap === 'keycap' ? Math.max(2, Math.round(theme.keySize * 0.085)) * 0.85 : effect === 'sink' ? theme.keySize * 0.06 : 0;
+    // press travel in px (down for sink and keycaps, up for lift); 0 = depress by scale
+    sinkPx = effect === 'lift' ? -theme.keySize * 0.1 : cap === 'keycap' ? Math.max(2, Math.round(theme.keySize * 0.085)) * 0.85 : effect === 'sink' ? theme.keySize * 0.06 : 0;
+    popK = effect === 'pop' ? -2 : 1; // pop grows the key instead of pressing it in
 
     els = [];
     defs = [];
@@ -162,7 +165,7 @@
     // mouse panel background first, so its buttons sit on top
     let panelEl = null;
     if (layout.panel) {
-      panelEl = el('div', 'mp', stage);
+      panelEl = el('div', 'mp mp-' + layout.panel.style, stage);
       place(panelEl, layout.panel);
       const pb = el('div', 'mp-base', panelEl);
       if (layout.panel.radius) pb.style.borderRadius = layout.panel.radius; // mouse silhouette
@@ -200,6 +203,7 @@
       if (it.radius) k.style.setProperty('--r', it.radius);
       if (it.color) pressColor(k, it.color);
       if (cap === 'keycap') el('div', 'k-skirt', k);
+      const lift = effect === 'lift' && it.kind !== 'scroll' ? el('div', 'k-lift', k) : null; // shadow left behind as the key rises
       const inner = el('div', 'k-in', k);
       const base = el('div', 'k-base', inner);
       const glow = effect === 'glow' ? el('div', 'k-glow', inner) : null;
@@ -228,7 +232,7 @@
         cnt = el('span', 'cnt', inner);
         cnt.textContent = '0';
       }
-      els.push({ inner, on, glow, fx, fxKind, fill, cnt, count: 0 });
+      els.push({ inner, on, glow, fx, fxKind, fill, cnt, lift, count: 0 });
     });
 
     if (layout.caption) buildCaption(layout, content);
@@ -435,7 +439,8 @@
         const s = sinkPx ? out.dep[i] : out.scale[i];
         if (s !== lastS[i] && (Math.abs(s - lastS[i]) > 0.0002 || s === 1 || s === 0)) {
           if (sinkPx) e.inner.style.transform = s === 0 ? 'none' : 'translate3d(0,' + (s * sinkPx).toFixed(2) + 'px,0)';
-          else e.inner.style.transform = s === 1 ? 'none' : 'scale(' + s.toFixed(4) + ')';
+          else e.inner.style.transform = s === 1 ? 'none' : 'scale(' + (1 - (1 - s) * popK).toFixed(4) + ')';
+          if (e.lift) e.lift.style.opacity = s <= 0 ? '0' : Math.min(1, s).toFixed(3);
           lastS[i] = s;
         }
         const g = out.glow[i];

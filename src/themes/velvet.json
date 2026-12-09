@@ -16,7 +16,7 @@
   "shadow": "0 2px 6px rgba(0, 0, 0, 0.22)",
   "textShadow": "none",
   "cap": "glass",
-  "effect": "glow",
+  "effect": "lift",
   "plate": "glass",
   "icons": true,
   "board": "floating",

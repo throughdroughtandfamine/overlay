@@ -56,17 +56,28 @@
     return { radius: null, move: ring(mx, r.y + pad, r.x + r.w - pad - mx, mh, u * 0.12) };
   }
 
+  // Mouse silhouettes. top/bot: how far the dome and the rear curve reach (fraction of
+  // height, capped by width); bh: button length; wheel: wheel width; dpi: a decorative
+  // DPI button behind the wheel.
+  const MICE = {
+    mouse: { top: [0.32, 0.6], bot: [0.42, 0.75], bh: 0.42, wheel: 0.13 },
+    sleek: { top: [0.42, 0.85], bot: [0.3, 0.55], bh: 0.48, wheel: 0.1, dpi: true },
+    compact: { top: [0.38, 0.95], bot: [0.52, 1], bh: 0.4, wheel: 0.14 }, // dome no taller than the buttons, so they follow it
+    float: { top: [0.32, 0.6], bot: [0.42, 0.75], bh: 0.42, wheel: 0.13 }
+  };
+
   // Mouse silhouette: dome top, M1 and M2 following its curve, wheel between them,
   // movement indicator in the body.
   function mouseShape(r, m, u, g, items) {
+    const S = MICE[m.shape] || MICE.mouse;
     const pad = Math.max(3, g * 0.7);
     const split = Math.max(2, g * 0.45);
     const small = Math.max(3, u * 0.07);
     const b = m.buttons || {};
-    const top = { rx: r.w / 2, ry: Math.min(r.h * 0.32, r.w * 0.6) };
-    const bot = { rx: r.w / 2, ry: Math.min(r.h * 0.42, r.w * 0.75) };
-    const bh = r.h * 0.42;
-    const sw = b.scroll !== false ? Math.max(8, r.w * 0.13) : 0;
+    const top = { rx: r.w / 2, ry: Math.min(r.h * S.top[0], r.w * S.top[1]) };
+    const bot = { rx: r.w / 2, ry: Math.min(r.h * S.bot[0], r.w * S.bot[1]) };
+    const bh = r.h * S.bh;
+    const sw = b.scroll !== false ? Math.max(8, r.w * S.wheel) : 0;
     const both = r.w - 2 * pad - sw - (sw ? 2 : 1) * split;
     const bw1 = both * 0.5;
     const bw2 = both - bw1;
@@ -96,7 +107,11 @@
       items.push({ kind: 'scroll', codes: ['m3'], combo: false, label: '', x: sx, y: sy, w: sw, h: sh, radius: '999px' });
       if (m.wheel !== false) chevrons(items, sx, sy, sw, sh);
     }
-    const my = r.y + pad + bh + split;
+    if (S.dpi) {
+      const dw = Math.max(6, r.w * 0.09);
+      items.push({ kind: 'mbtn', codes: [], combo: false, label: '', small: true, x: r.x + (r.w - dw) / 2, y: r.y + pad + bh + split * 2, w: dw, h: dw * 1.5, radius: '999px' });
+    }
+    const my = r.y + pad + bh + split + (S.dpi ? r.w * 0.135 + split * 2 : 0);
     const mh = Math.max(0, r.y + r.h - pad - bot.ry * 0.25 - my);
     const radius = `${top.rx}px ${top.rx}px ${bot.rx}px ${bot.rx}px / ${top.ry}px ${top.ry}px ${bot.ry}px ${bot.ry}px`;
     const inset = pad * 2 + sideW; // keep the ring clear of the side buttons, centred
@@ -111,7 +126,7 @@
   // Returns every element to draw, in px relative to the stage origin.
   //   items: [{ kind, codes, combo, label, color?, counter, small?, x, y, w, h, radius? }]
   //     kind: 'key' | 'mbtn' | 'scroll' | 'chev-up' | 'chev-down'
-  //   panel: { x, y, w, h, radius, move: { x, y, w, h, r } } | null
+  //   panel: { x, y, w, h, style, radius, move: { x, y, w, h, r } } | null
   //   plate: { x, y, w, h, r } | null (the board behind everything)
   //   caption: { x, y, w, h } | null (combo caption strip below)
   function build(layout, theme) {
@@ -128,7 +143,7 @@
     if (m && m.show !== false) {
       const r = rectOf(m, u, g);
       const shape = m.shape === 'panel' ? panelShape(r, m, u, g, items) : mouseShape(r, m, u, g, items);
-      panel = { x: r.x, y: r.y, w: r.w, h: r.h, radius: shape.radius, move: m.movement && m.movement.show === false ? null : shape.move };
+      panel = { x: r.x, y: r.y, w: r.w, h: r.h, style: m.shape || 'mouse', radius: shape.radius, move: m.movement && m.movement.show === false ? null : shape.move };
     }
 
     let maxX = 0, maxY = 0;

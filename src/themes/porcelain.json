@@ -16,7 +16,7 @@
   "shadow": "0 2px 8px rgba(30, 40, 60, 0.14)",
   "textShadow": "none",
   "cap": "pill",
-  "effect": "sink",
+  "effect": "lift",
   "plate": "glass",
   "icons": true,
   "board": "pill",

@@ -16,7 +16,7 @@
   "shadow": "none",
   "textShadow": "0 1px 3px rgba(110, 30, 70, 0.55)",
   "cap": "pill",
-  "effect": "ripple",
+  "effect": "pop",
   "plate": "glass",
   "icons": true,
   "colors": {
