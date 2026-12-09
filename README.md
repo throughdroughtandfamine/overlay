@@ -197,7 +197,7 @@ With the frame cap removed, the overlay ran at about 1,000 fps with a p95 frame 
 | Mode | Memory | Processes |
 |---|---|---|
 | OBS mode (tray only) | **17 MB** | 1 |
-| On-screen window | 81 MB | 5 |
+| On-screen window | 86 MB | 5 |
 | *Before 0.3, OBS mode* | *37 MB* | *3* |
 
 **Whole app on Linux** (`xvfb-run node tools/bench/app-usage.js`, Linux container with software rendering; Windows numbers will differ). *Private* memory is what Windows Task Manager shows as "Memory"; PSS also counts the mapped program file.
