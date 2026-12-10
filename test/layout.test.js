@@ -27,7 +27,7 @@ for (const shape of ['mouse', 'panel']) {
 
 test('every mouse style: valid outlines, parts inside the mouse and apart, ring clear of the buttons', () => {
   const path = /^M[-\d. ]+(C[-\d. ]+|H[-\d.]+|V[-\d.]+|A[-\d. ]+)+Z$/;
-  for (const shape of ['mouse', 'pro', 'contour', 'compact', 'panel']) {
+  for (const shape of ['mouse', 'pro', 'contour', 'panel']) {
     const layout = defaultLayout();
     Object.assign(layout.mouse, { shape, buttons: { m1: true, m2: true, scroll: true, side: true } });
     const b = GKLayout.build(layout, THEME);

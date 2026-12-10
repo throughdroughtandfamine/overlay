@@ -1255,7 +1255,7 @@
   }
 
   // Mouse styles as small drawings in the current theme's colours.
-  const MOUSE_STYLES = [['mouse', 'Classic'], ['pro', 'Pro'], ['contour', 'Contour'], ['compact', 'Compact'], ['panel', 'Panel']];
+  const MOUSE_STYLES = [['mouse', 'Classic'], ['pro', 'Pro'], ['contour', 'Contour'], ['panel', 'Panel']];
   function mouseStyles(m) {
     const t = resolvedTheme();
     const tiles = MOUSE_STYLES.map(([id, name]) => {
@@ -1263,7 +1263,7 @@
       return h('button', { class: 'mstyle' + (m.shape === id ? ' sel' : ''), title: name, onclick: () => edit(() => (m.shape = id), { now: true, rerender: true }) },
         h('div', { class: 'mini tm bd-' + ui.backdrop }, miniBoard(one, Object.assign({}, t, { plate: 'none' }))), h('span', { text: name }));
     });
-    return h('div', { class: 'row dotrow', 'data-k': 'style shape mouse classic pro contour compact panel' }, h('label', { text: 'Style' }), h('div', { class: 'mstyles' }, tiles));
+    return h('div', { class: 'row dotrow', 'data-k': 'style shape mouse classic pro contour panel' }, h('label', { text: 'Style' }), h('div', { class: 'mstyles' }, tiles));
   }
 
   function secMouse(adv) {

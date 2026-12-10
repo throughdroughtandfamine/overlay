@@ -828,11 +828,10 @@
             "mouse",
             "pro",
             "contour",
-            "compact",
             "panel"
           ],
           "default": "mouse",
-          "description": "mouse: classic silhouette. pro: esports shape, narrower front, long flush buttons. contour: classic with a raised cover inside a rim. compact: short and wide. panel: a rounded pad, movement on top, buttons along the bottom."
+          "description": "mouse: classic silhouette. pro: esports shape, broad nose, long buttons. contour: classic with a raised cover inside a rim. panel: a rounded pad, movement on top, buttons along the bottom."
         },
         "size": {
           "type": "string",

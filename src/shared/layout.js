@@ -27,7 +27,6 @@
   // at the shoulder (sy), a slight waist (wi, at wy) and a round rear. n and r set how
   // full the nose and the rear are.
   function bodyPath(x0, y0, W, H, p) {
-    if (p.pts) return smoothPath(x0, y0, W, H, p.pts);
     const cx = x0 + W / 2, R = x0 + W, L = x0, Y = (v) => y0 + H * v;
     const P = (...v) => v.map(f1).join(' ');
     return 'M' + P(cx, y0) +
@@ -39,22 +38,8 @@
       'C' + P(L, Y(Math.max(0, p.sy - 0.22)), cx - W * p.n, y0, cx, y0) + 'Z';
   }
 
-  // A symmetric outline through [y, half width] points of the right side (fractions of
-  // H and W/2, top to bottom), closed through the nose and the tail as one smooth curve.
-  function smoothPath(x0, y0, W, H, pts) {
-    const cx = x0 + W / 2;
-    const right = pts.map(([y, w]) => [cx + (w * W) / 2, y0 + y * H]);
-    const left = right.map(([x, y]) => [2 * cx - x, y]).reverse();
-    const P = [[cx, y0], ...right, [cx, y0 + H], ...left];
-    const n = P.length, at = (i) => P[(i + n) % n];
-    let d = 'M' + f1(cx) + ' ' + f1(y0);
-    for (let i = 0; i < n; i++) {
-      const [a, b, c, e] = [at(i - 1), at(i), at(i + 1), at(i + 2)]; // Catmull-Rom as cubic Béziers
-      d += 'C' + [b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6, c[0] - (e[0] - b[0]) / 6, c[1] - (e[1] - b[1]) / 6, c[0], c[1]].map(f1).join(' ');
-    }
-    return d + 'Z';
-  }
-
+  // Right-side points of a superellipse (front roundness pf, rear pr: 2 = ellipse,
+  // higher = squarer) whose width follows w: [[t, share of full width]...] from nose to tail.
   function roundRectPath(x, y, w, h, r) {
     r = Math.max(0, Math.min(r, w / 2, h / 2));
     const P = (...v) => v.map(f1).join(' ');
@@ -69,13 +54,12 @@
   const CLASSIC = { sy: 0.36, wi: 0.035, wy: 0.68, n: 0.36, r: 0.42 };
   const MICE = {
     mouse: { body: CLASSIC, bh: 0.43, wheel: 0.14, pad: 0.45 },
-    // esports shape: blunt nose, narrower front, a slight waist, widest toward the rear
-    pro: { body: { pts: [[0.012, 0.45], [0.05, 0.76], [0.13, 0.9], [0.3, 0.925], [0.46, 0.925], [0.62, 0.965], [0.76, 1], [0.88, 0.95], [0.96, 0.72], [0.995, 0.32]] }, bh: 0.45, wheel: 0.12, pad: 0.2 },
-    contour: { body: { sy: 0.35, wi: 0.03, wy: 0.67, n: 0.38, r: 0.44 }, bh: 0.42, wheel: 0.14, pad: 0.4, rim: true },
-    compact: { body: { sy: 0.4, wi: 0, wy: 0.64, n: 0.44, r: 0.46 }, bh: 0.42, wheel: 0.15, pad: 0.45 }
+    // esports shape: broad blunt nose, long buttons, a slight waist, round rear
+    pro: { body: { sy: 0.32, wi: 0.05, wy: 0.6, n: 0.4, r: 0.42 }, bh: 0.47, wheel: 0.12, pad: 0.3 },
+    contour: { body: { sy: 0.35, wi: 0.03, wy: 0.67, n: 0.38, r: 0.44 }, bh: 0.42, wheel: 0.14, pad: 0.4, rim: true }
   };
   // Width of an auto-sized mouse as a share of its height.
-  const MOUSE_RATIO = { mouse: 0.6, pro: 0.53, contour: 0.62, compact: 0.72, panel: 0.75 };
+  const MOUSE_RATIO = { mouse: 0.6, pro: 0.56, contour: 0.62, panel: 0.75 };
 
   // A part cut from an outline: item px box plus the outline (stage px) as a clip in item px.
   function part(items, o, shape) {
@@ -117,8 +101,9 @@
       const sh = H * 0.11;
       const sy = r.y + bh + split * 2; // just behind M1, where the thumb rests
       const flank = inner(Math.max(rim, pad * 0.4));
+      const y4 = sy + sh + split;
       part(items, { kind: 'mbtn', codes: ['m5'], combo: false, label: labels ? 'M5' : '', small: true, x: r.x, y: sy, w: gw, h: sh }, flank);
-      part(items, { kind: 'mbtn', codes: ['m4'], combo: false, label: labels ? 'M4' : '', small: true, x: r.x, y: sy + sh + split, w: gw, h: sh }, flank);
+      part(items, { kind: 'mbtn', codes: ['m4'], combo: false, label: labels ? 'M4' : '', small: true, x: r.x, y: y4, w: gw, h: sh }, flank);
     }
     // movement ring in the palm, clear of the flanks and the rear curve
     const palmH = r.y + H * 0.92 - palmTop;
