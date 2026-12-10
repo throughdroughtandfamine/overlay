@@ -465,8 +465,8 @@
     const s = t.scale || 1;
     const u = t.keySize * s;
     const g = t.gap * s;
-    const inset = GKLayout.plateInset(Object.assign({}, t, { keySize: u, gap: g }));
-    geo = { k, s, u, g, t, EU: u * k, EG: g * k, PADE: (GKLayout.PAD * s + inset) * k };
+    const inset = GKLayout.build(prof().layout, Object.assign({}, t, { keySize: u, gap: g })).inset;
+    geo = { k, s, u, g, t, EU: u * k, EG: g * k, PADX: (GKLayout.PAD * s + inset.x) * k, PADY: (GKLayout.PAD * s + inset.y) * k };
     Object.assign(pv.layer.style, { left: x + 'px', top: y + 'px', width: Math.max(0, W - x) + 'px', height: Math.max(0, H - y) + 'px' });
     if (!dragging) renderLayer();
   }
@@ -592,7 +592,7 @@
 
   const SNAP = 0.25;
   const snapTo = (v) => Math.round(v / SNAP) * SNAP;
-  const pos = (v) => geo.PADE + v * (geo.EU + geo.EG);
+  const pos = (v, pad) => pad + v * (geo.EU + geo.EG);
   const span = (v) => v * geo.EU + Math.max(0, v - 1) * geo.EG;
 
   // Editing: dashed boxes exactly over the keys of the preview, on a ¼-key grid.
@@ -603,7 +603,7 @@
     const step = (geo.EU + geo.EG) * SNAP;
     editor.style.backgroundImage = 'linear-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.08) 1px, transparent 1px)';
     editor.style.backgroundSize = `${step}px ${step}px`;
-    editor.style.backgroundPosition = `${geo.PADE}px ${geo.PADE}px`;
+    editor.style.backgroundPosition = `${geo.PADX}px ${geo.PADY}px`;
     L.keys.forEach((k, i) => {
       const e = h('div', { class: 'ek' + (k.combo ? ' combo' : '') + (chosen.has(i) ? ' sel' : ''), title: k.label }, h('div', { class: 'h' }));
       place(e, k);
@@ -675,8 +675,8 @@
   }
 
   function place(e, k) {
-    e.style.left = pos(k.x) + 'px';
-    e.style.top = pos(k.y) + 'px';
+    e.style.left = pos(k.x, geo.PADX) + 'px';
+    e.style.top = pos(k.y, geo.PADY) + 'px';
     e.style.width = span(k.w) + 'px';
     e.style.height = span(k.h) + 'px';
   }
@@ -769,9 +769,9 @@
       for (const v of [o.y, o.y + o.h / 2, o.y + o.h]) if (ey.some((e) => near(e, v))) ys.add(v);
     }
     // drawn in the middle of the gap, so it reads for left and right edges alike
-    const at = (v) => geo.PADE + v * (geo.EU + geo.EG) - geo.EG / 2;
-    for (const x of xs) editor.append(h('div', { class: 'guide v', style: `left:${at(x)}px` }));
-    for (const y of ys) editor.append(h('div', { class: 'guide h', style: `top:${at(y)}px` }));
+    const at = (v, pad) => pos(v, pad) - geo.EG / 2;
+    for (const x of xs) editor.append(h('div', { class: 'guide v', style: `left:${at(x, geo.PADX)}px` }));
+    for (const y of ys) editor.append(h('div', { class: 'guide h', style: `top:${at(y, geo.PADY)}px` }));
   }
 
   // Drag on empty space: select every key the box touches.

@@ -103,3 +103,27 @@ test('align and distribute', () => {
   const uneven = [{ x: 0, y: 0, w: 1, h: 1 }, { x: 1, y: 0, w: 1, h: 1 }, { x: 9, y: 0, w: 1, h: 1 }];
   assert.deepStrictEqual(GKLayout.distribute(uneven, 'x').map((i) => i.x), [0, 4.5, 9]);
 });
+
+test('corner keys stay inside the board: round, pill and cut corners, any key style', () => {
+  for (const board of ['rounded', 'pill', 'chamfered']) {
+    for (const cap of ['glass', 'pill']) {
+      for (const radius of [6, 14, 24]) {
+        const th = { keySize: 56, gap: 6, radius, cap, board, plate: 'glass' };
+        const b = GKLayout.build(defaultLayout(), th);
+        const P = b.plate;
+        const rk = cap === 'pill' ? 28 : Math.min(radius, 28);
+        const R = board === 'pill' ? P.h / 2 : P.r;
+        for (const it of b.items.filter((i) => i.kind === 'key')) {
+          const r = Math.min(rk, it.w / 2, it.h / 2);
+          // each corner's circle centre, folded into the top-left corner of the board
+          for (const [x, y] of [[it.x + r, it.y + r], [it.x + it.w - r, it.y + r], [it.x + r, it.y + it.h - r], [it.x + it.w - r, it.y + it.h - r]]) {
+            const fx = Math.min(x, P.w - x), fy = Math.min(y, P.h - y);
+            const what = `${board} ${cap} r${radius} ${it.label}`;
+            if (board === 'chamfered') assert.ok((fx + fy - 56 * 0.32) / Math.SQRT2 >= r - 0.5, what);
+            else if (fx < R && fy < R) assert.ok(Math.hypot(R - fx, R - fy) <= R - r + 0.5, what);
+          }
+        }
+      }
+    }
+  }
+});

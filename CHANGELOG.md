@@ -6,7 +6,7 @@
 - Side buttons sit on the left flank; the wheel is ribbed.
 - Mouse → Click: **Same as keys** or **Seam glow** (a softer fill with glowing edges). Mouse → Labels.
 - The mouse sizes itself to the keys; drag its corner to size it by hand.
-- Long key labels shrink to fit. Tighter board padding.
+- Long key labels shrink to fit. Corner keys stay inside pill, rounded and cut-corner boards. Tighter board padding.
 
 ## 0.11.0
 - Mouse styles: Classic, Sleek (long esports shape with a DPI button), Compact, Floating (buttons without a body) and Panel. Mouse → Style shows each one drawn in your theme.

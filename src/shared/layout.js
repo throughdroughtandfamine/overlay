@@ -164,6 +164,35 @@
     return theme.plate && theme.plate !== 'none' ? Math.round(theme.gap * 1.2 + theme.keySize * 0.08) : 0;
   }
 
+  // Room around the keys for the board's shape, so the corner keys stay inside it:
+  // inside the corner arc of a rounded or pill board, clear of a cut corner.
+  // contentH: height of what sits on the board. Returns { x, y, r (corner radius) }.
+  function boardInset(theme, contentH) {
+    const d = plateInset(theme);
+    if (!d) return { x: 0, y: 0, r: 0 };
+    const rk = theme.cap === 'pill' ? theme.keySize / 2 : Math.min(theme.radius || 0, theme.keySize / 2); // key corner
+    const m = d * 0.35; // breathing room between a corner key and the edge
+    // a key corner (radius rk) inset c fits a board corner of radius R when its centre is
+    // within R - rk - m of the arc's centre
+    const fit = (R, c) => Math.max(c, Math.ceil(R - rk - (R - rk - m) * Math.SQRT1_2));
+    if (theme.board === 'pill') {
+      // the ends are half circles: keys move in from the sides until their corners fit
+      const R = contentH / 2 + d, dy = contentH / 2 - rk;
+      const room = Math.max(0, (R - rk - m) ** 2 - dy * dy);
+      return { x: Math.max(d, Math.ceil(R - rk - Math.sqrt(room))), y: d, r: 0 };
+    }
+    if (theme.board === 'chamfered') {
+      const c = Math.max(d, Math.ceil((theme.keySize * 0.32) / 2 + m - rk * (1 - Math.SQRT1_2))); // cut as in overlay.css
+      return { x: c, y: c, r: 0 };
+    }
+    let c = d, r = 0; // rounded: the radius grows with the inset
+    for (let i = 0; i < 4; i++) {
+      r = Math.round(theme.radius * 1.15 + c * 0.55);
+      c = fit(r, d);
+    }
+    return { x: c, y: c, r };
+  }
+
   // Returns every element to draw, in px relative to the stage origin.
   //   items: [{ kind, codes, combo, label, color?, counter, small?, x, y, w, h, radius? }]
   //     kind: 'key' | 'mbtn' | 'scroll' | 'chev-up' | 'chev-down' | 'deco' (a shell piece, never pressed)
@@ -199,17 +228,17 @@
     }
 
     let plate = null;
-    const inset = plateInset(theme);
-    if (inset) {
-      const move = (o) => { o.x += inset; o.y += inset; };
+    const inset = boardInset(theme, maxY);
+    if (inset.y) {
+      const move = (o) => { o.x += inset.x; o.y += inset.y; };
       items.forEach(move);
       if (panel) {
         move(panel);
         if (panel.move) move(panel.move);
       }
-      maxX += inset * 2;
-      maxY += inset * 2;
-      plate = { x: 0, y: 0, w: maxX, h: maxY, r: Math.round(theme.radius * 1.15 + inset * 0.55) };
+      maxX += inset.x * 2;
+      maxY += inset.y * 2;
+      plate = { x: 0, y: 0, w: maxX, h: maxY, r: theme.board === 'pill' ? maxY / 2 : inset.r };
     }
 
     let caption = null;
@@ -218,7 +247,7 @@
       caption = { x: 0, y: maxY + g, w: maxX, h: ch };
       maxY += g + ch;
     }
-    return { items, panel, plate, caption, width: maxX, height: maxY, pad: PAD };
+    return { items, panel, plate, caption, inset, width: maxX, height: maxY, pad: PAD };
   }
 
   // Outer size of the overlay in px, including padding and theme scale.
