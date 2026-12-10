@@ -23,6 +23,8 @@ function migrate(raw) {
   for (const p of Object.values(raw.profiles || {})) {
     const m = p && p.layout && p.layout.mouse;
     if (m && m.shape === 'ergo') m.shape = 'mouse'; // ergo mouse, removed in 0.8
+    if (m && m.shape === 'sleek') m.shape = 'pro'; // sleek and float, replaced in 0.12
+    if (m && m.shape === 'float') m.shape = 'contour';
     if (p && RETIRED[p.theme]) p.theme = RETIRED[p.theme]; // themes replaced in 0.10
   }
   return raw;

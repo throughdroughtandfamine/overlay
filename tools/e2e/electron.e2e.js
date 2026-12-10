@@ -130,7 +130,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     await win.click('#editLayer .hit.mouse');
     await sleep(300);
     const jumped = await win.getAttribute('.ptabs button.on', 'data-s');
-    await win.click('.mstyle[title="Sleek"]');
+    await win.click('.mstyle[title="Pro"]');
     await sleep(500);
     const shape = cfgNow().profiles.Default.layout.mouse.shape;
     await win.click('.ptabs >> text=Theme');
@@ -155,7 +155,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     await win.click('.row[data-k^="size"] .seg >> text=L');
     await sleep(500);
     const scale = cfgNow().profiles.Default.themeOverrides.scale;
-    const ok = jumped === 'mouse' && shape === 'sleek' && firstTile === 'Terminal' && /bd-image/.test(bd) && unchanged && scale === 1.3;
+    const ok = jumped === 'mouse' && shape === 'pro' && firstTile === 'Terminal' && /bd-image/.test(bd) && unchanged && scale === 1.3;
     console.log('customise:', ok ? 'OK' : 'FAIL ' + JSON.stringify({ jumped, shape, firstTile, bd, unchanged, scale }));
   }
   for (const sec of ['Theme', 'Keys', 'Layout', 'Mouse', 'Motion']) {

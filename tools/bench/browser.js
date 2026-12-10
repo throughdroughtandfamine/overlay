@@ -111,8 +111,8 @@ async function runStyle(browser, style, theme, mutate) {
   for (const theme of ['smoke-glass', 'steel', 'frost', 'glacier', 'blueprint', 'outline', 'esports', 'neon-glass']) rows.push(await runStyle(browser, 'spring', theme));
   rows.push(await runStyle(browser, 'spring', 'retro', (p) => { p.layout.caption = true; }));
   rows.push(await runStyle(browser, 'spring', 'lava', (p) => { p.themeOverrides = { idleKeys: 0.4, board: 'floating' }; p.layout.keys[0].color = '#22e6ff'; }));
-  rows.push(await runStyle(browser, 'spring', 'prism', (p) => { p.animation = { preset: 'bouncy' }; p.layout.mouse.shape = 'sleek'; }));
-  rows.push(await runStyle(browser, 'spring', 'carbon', (p) => { p.animation = { preset: 'soft' }; p.layout.mouse.shape = 'float'; }));
+  rows.push(await runStyle(browser, 'spring', 'prism', (p) => { p.animation = { preset: 'bouncy' }; p.layout.mouse.shape = 'pro'; }));
+  rows.push(await runStyle(browser, 'spring', 'carbon', (p) => { p.animation = { preset: 'soft' }; p.layout.mouse.shape = 'contour'; }));
   rows.push(await runStyle(browser, 'spring', 'retro', (p) => { p.layout.mouse.buttons.side = true; }));
   for (const shape of ['mouse', 'compact', 'panel']) rows.push(await runStyle(browser, 'spring', 'clear-glass', (p) => { p.layout.mouse.shape = shape; p.layout.mouse.buttons.side = true; }));
   rows.push(await runStyle(browser, 'spring', 'mono-line', (p) => { p.layout.mouse.click = 'seam'; p.layout.mouse.buttons.side = true; }));

@@ -27,13 +27,12 @@ for (const shape of ['mouse', 'panel']) {
 
 test('every mouse style: valid outlines, parts inside the mouse and apart, ring clear of the buttons', () => {
   const path = /^M[-\d. ]+(C[-\d. ]+|H[-\d.]+|V[-\d.]+|A[-\d. ]+)+Z$/;
-  for (const shape of ['mouse', 'sleek', 'compact', 'float', 'panel']) {
+  for (const shape of ['mouse', 'pro', 'contour', 'compact', 'panel']) {
     const layout = defaultLayout();
     Object.assign(layout.mouse, { shape, buttons: { m1: true, m2: true, scroll: true, side: true } });
     const b = GKLayout.build(layout, THEME);
     const P = b.panel;
-    if (shape === 'float') assert.strictEqual(P.body, null);
-    else assert.match(P.body, path, shape);
+    assert.match(P.body, path, shape);
     const parts = b.items.filter((it) => it.kind === 'mbtn' || it.kind === 'scroll');
     assert.ok(parts.length >= 5, shape);
     const e = 0.01;
@@ -57,7 +56,7 @@ test('auto-sized mouse: as tall as the keys beside it, 3 below, snug; manual siz
   assert.strictEqual(JSON.stringify(GKLayout.fitMouse(layout)), once, 'fitting twice changes nothing');
   m.shape = 'panel';
   GKLayout.fitMouse(layout);
-  assert.strictEqual(m.w, 2.5);
+  assert.strictEqual(m.w, 2.25);
   GKLayout.placeMouse(layout, 'below');
   GKLayout.fitMouse(layout);
   assert.strictEqual(m.h, 3);

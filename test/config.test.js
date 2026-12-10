@@ -175,6 +175,8 @@ test('removed settings migrate quietly: per-game rules, ergo mouse, retired them
   assert.strictEqual(c.gameProfiles, undefined);
   assert.strictEqual(c.profiles.Default.layout.mouse.shape, 'mouse');
   assert.strictEqual(c.profiles.Default.theme, 'coral-reef');
+  raw.profiles.Default.layout.mouse.shape = 'sleek';
+  assert.strictEqual(clean(raw, []).profiles.Default.layout.mouse.shape, 'pro');
 });
 
 test('a key colour must be #rrggbb', () => {

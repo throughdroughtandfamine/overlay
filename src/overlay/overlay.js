@@ -216,7 +216,7 @@
         return;
       }
 
-      const k = el('div', 'k' + (it.kind === 'mbtn' ? ' mb' : '') + (it.small ? ' small' : '') + (it.kind === 'scroll' ? ' sc' : '') + (it.clip ? ' cut' : ''), stage);
+      const k = el('div', 'k' + (it.kind === 'mbtn' ? ' mb' : '') + (it.small ? ' small' : '') + (it.kind === 'scroll' ? ' sc' : '') + (it.kind === 'deco' ? ' deco' : '') + (it.clip ? ' cut' : ''), stage);
       place(k, it);
       if (it.radius) k.style.setProperty('--r', it.radius);
       if (it.color) pressColor(k, it.color);
@@ -262,7 +262,10 @@
     if (layout.caption) buildCaption(layout, content);
 
     if (layout.panel && layout.panel.move) {
-      buildMovement(panelEl, layout.panel, profile.layout.mouse.movement || {}, theme);
+      // its own layer after the items, so shell pieces never cover it
+      const host = el('div', 'mp', stage);
+      place(host, layout.panel);
+      buildMovement(host, layout.panel, profile.layout.mouse.movement || {}, theme);
     }
 
     const n = els.length;

@@ -27,6 +27,7 @@
   // at the shoulder (sy), a slight waist (wi, at wy) and a round rear. n and r set how
   // full the nose and the rear are.
   function bodyPath(x0, y0, W, H, p) {
+    if (p.pts) return smoothPath(x0, y0, W, H, p.pts);
     const cx = x0 + W / 2, R = x0 + W, L = x0, Y = (v) => y0 + H * v;
     const P = (...v) => v.map(f1).join(' ');
     return 'M' + P(cx, y0) +
@@ -38,6 +39,22 @@
       'C' + P(L, Y(Math.max(0, p.sy - 0.22)), cx - W * p.n, y0, cx, y0) + 'Z';
   }
 
+  // A symmetric outline through [y, half width] points of the right side (fractions of
+  // H and W/2, top to bottom), closed through the nose and the tail as one smooth curve.
+  function smoothPath(x0, y0, W, H, pts) {
+    const cx = x0 + W / 2;
+    const right = pts.map(([y, w]) => [cx + (w * W) / 2, y0 + y * H]);
+    const left = right.map(([x, y]) => [2 * cx - x, y]).reverse();
+    const P = [[cx, y0], ...right, [cx, y0 + H], ...left];
+    const n = P.length, at = (i) => P[(i + n) % n];
+    let d = 'M' + f1(cx) + ' ' + f1(y0);
+    for (let i = 0; i < n; i++) {
+      const [a, b, c, e] = [at(i - 1), at(i), at(i + 1), at(i + 2)]; // Catmull-Rom as cubic Béziers
+      d += 'C' + [b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6, c[0] - (e[0] - b[0]) / 6, c[1] - (e[1] - b[1]) / 6, c[0], c[1]].map(f1).join(' ');
+    }
+    return d + 'Z';
+  }
+
   function roundRectPath(x, y, w, h, r) {
     r = Math.max(0, Math.min(r, w / 2, h / 2));
     const P = (...v) => v.map(f1).join(' ');
@@ -46,15 +63,19 @@
       'V' + f1(y + r) + 'A' + P(r, r, 0, 0, 1, x + r, y) + 'Z';
   }
 
-  // Styles: the body outline, button length (bh), wheel width, a decorative DPI button.
+  // Styles: the body outline, button length (bh), wheel width, the gap between shell and
+  // buttons (pad, in gaps), and an optional piece that defines the shell:
+  //   rim: a raised top cover inside a rim, the buttons on the cover
+  const CLASSIC = { sy: 0.36, wi: 0.035, wy: 0.68, n: 0.36, r: 0.42 };
   const MICE = {
-    mouse: { body: { sy: 0.36, wi: 0.035, wy: 0.68, n: 0.36, r: 0.42 }, bh: 0.43, wheel: 0.14 },
-    sleek: { body: { sy: 0.46, wi: 0.06, wy: 0.73, n: 0.24, r: 0.34 }, bh: 0.47, wheel: 0.12, dpi: true },
-    compact: { body: { sy: 0.4, wi: 0, wy: 0.64, n: 0.44, r: 0.46 }, bh: 0.42, wheel: 0.15 },
-    float: { body: { sy: 0.36, wi: 0.035, wy: 0.68, n: 0.36, r: 0.42 }, bh: 0.43, wheel: 0.14 }
+    mouse: { body: CLASSIC, bh: 0.43, wheel: 0.14, pad: 0.45 },
+    // esports shape: blunt nose, narrower front, a slight waist, widest toward the rear
+    pro: { body: { pts: [[0.012, 0.45], [0.05, 0.76], [0.13, 0.9], [0.3, 0.925], [0.46, 0.925], [0.62, 0.965], [0.76, 1], [0.88, 0.95], [0.96, 0.72], [0.995, 0.32]] }, bh: 0.45, wheel: 0.12, pad: 0.2 },
+    contour: { body: { sy: 0.35, wi: 0.03, wy: 0.67, n: 0.38, r: 0.44 }, bh: 0.42, wheel: 0.14, pad: 0.4, rim: true },
+    compact: { body: { sy: 0.4, wi: 0, wy: 0.64, n: 0.44, r: 0.46 }, bh: 0.42, wheel: 0.15, pad: 0.45 }
   };
   // Width of an auto-sized mouse as a share of its height.
-  const MOUSE_RATIO = { mouse: 0.6, sleek: 0.52, compact: 0.72, float: 0.6, panel: 0.86 };
+  const MOUSE_RATIO = { mouse: 0.6, pro: 0.53, contour: 0.62, compact: 0.72, panel: 0.75 };
 
   // A part cut from an outline: item px box plus the outline (stage px) as a clip in item px.
   function part(items, o, shape) {
@@ -64,16 +85,23 @@
   }
 
   // Mouse: M1 and M2 split by the wheel channel, side grips on the left flank, the
-  // movement ring in the palm. Every part takes its shape from the body outline.
+  // movement ring in the palm. Every part takes its shape from the body outline; deco
+  // pieces (never pressed) come first so the buttons sit on them.
   function mouseShape(r, m, u, g, items) {
     const S = MICE[m.shape] || MICE.mouse;
     const b = m.buttons || {};
     const W = r.w, H = r.h;
-    const pad = Math.max(2, g * 0.45);
     const split = Math.max(2, g * 0.35);
+    const rim = S.rim ? Math.max(2.5, g * 0.6) : 0; // the cover sits this far inside the shell
+    const pad = rim + Math.max(1.5, g * S.pad);
     const labels = Boolean(m.labels);
-    const inner = (ins) => (dx, dy) => bodyPath(r.x + ins + dx, r.y + ins + dy, W - 2 * ins, H - 2 * ins, S.body);
+    const outline = (ins, x = 0, y = 0) => bodyPath(x + ins, y + ins, W - 2 * ins, H - 2 * ins, S.body);
+    const inner = (ins) => (dx, dy) => outline(ins, r.x + dx, r.y + dy);
     const bh = H * S.bh;
+    const gw = Math.max(5, W * 0.1) + pad * 0.4; // side grip width
+    const palmTop = r.y + bh + split;
+    const deco = (x, y, w, h, ins) => part(items, { kind: 'deco', codes: [], combo: false, label: '', x, y, w, h }, inner(ins));
+    if (S.rim) deco(r.x, r.y, W, H, rim);
     const ww = b.scroll !== false ? Math.max(6, W * S.wheel) : 0;
     const chan = ww ? ww + split * 2 : split;
     const counter = Boolean(m.counters);
@@ -84,66 +112,65 @@
       items.push({ kind: 'scroll', codes: ['m3'], combo: false, label: '', x: r.x + (W - ww) / 2, y: sy, w: ww, h: sh, radius: '999px' });
       if (m.wheel !== false) chevrons(items, r.x + (W - ww) / 2, sy, ww, sh);
     }
-    let palmTop = r.y + bh + split;
-    if (S.dpi) {
-      const dw = Math.max(5, ww * 0.7), dh = dw * 1.5;
-      items.push({ kind: 'mbtn', codes: [], combo: false, label: '', small: true, x: r.x + (W - dw) / 2, y: palmTop + split, w: dw, h: dh, radius: '999px' });
-      palmTop += dh + split * 2;
-    }
     if (b.side) {
       // back (M4, rear) and forward (M5, front) as slim grips following the left flank
-      const sw = Math.max(5, W * 0.1), sh = H * 0.11;
+      const sh = H * 0.11;
       const sy = r.y + bh + split * 2; // just behind M1, where the thumb rests
-      const flank = inner(pad * 0.4);
-      part(items, { kind: 'mbtn', codes: ['m5'], combo: false, label: labels ? 'M5' : '', small: true, x: r.x, y: sy, w: sw + pad * 0.4, h: sh }, flank);
-      part(items, { kind: 'mbtn', codes: ['m4'], combo: false, label: labels ? 'M4' : '', small: true, x: r.x, y: sy + sh + split, w: sw + pad * 0.4, h: sh }, flank);
+      const flank = inner(Math.max(rim, pad * 0.4));
+      part(items, { kind: 'mbtn', codes: ['m5'], combo: false, label: labels ? 'M5' : '', small: true, x: r.x, y: sy, w: gw, h: sh }, flank);
+      part(items, { kind: 'mbtn', codes: ['m4'], combo: false, label: labels ? 'M4' : '', small: true, x: r.x, y: sy + sh + split, w: gw, h: sh }, flank);
     }
     // movement ring in the palm, clear of the flanks and the rear curve
     const palmH = r.y + H * 0.92 - palmTop;
     const rad = Math.max(4, Math.min(W * 0.27, palmH * 0.42));
     const cy = palmTop + palmH * 0.48;
     return {
-      body: m.shape === 'float' ? null : bodyPath(0, 0, W, H, S.body),
+      body: outline(0),
       move: { x: r.x + W / 2 - rad, y: cy - rad, w: rad * 2, h: rad * 2, r: rad }
     };
   }
 
-  // Panel: a pad with two large buttons across the top (wheel between them), side buttons
-  // in a column at the lower left, the movement ring beside them.
+  // Panel: a rounded pad, the movement ring centred on top, side buttons in a row under
+  // it, M1 | wheel | M2 along the bottom.
   function panelShape(r, m, u, g, items) {
     const b = m.buttons || {};
     const W = r.w, H = r.h;
-    const pad = Math.max(3, g * 0.6);
-    const split = Math.max(2, g * 0.4);
-    const rad = Math.min(W, H) * 0.16;
+    const pad = Math.max(4, g);
     const labels = m.labels !== false;
-    const bh = H * 0.42;
-    const ww = b.scroll !== false ? Math.max(6, W * 0.13) : 0;
-    const chan = ww ? ww + split * 2 : split;
     const counter = Boolean(m.counters);
-    // the outer top corner follows the pad's corner, the rest are small
-    const bw = W / 2 - chan / 2 - pad, oc = f1(Math.max(2, rad - pad)), ic = f1(Math.min(bw, bh) * 0.16);
-    if (b.m1 !== false) items.push({ kind: 'mbtn', codes: ['m1'], combo: false, label: labels ? 'M1' : '', counter, x: r.x + pad, y: r.y + pad, w: bw, h: bh - pad, radius: `${oc}px ${ic}px ${ic}px ${ic}px` });
-    if (b.m2 !== false) items.push({ kind: 'mbtn', codes: ['m2'], combo: false, label: labels ? 'M2' : '', counter, x: r.x + W / 2 + chan / 2, y: r.y + pad, w: bw, h: bh - pad, radius: `${ic}px ${oc}px ${ic}px ${ic}px` });
-    if (ww) {
-      const sy = r.y + pad + bh * 0.08, sh = bh - pad - bh * 0.16;
-      items.push({ kind: 'scroll', codes: ['m3'], combo: false, label: '', x: r.x + (W - ww) / 2, y: sy, w: ww, h: sh, radius: '999px' });
-      if (m.wheel !== false) chevrons(items, r.x + (W - ww) / 2, sy, ww, sh);
+    const parts = [];
+    if (b.m1 !== false) parts.push({ kind: 'mbtn', codes: ['m1'], label: 'M1', weight: 1 });
+    if (b.scroll !== false) parts.push({ kind: 'scroll', codes: ['m3'], label: '', weight: 0.42 });
+    if (b.m2 !== false) parts.push({ kind: 'mbtn', codes: ['m2'], label: 'M2', weight: 1 });
+    const bh = parts.length ? Math.min(u * 0.9, H * 0.3) : 0;
+    let bottom = r.y + H - pad;
+    if (parts.length) {
+      const by = bottom - bh;
+      const inner = W - 2 * pad - (parts.length - 1) * g;
+      const total = parts.reduce((t, p) => t + p.weight, 0);
+      let x = r.x + pad;
+      for (const p of parts) {
+        const w = (inner * p.weight) / total;
+        items.push({ kind: p.kind, codes: p.codes, combo: false, label: labels ? p.label : '', counter: counter && p.kind === 'mbtn', x, y: by, w, h: bh, radius: p.kind === 'scroll' ? '999px' : undefined });
+        if (p.kind === 'scroll' && m.wheel !== false) chevrons(items, x, by, w, bh);
+        x += w + g;
+      }
+      bottom = by - g;
     }
-    const top = r.y + bh + split;
-    const low = r.y + H - pad - top;
-    let mx = r.x + pad;
     if (b.side) {
-      const sw = Math.max(8, W * 0.17), sh = (low - split) / 2;
-      items.push({ kind: 'mbtn', codes: ['m5'], combo: false, label: labels ? 'M5' : '', small: true, x: mx, y: top, w: sw, h: sh, radius: f1(Math.min(sw, sh) * 0.35) + 'px' });
-      items.push({ kind: 'mbtn', codes: ['m4'], combo: false, label: labels ? 'M4' : '', small: true, x: mx, y: top + sh + split, w: sw, h: sh, radius: f1(Math.min(sw, sh) * 0.35) + 'px' });
-      mx += sw + split;
+      // back / forward as a slim pair under the ring
+      const sh = Math.max(8, u * 0.36), sw = (W - 2 * pad - g) * 0.36;
+      const sy = bottom - sh;
+      const sx = r.x + W / 2 - sw - g / 2;
+      items.push({ kind: 'mbtn', codes: ['m5'], combo: false, label: labels ? 'M5' : '', small: true, x: sx, y: sy, w: sw, h: sh, radius: '999px' });
+      items.push({ kind: 'mbtn', codes: ['m4'], combo: false, label: labels ? 'M4' : '', small: true, x: sx + sw + g, y: sy, w: sw, h: sh, radius: '999px' });
+      bottom = sy - g;
     }
-    const aw = r.x + W - pad - mx;
-    const rr = Math.max(4, Math.min(aw, low) / 2 - u * 0.06);
+    const top = r.y + pad, aw = W - 2 * pad, ah = bottom - top;
+    const rr = Math.max(4, Math.min(aw, ah) / 2 - u * 0.04);
     return {
-      body: roundRectPath(0, 0, W, H, rad),
-      move: { x: mx + aw / 2 - rr, y: top + low / 2 - rr, w: rr * 2, h: rr * 2, r: rr }
+      body: roundRectPath(0, 0, W, H, Math.min(W, H) * 0.14),
+      move: { x: r.x + W / 2 - rr, y: top + ah / 2 - rr, w: rr * 2, h: rr * 2, r: rr }
     };
   }
 
@@ -154,7 +181,7 @@
 
   // Returns every element to draw, in px relative to the stage origin.
   //   items: [{ kind, codes, combo, label, color?, counter, small?, x, y, w, h, radius? }]
-  //     kind: 'key' | 'mbtn' | 'scroll' | 'chev-up' | 'chev-down'
+  //     kind: 'key' | 'mbtn' | 'scroll' | 'chev-up' | 'chev-down' | 'deco' (a shell piece, never pressed)
   //   panel: { x, y, w, h, style, body (SVG path in panel px, null = no body), move: { x, y, w, h, r } } | null
   //   items with clip: an SVG path (item px) the part is cut to
   //   plate: { x, y, w, h, r } | null (the board behind everything)

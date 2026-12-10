@@ -1017,7 +1017,7 @@
     const line = { stroke: c.idleBorder, 'stroke-width': 1.2 / k, 'vector-effect': 'non-scaling-stroke' };
     if (b.panel && b.panel.body) sv('path', Object.assign({ d: b.panel.body, transform: `translate(${b.panel.x} ${b.panel.y})`, fill: c.panel }, line));
     b.items.forEach((it, n) => {
-      if (it.kind !== 'mbtn' && it.kind !== 'scroll') return;
+      if (it.kind !== 'mbtn' && it.kind !== 'scroll' && it.kind !== 'deco') return;
       const rr = it.radius === '999px' ? Math.min(it.w, it.h) / 2 : parseFloat(it.radius) || 3;
       const g = sv('g', { transform: `translate(${it.x} ${it.y})` });
       if (it.clip) sv('path', { d: it.clip }, sv('clipPath', { id: `mcp${n}-${svgId}` }, g));
@@ -1255,7 +1255,7 @@
   }
 
   // Mouse styles as small drawings in the current theme's colours.
-  const MOUSE_STYLES = [['mouse', 'Classic'], ['sleek', 'Sleek'], ['compact', 'Compact'], ['float', 'Floating'], ['panel', 'Panel']];
+  const MOUSE_STYLES = [['mouse', 'Classic'], ['pro', 'Pro'], ['contour', 'Contour'], ['compact', 'Compact'], ['panel', 'Panel']];
   function mouseStyles(m) {
     const t = resolvedTheme();
     const tiles = MOUSE_STYLES.map(([id, name]) => {
@@ -1263,7 +1263,7 @@
       return h('button', { class: 'mstyle' + (m.shape === id ? ' sel' : ''), title: name, onclick: () => edit(() => (m.shape = id), { now: true, rerender: true }) },
         h('div', { class: 'mini tm bd-' + ui.backdrop }, miniBoard(one, Object.assign({}, t, { plate: 'none' }))), h('span', { text: name }));
     });
-    return h('div', { class: 'row dotrow', 'data-k': 'style shape mouse classic sleek compact floating panel' }, h('label', { text: 'Style' }), h('div', { class: 'mstyles' }, tiles));
+    return h('div', { class: 'row dotrow', 'data-k': 'style shape mouse classic pro contour compact panel' }, h('label', { text: 'Style' }), h('div', { class: 'mstyles' }, tiles));
   }
 
   function secMouse(adv) {

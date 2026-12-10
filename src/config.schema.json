@@ -826,13 +826,13 @@
           "type": "string",
           "enum": [
             "mouse",
-            "sleek",
+            "pro",
+            "contour",
             "compact",
-            "float",
             "panel"
           ],
           "default": "mouse",
-          "description": "mouse: classic silhouette. sleek: long esports shape with a DPI button. compact: egg shape. float: buttons and wheel with no body. panel: a rounded panel with the buttons along the bottom."
+          "description": "mouse: classic silhouette. pro: esports shape, narrower front, long flush buttons. contour: classic with a raised cover inside a rim. compact: short and wide. panel: a rounded pad, movement on top, buttons along the bottom."
         },
         "size": {
           "type": "string",
