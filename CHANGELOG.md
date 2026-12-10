@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.12.0
+- Redrawn mouse: every style is a real outline, each button is cut to the shell, and a click lights only that button.
+- Mouse styles: Classic, Pro (esports shape with long buttons), Contour (a raised cover inside a rim) and Panel (movement on top, side buttons under it, M1 | wheel | M2 below). Sleek becomes Pro, Floating becomes Contour, Compact becomes Classic.
+- Side buttons sit on the left flank; the wheel is ribbed.
+- Mouse → Click: **Same as keys** or **Seam glow** (a softer fill with glowing edges). Mouse → Labels.
+- The mouse sizes itself to the keys; drag its corner to size it by hand.
+- Long key labels shrink to fit. Tighter board padding.
+
 ## 0.11.0
 - Mouse styles: Classic, Sleek (long esports shape with a DPI button), Compact, Floating (buttons without a body) and Panel. Mouse → Style shows each one drawn in your theme.
 - Press effects: **Pop** (the key grows and springs back) and **Lift** (it rises off a shadow).
