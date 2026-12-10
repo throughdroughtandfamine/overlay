@@ -114,6 +114,8 @@ async function runStyle(browser, style, theme, mutate) {
   rows.push(await runStyle(browser, 'spring', 'prism', (p) => { p.animation = { preset: 'bouncy' }; p.layout.mouse.shape = 'sleek'; }));
   rows.push(await runStyle(browser, 'spring', 'carbon', (p) => { p.animation = { preset: 'soft' }; p.layout.mouse.shape = 'float'; }));
   rows.push(await runStyle(browser, 'spring', 'retro', (p) => { p.layout.mouse.buttons.side = true; }));
+  for (const shape of ['mouse', 'compact', 'panel']) rows.push(await runStyle(browser, 'spring', 'clear-glass', (p) => { p.layout.mouse.shape = shape; p.layout.mouse.buttons.side = true; }));
+  rows.push(await runStyle(browser, 'spring', 'mono-line', (p) => { p.layout.mouse.click = 'seam'; p.layout.mouse.buttons.side = true; }));
   await browser.close();
   console.log(uncapped ? 'Browser bench (uncapped frame rate)' : 'Browser bench (vsync, headless Chromium)');
   console.table(rows);

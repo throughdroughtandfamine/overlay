@@ -15,7 +15,7 @@ function defaultLayout() {
     mouse: {
       show: true,
       shape: 'mouse',
-      x: 5.5, y: 0, w: 2.2, h: 3,
+      x: 5.8, y: 0, w: 1.75, h: 3,
       buttons: { m1: true, m2: true, scroll: true },
       wheel: true,
       counters: false,

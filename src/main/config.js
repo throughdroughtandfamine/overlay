@@ -2,6 +2,7 @@
 const fs = require('fs');
 const path = require('path');
 const { normalize } = require('./schema');
+const { fitMouse } = require('../shared/layout');
 const { defaultConfig, defaultProfile } = require('./defaults');
 
 const SCHEMA_FILE = path.join(__dirname, '..', 'config.schema.json');
@@ -35,6 +36,7 @@ function clean(raw, warnings) {
     warnings.push('profiles: no profiles, added "Default"');
     c.profiles.Default = normalize(defaultProfile(), { $ref: '#/definitions/profile' });
   }
+  for (const p of Object.values(c.profiles)) fitMouse(p.layout); // auto-sized mice follow the keys
   if (!c.profiles[c.activeProfile]) {
     const first = Object.keys(c.profiles)[0];
     warnings.push(`activeProfile: "${c.activeProfile}" does not exist, using "${first}"`);

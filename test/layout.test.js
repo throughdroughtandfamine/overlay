@@ -25,11 +25,46 @@ for (const shape of ['mouse', 'panel']) {
   });
 }
 
-test('mouse shape: silhouette and button corners are valid border-radius values', () => {
-  const b = GKLayout.build(defaultLayout(), THEME);
-  const radius = /^(\d+(\.\d+)?px ){3}\d+(\.\d+)?px \/ (\d+(\.\d+)?px ){3}\d+(\.\d+)?px$/;
-  assert.match(b.panel.radius, radius);
-  for (const p of b.items.filter((it) => it.kind === 'mbtn')) assert.match(p.radius, radius);
+test('every mouse style: valid outlines, parts inside the mouse and apart, ring clear of the buttons', () => {
+  const path = /^M[-\d. ]+(C[-\d. ]+|H[-\d.]+|V[-\d.]+|A[-\d. ]+)+Z$/;
+  for (const shape of ['mouse', 'sleek', 'compact', 'float', 'panel']) {
+    const layout = defaultLayout();
+    Object.assign(layout.mouse, { shape, buttons: { m1: true, m2: true, scroll: true, side: true } });
+    const b = GKLayout.build(layout, THEME);
+    const P = b.panel;
+    if (shape === 'float') assert.strictEqual(P.body, null);
+    else assert.match(P.body, path, shape);
+    const parts = b.items.filter((it) => it.kind === 'mbtn' || it.kind === 'scroll');
+    assert.ok(parts.length >= 5, shape);
+    const e = 0.01;
+    for (const it of parts) {
+      assert.ok(it.x >= P.x - e && it.y >= P.y - e && it.x + it.w <= P.x + P.w + e && it.y + it.h <= P.y + P.h + e, `${shape} ${it.codes} inside`);
+      if (it.clip) assert.match(it.clip, path, `${shape} ${it.codes} clip`);
+    }
+    for (let i = 0; i < parts.length; i++) {
+      for (let j = i + 1; j < parts.length; j++) assert.ok(!overlap(parts[i], parts[j]), `${shape}: ${parts[i].codes} overlaps ${parts[j].codes}`);
+    }
+    for (const it of parts) assert.ok(!overlap(it, P.move), `${shape}: ring overlaps ${it.codes}`);
+  }
+});
+
+test('auto-sized mouse: as tall as the keys beside it, 3 below, snug; manual sizes stay', () => {
+  const layout = defaultLayout();
+  GKLayout.fitMouse(layout);
+  const m = layout.mouse;
+  assert.deepStrictEqual([m.h, m.w, GKLayout.mouseSide(layout)], [3, 1.75, 'right']);
+  const once = JSON.stringify(layout);
+  assert.strictEqual(JSON.stringify(GKLayout.fitMouse(layout)), once, 'fitting twice changes nothing');
+  m.shape = 'panel';
+  GKLayout.fitMouse(layout);
+  assert.strictEqual(m.w, 2.5);
+  GKLayout.placeMouse(layout, 'below');
+  GKLayout.fitMouse(layout);
+  assert.strictEqual(m.h, 3);
+  assert.strictEqual(GKLayout.mouseSide(layout), 'below');
+  Object.assign(m, { size: 'manual', w: 4, h: 5 });
+  GKLayout.fitMouse(layout);
+  assert.deepStrictEqual([m.w, m.h], [4, 5]);
 });
 
 test('hiding buttons and movement leaves only what is shown', () => {

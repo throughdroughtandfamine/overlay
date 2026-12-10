@@ -81,6 +81,18 @@
     return e;
   }
 
+  // An SVG holding one path, drawn in its parent's px (outlines and shadows of the mouse).
+  const NS = 'http://www.w3.org/2000/svg';
+  function svgPath(parent, cls, d) {
+    const s = document.createElementNS(NS, 'svg');
+    s.setAttribute('class', cls);
+    const p = document.createElementNS(NS, 'path');
+    p.setAttribute('d', d);
+    s.appendChild(p);
+    parent.appendChild(s);
+    return s;
+  }
+
   function place(e, r) {
     e.style.left = r.x + 'px';
     e.style.top = r.y + 'px';
@@ -141,8 +153,8 @@
     stage.classList.toggle('blur', Boolean(theme.blur));
     const cap = theme.cap || 'glass';
     const effect = theme.effect || 'glow';
-    stage.className = stage.className.replace(/\b(cap|fx|plate|board|lab|case)-\S+/g, '').trim() +
-      ` cap-${cap} fx-${effect} plate-${theme.plate || 'none'} board-${theme.board || 'rounded'} lab-${theme.labelPos || 'center'} case-${theme.labelCase || 'asis'}`;
+    stage.className = stage.className.replace(/\b(cap|fx|plate|board|lab|case|click)-\S+/g, '').trim() +
+      ` click-${(profile.layout.mouse && profile.layout.mouse.click) || 'keys'} cap-${cap} fx-${effect} plate-${theme.plate || 'none'} board-${theme.board || 'rounded'} lab-${theme.labelPos || 'center'} case-${theme.labelCase || 'asis'}`;
     stage.textContent = '';
     // press travel in px (down for sink and keycaps, up for lift); 0 = depress by scale
     sinkPx = effect === 'lift' ? -theme.keySize * 0.1 : cap === 'keycap' ? Math.max(2, Math.round(theme.keySize * 0.085)) * 0.85 : effect === 'sink' ? theme.keySize * 0.06 : 0;
@@ -167,9 +179,15 @@
     if (layout.panel) {
       panelEl = el('div', 'mp mp-' + layout.panel.style, stage);
       place(panelEl, layout.panel);
-      const pb = el('div', 'mp-base', panelEl);
-      if (layout.panel.radius) pb.style.borderRadius = layout.panel.radius; // mouse silhouette
+      const body = layout.panel.body;
+      if (body) {
+        svgPath(panelEl, 'mp-shade', body); // soft shadow under the shell (painted once)
+        const pb = el('div', 'mp-base', panelEl);
+        pb.style.clipPath = `path('${body}')`;
+        svgPath(pb, 'mp-line', body);
+      }
     }
+    const cut = (e, d) => { if (e) e.style.clipPath = `path('${d}')`; };
 
     const icons = theme.icons !== false;
     const content = (parent, it) => {
@@ -198,12 +216,12 @@
         return;
       }
 
-      const k = el('div', 'k' + (it.kind === 'mbtn' ? ' mb' : '') + (it.small ? ' small' : '') + (it.kind === 'scroll' ? ' sc' : ''), stage);
+      const k = el('div', 'k' + (it.kind === 'mbtn' ? ' mb' : '') + (it.small ? ' small' : '') + (it.kind === 'scroll' ? ' sc' : '') + (it.clip ? ' cut' : ''), stage);
       place(k, it);
       if (it.radius) k.style.setProperty('--r', it.radius);
       if (it.color) pressColor(k, it.color);
       if (cap === 'keycap') el('div', 'k-skirt', k);
-      const lift = effect === 'lift' && it.kind !== 'scroll' ? el('div', 'k-lift', k) : null; // shadow left behind as the key rises
+      const lift = effect === 'lift' && it.kind !== 'scroll' && !it.clip ? el('div', 'k-lift', k) : null; // shadow left behind as the key rises
       const inner = el('div', 'k-in', k);
       const base = el('div', 'k-base', inner);
       const glow = effect === 'glow' ? el('div', 'k-glow', inner) : null;
@@ -217,6 +235,12 @@
         if (fxKind) fx = el('div', 'k-fx ' + fxKind, clip);
       }
       const on = el('div', 'k-on', inner);
+      if (it.clip) {
+        // a part of the mouse shell: cut to the shell, its outer edge drawn as a line
+        [base, glow, on, fill && fill.parentNode, fx && fx.parentNode, k.querySelector('.k-skirt')].forEach((e) => cut(e, it.clip));
+        svgPath(base, 'k-line', it.clip);
+        svgPath(on, 'k-line', it.clip);
+      }
       if (it.kind === 'scroll') {
         const wheel = el('div', 'scroll-wheel', base);
         const r = el('div', 'ribs', wheel);
@@ -254,8 +278,23 @@
     lastX = new Float32Array(n).fill(-1);
     lastDot = lastArrow = '';
     applyHeld();
+    fitLabels();
+    if (document.fonts) document.fonts.ready.then(fitLabels);
     document.body.classList.toggle('edit', Boolean(msg.edit) && role === 'window');
     measure();
+  }
+
+  // Long labels shrink to fit their key, once per build (never while animating).
+  function fitLabels() {
+    const range = document.createRange();
+    for (const l of stage.querySelectorAll('.k .lbl:not(.ico)')) {
+      if (!l.textContent) continue;
+      l.style.fontSize = '';
+      range.selectNodeContents(l);
+      const text = range.getBoundingClientRect().width;
+      const room = l.getBoundingClientRect().width * 0.86; // keep a little room at the edges
+      if (text > room && room > 0) l.style.fontSize = parseFloat(getComputedStyle(l).fontSize) * Math.max(0.5, room / text) + 'px';
+    }
   }
 
   // Combo caption: one chip per key, made once; showing a combo only moves and fades

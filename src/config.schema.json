@@ -284,9 +284,9 @@
             "mouse": {
               "show": true,
               "shape": "mouse",
-              "x": 5.5,
+              "x": 5.8,
               "y": 0,
-              "w": 2.2,
+              "w": 1.75,
               "h": 3,
               "buttons": {
                 "m1": true,
@@ -725,9 +725,9 @@
           "default": {
             "show": true,
             "shape": "mouse",
-            "x": 5.5,
+            "x": 5.8,
             "y": 0,
-            "w": 2.2,
+            "w": 1.75,
             "h": 3,
             "buttons": {
               "m1": true,
@@ -834,11 +834,20 @@
           "default": "mouse",
           "description": "mouse: classic silhouette. sleek: long esports shape with a DPI button. compact: egg shape. float: buttons and wheel with no body. panel: a rounded panel with the buttons along the bottom."
         },
+        "size": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "manual"
+          ],
+          "default": "auto",
+          "description": "auto: as tall as the keys beside it (3 keys below them), width from the style, kept snug against the keys. manual: w and h as set."
+        },
         "x": {
           "type": "number",
           "minimum": 0,
           "maximum": 100,
-          "default": 5.5
+          "default": 5.8
         },
         "y": {
           "type": "number",
@@ -850,7 +859,7 @@
           "type": "number",
           "minimum": 1,
           "maximum": 30,
-          "default": 2.2
+          "default": 1.75
         },
         "h": {
           "type": "number",
@@ -891,6 +900,19 @@
           "type": "boolean",
           "default": false,
           "description": "Show click counts on M1/M2 (in memory only, reset on restart)."
+        },
+        "labels": {
+          "type": "boolean",
+          "description": "Show M1, M2, M4, M5 on the mouse buttons. Default: on for the panel, off for mouse shapes."
+        },
+        "click": {
+          "type": "string",
+          "enum": [
+            "keys",
+            "seam"
+          ],
+          "default": "keys",
+          "description": "keys: clicks fill like key presses, with the theme's press effect. seam: a softer fill with glowing button edges."
         },
         "movement": {
           "$ref": "#/definitions/movement",

@@ -107,6 +107,7 @@
   function edit(fn, opts = {}) {
     if (tab === 'customise' && !opts.noUndo) snapshot(false);
     fn();
+    GKLayout.fitMouse(prof().layout); // same as the main process does on save, so the editor shows it now
     clearTimeout(saveTimer);
     saveTimer = setTimeout(flush, opts.now ? 0 : 160);
     if (opts.rerender) render();
@@ -736,6 +737,7 @@
         return;
       }
       if (resizing) {
+        if (t.kind === 'mouse') t.obj.size = 'manual'; // dragging the corner takes over from auto size
         t.obj.w = Math.max(t.kind === 'mouse' ? 1 : 0.5, snapTo(start.ow + du));
         t.obj.h = Math.max(t.kind === 'mouse' ? 1 : 0.5, snapTo(start.oh + dv));
       } else {
@@ -986,6 +988,7 @@
 
   // Theme tile: your own layout drawn small in the theme's colours, one key pressed.
   // A layout drawn small in a theme's colours, the first key pressed.
+  let svgId = 0; // clip ids are document-wide
   function miniBoard(layout, th) {
     const c = th.colors;
     const unit = 40;
@@ -1000,15 +1003,34 @@
       prev.append(e);
     };
     if (b.plate) add(b.plate, `border-radius:${px(b.plate.r)};background:${th.plate === 'frame' ? 'transparent' : c.plate || 'rgba(20,24,32,.5)'};border-color:${c.plateBorder || c.idleBorder}`);
-    const scaled = (radius, fallback) => (radius ? radius.replace(/([\d.]+)px/g, (_, n) => px(+n)) : fallback);
-    if (b.panel) add(b.panel, `border-radius:${scaled(b.panel.radius, px(8))};border-color:${c.idleBorder};` +
-      (b.panel.style === 'float' ? 'background:transparent;border-style:dashed' : `background:${c.panel}`));
+    // the mouse as one SVG in layout px (its shell and parts are paths)
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', `0 0 ${b.width} ${b.height}`);
+    svg.setAttribute('class', 'tmouse');
+    const sv = (tag, attrs, parent = svg) => {
+      const e = document.createElementNS(NS, tag);
+      for (const a in attrs) e.setAttribute(a, attrs[a]);
+      parent.append(e);
+      return e;
+    };
+    const line = { stroke: c.idleBorder, 'stroke-width': 1.2 / k, 'vector-effect': 'non-scaling-stroke' };
+    if (b.panel && b.panel.body) sv('path', Object.assign({ d: b.panel.body, transform: `translate(${b.panel.x} ${b.panel.y})`, fill: c.panel }, line));
+    b.items.forEach((it, n) => {
+      if (it.kind !== 'mbtn' && it.kind !== 'scroll') return;
+      const rr = it.radius === '999px' ? Math.min(it.w, it.h) / 2 : parseFloat(it.radius) || 3;
+      const g = sv('g', { transform: `translate(${it.x} ${it.y})` });
+      if (it.clip) sv('path', { d: it.clip }, sv('clipPath', { id: `mcp${n}-${svgId}` }, g));
+      sv('rect', Object.assign({ width: it.w, height: it.h, rx: rr, fill: c.idle }, line, it.clip ? { 'clip-path': `url(#mcp${n}-${svgId})` } : {}), g);
+    });
+    svgId++;
+    prev.append(svg);
     let first = true;
     for (const it of b.items) {
-      if (it.kind !== 'key' && it.kind !== 'mbtn' && it.kind !== 'scroll') continue;
+      if (it.kind !== 'key') continue;
       const on = first && it.kind === 'key';
       if (it.kind === 'key') first = false;
-      add(it, `border-radius:${it.kind === 'key' ? r : scaled(it.radius, px(3))};background:${on ? c.pressed : c.idle};border-color:${on ? c.pressedBorder : c.idleBorder}` +
+      add(it, `border-radius:${r};background:${on ? c.pressed : c.idle};border-color:${on ? c.pressedBorder : c.idleBorder}` +
         (th.cap === 'keycap' && !on ? `;box-shadow:0 ${px(2.5)} 0 ${c.idleBorder}` : ''));
     }
     return prev;
@@ -1237,7 +1259,7 @@
   function mouseStyles(m) {
     const t = resolvedTheme();
     const tiles = MOUSE_STYLES.map(([id, name]) => {
-      const one = { keys: [], mouse: Object.assign(clone(m), { shape: id, x: 0, y: 0, w: 2.2, h: 3, movement: Object.assign({}, m.movement, { show: false }) }) };
+      const one = { keys: [], mouse: Object.assign(clone(m), { shape: id, x: 0, y: 0, w: 3 * GKLayout.MOUSE_RATIO[id], h: 3, movement: Object.assign({}, m.movement, { show: false }) }) };
       return h('button', { class: 'mstyle' + (m.shape === id ? ' sel' : ''), title: name, onclick: () => edit(() => (m.shape = id), { now: true, rerender: true }) },
         h('div', { class: 'mini tm bd-' + ui.backdrop }, miniBoard(one, Object.assign({}, t, { plate: 'none' }))), h('span', { text: name }));
     });
@@ -1255,6 +1277,9 @@
         m.show ? segRow('Place', [['left', 'Left'], ['right', 'Right'], ['below', 'Below']], GKLayout.mouseSide(prof().layout), (v) => edit(() => GKLayout.placeMouse(prof().layout, v), { now: true, rerender: true }), 'Next to the keys') : null,
         m.show ? mouseStyles(m) : null,
         m.show ? toggle('Side buttons', () => b.side, (v) => (b.side = v)) : null,
+        m.show ? toggle('Labels', () => m.labels ?? m.shape === 'panel', (v) => (m.labels = v)) : null,
+        m.show ? segRow('Click', [['keys', 'Same as keys'], ['seam', 'Seam glow']], m.click || 'keys', (v) => edit(() => (m.click = v), { now: true, rerender: true }), 'Click effect') : null,
+        m.show ? segRow('Size', [['auto', 'Fit keys'], ['manual', 'Manual']], m.size || 'auto', (v) => edit(() => (m.size = v), { now: true, rerender: true }), 'Drag the corner for manual') : null,
         m.show && adv ? toggle('M1 (left)', () => b.m1, (v) => (b.m1 = v)) : null,
         m.show && adv ? toggle('M2 (right)', () => b.m2, (v) => (b.m2 = v)) : null,
         m.show && adv ? toggle('Scroll / middle', () => b.scroll, (v) => (b.scroll = v)) : null,

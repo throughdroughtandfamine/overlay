@@ -231,7 +231,7 @@ html, body {
 }
 
 .k-on .scroll-wheel { border-color: var(--press-text); opacity: 0.6; }
-.sc .scroll-wheel { top: 33%; bottom: 33%; width: 46%; margin-left: -23%; opacity: 0.5; }
+.sc .scroll-wheel { top: 22%; bottom: 22%; width: 52%; margin-left: -26%; opacity: 0.6; }
 
 /* ---- Board plate (painted once) ---- */
 .plate {
@@ -422,8 +422,32 @@ body.edit {
 /* ---- Focus: dim keys that aren't pressed ---- */
 .k-base, .k-skirt { opacity: var(--idle-keys); }
 
-/* ---- Mouse styles (painted once) ---- */
-.mp-float .mp-base { background: none; box-shadow: none; border-style: dashed; border-color: rgb(from var(--idle-border) r g b / calc(alpha * 0.6)); }
+/* ---- Mouse shell and parts (painted once; presses only fade opacity) ---- */
+.mp-base { border: none; box-shadow: inset 0 1px 0 var(--edge-f); }
+.mp-shade, .mp-line, .k-line {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.mp-shade { transform: translateY(calc(var(--u) * 0.06)); filter: blur(calc(var(--u) * 0.12)); opacity: calc(0.55 * var(--fill)); }
+.mp-shade path { fill: #000; }
+/* strokes sit on the cut edge, so only their inner half shows: twice the width */
+.mp-line path, .k-line path { fill: none; stroke: var(--idle-border); stroke-width: calc(var(--bw) * 2); }
+/* a part's line covers its border box only (the path is the whole shell) */
+.k-line { left: calc(var(--bw) * -1); top: calc(var(--bw) * -1); width: calc(100% + var(--bw) * 2); height: calc(100% + var(--bw) * 2); overflow: hidden; border-radius: calc(var(--r) + var(--bw)); }
+.k-on .k-line path { stroke: var(--press-border); }
+.cut .k-base { box-shadow: inset 0 1px 0 var(--edge-f); }
+.cut .k-glow { box-shadow: inset 0 0 calc(var(--u) * 0.3) var(--glow); }
+
+/* Seam glow: a softer fill, the button's edges light up */
+.click-seam .mb .k-on { color: var(--idle-text); background: rgb(from var(--press) r g b / calc(alpha * 0.3)); border-color: var(--glow); box-shadow: inset 0 0 calc(var(--u) * 0.22) var(--glow); }
+.click-seam .mb .k-on::before { opacity: 0.35; }
+.click-seam .mb .k-on .k-line path { stroke: var(--glow); stroke-width: calc(var(--bw) * 3); filter: drop-shadow(0 0 calc(var(--u) * 0.06) var(--glow)); }
+.click-seam .mb .k-fill { opacity: 0.35; }
 
 /* Lift: a soft shadow stays on the ground while the key rises (painted once, fades in). */
 .k-lift {
