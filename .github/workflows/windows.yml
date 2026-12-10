@@ -36,7 +36,8 @@ jobs:
         run: node tools/diag/windows-input.js
       - name: Input diagnostic (inside GlassKeys.exe)
         continue-on-error: true
-        run: node -e "const r=require('child_process').spawnSync('dist/win-unpacked/GlassKeys.exe',['tools/diag/windows-input.js'],{stdio:'inherit',env:{...process.env,ELECTRON_RUN_AS_NODE:'1'}}); process.exit(r.status ?? 1)"
+        # its own process group, so a console signal from the exe can't stop the runner
+        run: node -e "const r=require('child_process').spawnSync('dist/win-unpacked/GlassKeys.exe',['tools/diag/windows-input.js'],{stdio:'pipe',detached:true,encoding:'utf8',timeout:120000,env:{...process.env,ELECTRON_RUN_AS_NODE:'1'}}); process.stdout.write((r.stdout||'')+(r.stderr||'')); process.exit(r.status ?? 1)"
       - name: Native tray and hotkeys
         continue-on-error: true
         run: node tools/diag/windows-shell.js

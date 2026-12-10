@@ -60,7 +60,7 @@ const key = (vk, scan) => [`[Inj]::Key(${vk}, ${scan}, $false)`, `[Inj]::Key(${v
   const appEnv = Object.assign({}, process.env, { GLASSKEYS_CONFIG_DIR: dir });
   if (appExe) {
     // Started like a user would: the launcher leaves, the background process stays.
-    app = spawn(appExe, ['--background'], { env: appEnv, stdio: 'ignore' });
+    app = spawn(appExe, ['--background'], { env: appEnv, stdio: 'ignore', detached: true }); // own process group
     await sleep(8000);
     console.log(`launcher exit code: ${app.exitCode}`);
     usage('OBS mode (tray only)');
@@ -110,7 +110,7 @@ const key = (vk, scan) => [`[Inj]::Key(${vk}, ${scan}, $false)`, `[Inj]::Key(${v
   ws.close();
   if (core) await core.stop();
   if (app) {
-    spawnSync(appExe, ['--quit'], { env: appEnv, stdio: 'ignore' });
+    spawnSync(appExe, ['--quit'], { env: appEnv, stdio: 'ignore', detached: true });
     await sleep(3000);
     const left = usage('after --quit');
     if (left) {
@@ -120,7 +120,7 @@ const key = (vk, scan) => [`[Inj]::Key(${vk}, ${scan}, $false)`, `[Inj]::Key(${v
     // For comparison: the old all-in-Electron mode, OBS mode.
     cfg.overlayWindow.enabled = false;
     fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify(cfg));
-    const old = spawn(appExe, ['--background'], { env: Object.assign({}, appEnv, { GLASSKEYS_MODE: 'inproc' }), stdio: 'ignore' });
+    const old = spawn(appExe, ['--background'], { env: Object.assign({}, appEnv, { GLASSKEYS_MODE: 'inproc' }), stdio: 'ignore', detached: true });
     await sleep(8000);
     usage('in-process mode (before 0.3), OBS mode');
     spawnSync('taskkill', ['/PID', String(old.pid), '/T', '/F'], { stdio: 'ignore' });
