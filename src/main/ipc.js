@@ -7,6 +7,7 @@ const { app, ipcMain, dialog, shell, clipboard, BrowserWindow } = require('elect
 const { createProfile, renameProfile, deleteProfile, exportProfile, importProfile } = require('./config');
 const { defaultLayout } = require('./defaults');
 const { DEFAULT_THEME, loadThemes } = require('./themes');
+const { saveImage, readImage } = require('./images');
 
 // Starting layouts for "Start from template" (the example profiles).
 function loadTemplates() {
@@ -82,7 +83,13 @@ function registerIpc(core, { firewallScript, overlay }) {
       filters: [{ name: 'GlassKeys profile', extensions: ['json'] }]
     });
     if (r.canceled || !r.filePath) return false;
-    fs.writeFileSync(r.filePath, JSON.stringify(exportProfile(core.store.get(), name), null, 2) + '\n');
+    const out = exportProfile(core.store.get(), name);
+    const img = out.profile.background && out.profile.background.image;
+    if (img) {
+      // the image travels with the profile
+      try { out.images = { [img]: readImage(core.store.imagesDir, img).toString('base64') }; } catch (err) { /* missing: export without it */ }
+    }
+    fs.writeFileSync(r.filePath, JSON.stringify(out, null, 2) + '\n');
     return true;
   });
   ipcMain.handle('profile:import', async (e) => {
@@ -94,10 +101,30 @@ function registerIpc(core, { firewallScript, overlay }) {
     if (r.canceled || !r.filePaths[0]) return null;
     const file = r.filePaths[0];
     const data = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^﻿/, ''));
+    const bg = data && data.profile && data.profile.background;
+    if (bg && bg.image && data.images && typeof data.images[bg.image] === 'string') {
+      try { bg.image = saveImage(core.store.imagesDir, Buffer.from(data.images[bg.image], 'base64')); } catch (err) { bg.image = ''; }
+    }
     const res = importProfile(core.store.get(), data, path.basename(file).replace(/(\.glasskeys)?\.json$/i, ''));
     res.config.activeProfile = res.name;
     await save(res.config);
     return { name: res.name, warnings: res.warnings };
+  });
+  // Background image: the user picks a file; a copy goes into the config folder.
+  ipcMain.handle('image:pick', async (e) => {
+    const r = await dialog.showOpenDialog(parentWin(e), {
+      title: 'Choose an image',
+      properties: ['openFile'],
+      filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'webp'] }]
+    });
+    if (r.canceled || !r.filePaths[0]) return null;
+    try {
+      const file = r.filePaths[0];
+      if (fs.statSync(file).size > 8 * 1024 * 1024) return { error: 'Image is over 8 MB' };
+      return { name: saveImage(core.store.imagesDir, fs.readFileSync(file)) };
+    } catch (err) {
+      return { error: err.message };
+    }
   });
   ipcMain.handle('key:capture', () => core.captureNext());
   // Settings > Games > Detect: the user switches to the game within a few seconds.

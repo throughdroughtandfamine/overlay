@@ -13,6 +13,7 @@ contextBridge.exposeInMainWorld('gk', {
   exportProfile: call('profile:export'),
   importProfile: call('profile:import'),
   captureKey: call('key:capture'),
+  pickImage: call('image:pick'),
   setEdit: call('edit:set'),
   moveOverlay: call('overlay:move'),
   saveTheme: call('theme:save'),

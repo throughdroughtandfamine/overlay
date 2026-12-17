@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.13.0
+- **Keys → Image**: put your own picture (PNG, JPG or WebP) behind the board, inside every key and the mouse, or only on pressed keys. Fill or whole, opacity, blur, dim and focus point.
+- Exported profiles carry their image.
+
 ## 0.12.0
 - Redrawn mouse: every style is a real outline, each button is cut to the shell, and a click lights only that button.
 - Mouse styles: Classic, Pro (esports shape with long buttons), Contour (a raised cover inside a rim) and Panel (movement on top, side buttons under it, M1 | wheel | M2 below). Sleek becomes Pro, Floating becomes Contour, Compact becomes Classic.

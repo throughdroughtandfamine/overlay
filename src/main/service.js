@@ -25,7 +25,7 @@ function createService({ core, shell = null, launchUi, quit }) {
       themes: core.themes(),
       profileName: core.profileName(),
       theme: core.theme(),
-      files: { config: core.store.file, themes: core.store.themesDir }
+      files: { config: core.store.file, themes: core.store.themesDir, images: core.store.imagesDir }
     };
   }
 

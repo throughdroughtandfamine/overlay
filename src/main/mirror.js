@@ -22,7 +22,8 @@ function createMirror(peer) {
     store: {
       get: () => s.config,
       get file() { return s.files.config; },
-      get themesDir() { return s.files.themes; }
+      get themesDir() { return s.files.themes; },
+      get imagesDir() { return s.files.images; }
     },
     server: { status: () => ({ listening: s.status.listening, port: s.status.port, lan: s.status.lan }) },
     status: () => s.status,

@@ -7,6 +7,7 @@ const fs = require('fs');
 const path = require('path');
 const net = require('net');
 const { WebSocketServer } = require('ws');
+const { NAME: IMAGE_NAME } = require('./images');
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -15,6 +16,8 @@ const TYPES = {
   '.json': 'application/json; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.webp': 'image/webp',
   '.woff2': 'font/woff2'
 };
 // OBS caches aggressively; a local overlay gains nothing from caching.
@@ -42,7 +45,7 @@ function originAllowed(origin, hostHeader) {
   return origin === 'http://' + hostHeader;
 }
 
-function createServer({ srcDir, hub, getConfigMessage }) {
+function createServer({ srcDir, imagesDir, hub, getConfigMessage }) {
   let httpServer = null;
   let wss = null;
   let current = null; // { port, lan }
@@ -61,8 +64,9 @@ function createServer({ srcDir, hub, getConfigMessage }) {
       return res.end();
     }
     if (urlPath === '/' || urlPath === '/index.html') urlPath = '/overlay/index.html';
-    const resolved = path.normalize(path.join(srcDir, urlPath));
-    const inside = SERVED_DIRS.some((d) => resolved.startsWith(path.join(srcDir, d) + path.sep));
+    const img = urlPath.match(/^\/img\/([^/]+)$/); // the user's background images, by exact name only
+    const resolved = img ? (imagesDir && IMAGE_NAME.test(img[1]) ? path.join(imagesDir, img[1]) : null) : path.normalize(path.join(srcDir, urlPath));
+    const inside = img ? Boolean(resolved) : SERVED_DIRS.some((d) => resolved.startsWith(path.join(srcDir, d) + path.sep));
     if (!inside) {
       res.writeHead(404, NO_STORE);
       return res.end('Not found');

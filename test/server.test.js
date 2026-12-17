@@ -100,3 +100,33 @@ test('websocket: same-origin client gets config, state and input; web pages are 
     await server.close();
   }
 });
+
+test('background images: only stored names from the images folder, checked by content', async () => {
+  const fs = require('fs');
+  const os = require('os');
+  const { saveImage, sniff } = require('../src/main/images');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gk-img-'));
+  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(32, 7)]);
+  assert.strictEqual(sniff(png), 'png');
+  assert.strictEqual(sniff(Buffer.from('<svg onload=alert(1)>')), null);
+  assert.throws(() => saveImage(dir, Buffer.from('GIF89a........')), /PNG, JPG or WebP/);
+  assert.throws(() => saveImage(dir, Buffer.alloc(8 * 1024 * 1024 + 1)), /8 MB/);
+  const name = saveImage(dir, png);
+  assert.match(name, /^[a-f0-9]{16}\.png$/);
+  assert.strictEqual(saveImage(dir, png), name, 'same image, same name');
+  fs.writeFileSync(path.join(dir, 'notes.txt'), 'private');
+
+  const hub = createHub({ readMotion: () => ({ dx: 0, dy: 0 }) });
+  const server = createServer({ srcDir: SRC, imagesDir: dir, hub, getConfigMessage: () => ({ t: 'config' }) });
+  await server.start({ port: 0, lan: false });
+  const { port } = server.status();
+  try {
+    assert.strictEqual((await get(port, '/img/' + name)).status, 200);
+    assert.strictEqual((await get(port, '/img/notes.txt')).status, 404);
+    assert.strictEqual((await get(port, '/img/..%2Fnotes.txt')).status, 404);
+    assert.strictEqual((await get(port, '/img/0000000000000000.png')).status, 404);
+    assert.strictEqual((await get(port, '/img/' + name, 'evil.example:' + port)).status, 403);
+  } finally {
+    await server.close();
+  }
+});

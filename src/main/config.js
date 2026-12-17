@@ -151,6 +151,7 @@ function createConfigStore({ dir, onChange = () => {}, onError = () => {} }) {
   return {
     file,
     themesDir: path.join(dir, 'themes'),
+    imagesDir: path.join(dir, 'images'),
     load,
     save,
     watch,

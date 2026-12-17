@@ -29,7 +29,8 @@ async function runStyle(browser, style, theme, mutate) {
   profile.layout.mouse.movement.style = style;
   if (theme) profile.theme = theme;
   if (mutate) mutate(profile);
-  const fx = await startFixture({ profile });
+  const fx = await startFixture({ profile, imagesDir: profile.imagesDir });
+  delete profile.imagesDir;
   const page = await browser.newPage({ viewport: { width: 600, height: 280 } });
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -116,6 +117,11 @@ async function runStyle(browser, style, theme, mutate) {
   rows.push(await runStyle(browser, 'spring', 'retro', (p) => { p.layout.mouse.buttons.side = true; }));
   for (const shape of ['mouse', 'contour', 'panel']) rows.push(await runStyle(browser, 'spring', 'clear-glass', (p) => { p.layout.mouse.shape = shape; p.layout.mouse.buttons.side = true; }));
   rows.push(await runStyle(browser, 'spring', 'mono-line', (p) => { p.layout.mouse.click = 'seam'; p.layout.mouse.buttons.side = true; }));
+  // a user background image, in each place it can show
+  const imagesDir = require('fs').mkdtempSync(require('path').join(require('os').tmpdir(), 'gk-img-'));
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP4z8DAwMDAxMDAwMDAAAANHQEDK+mmyAAAAABJRU5ErkJggg==', 'base64');
+  const image = require('../../src/main/images').saveImage(imagesDir, png);
+  for (const show of ['board', 'keys', 'pressed']) rows.push(await runStyle(browser, 'spring', 'clear-glass', (p) => { p.imagesDir = imagesDir; p.background = { image, show, mouse: true, blur: 6, dim: 0.2 }; }));
   await browser.close();
   console.log(uncapped ? 'Browser bench (uncapped frame rate)' : 'Browser bench (vsync, headless Chromium)');
   console.table(rows);

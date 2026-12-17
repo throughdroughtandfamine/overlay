@@ -458,3 +458,13 @@ body.edit {
   opacity: 0;
   will-change: opacity;
 }
+
+/* ---- Your image (painted once; presses only fade the layers above and around it) ---- */
+.bgi-board { position: absolute; }
+.bgi-clip { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; }
+.bgi {
+  position: absolute;
+  background: var(--bgi) var(--bgi-pos) / var(--bgi-fit) no-repeat;
+  opacity: var(--bgi-op);
+  filter: var(--bgi-fx);
+}

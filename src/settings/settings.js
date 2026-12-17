@@ -1239,6 +1239,7 @@
         select('Press effect', [['glow', 'Glow'], ['sink', 'Sink'], ['pop', 'Pop'], ['lift', 'Lift'], ['ripple', 'Ripple'], ['fill', 'Fill'], ['flash', 'Flash']], () => t.effect || 'glow', setO('effect')),
         select('Font', fontOptions(t.font), () => t.font, setO('font')),
         toggle('Icons', () => t.icons !== false, setO('icons'))),
+      imageCard(p, adv),
       adv ? card('Shape',
         slider('Gap', () => t.gap, setO('gap'), 0, 24, 1),
         slider('Roundness', () => t.radius, setO('radius'), 0, 40, 1),
@@ -1252,6 +1253,32 @@
         toggle('Background blur', () => t.blur, setO('blur'), { rerender: true }),
         t.blur ? slider('Blur amount', () => t.blurPx, setO('blurPx'), 0, 30, 1) : null) : null
     ];
+  }
+
+  // Your own image on the overlay: behind the keys, inside them, or only while pressed.
+  function imageCard(p, adv) {
+    const b = p.background || (p.background = { image: '', show: 'board', mouse: true, fit: 'cover', x: 50, y: 50, opacity: 1, blur: 0, dim: 0 });
+    const segRow = (label, opts, value, pickFn) => h('div', { class: 'row', 'data-k': ('image ' + label).toLowerCase() }, h('label', { text: label }), seg(opts, value, pickFn));
+    const pick = async () => {
+      const r = await gk.pickImage();
+      if (!r) return;
+      if (r.error) return toast(r.error);
+      edit(() => (b.image = r.name), { now: true, rerender: true });
+    };
+    const has = Boolean(b.image);
+    return card('Image',
+      h('div', { class: 'row', 'data-k': 'image picture background photo' }, h('label', { text: 'Image' }),
+        h('div', { class: 'imgbtns' },
+          h('button', { class: 'ghost', text: has ? 'Change…' : 'Choose…', onclick: pick }),
+          has ? h('button', { class: 'ghost', text: 'Remove', onclick: () => edit(() => (b.image = ''), { now: true, rerender: true }) }) : null)),
+      has ? segRow('Show', [['board', 'Board'], ['keys', 'In keys'], ['pressed', 'On press']], b.show, (v) => edit(() => (b.show = v), { now: true, rerender: true })) : null,
+      has && b.show !== 'board' ? toggle('Mouse too', () => b.mouse, (v) => (b.mouse = v)) : null,
+      has ? segRow('Fit', [['cover', 'Fill'], ['contain', 'Whole']], b.fit, (v) => edit(() => (b.fit = v), { now: true, rerender: true })) : null,
+      has ? slider('Opacity', () => b.opacity, (v) => (b.opacity = v), 0, 1, 0.05) : null,
+      has ? slider('Blur', () => b.blur, (v) => (b.blur = v), 0, 30, 1) : null,
+      has ? slider('Dim', () => b.dim, (v) => (b.dim = v), 0, 0.9, 0.05) : null,
+      has && adv ? slider('Focus left–right', () => b.x, (v) => (b.x = v), 0, 100, 1) : null,
+      has && adv ? slider('Focus top–bottom', () => b.y, (v) => (b.y = v), 0, 100, 1) : null);
   }
 
   // Mouse styles as small drawings in the current theme's colours.

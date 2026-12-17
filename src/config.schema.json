@@ -314,6 +314,77 @@
           "default": {
             "preset": "smooth"
           }
+        },
+        "background": {
+          "type": "object",
+          "description": "Your own image on the overlay. image: a file in the config folder's images folder (set from Settings).",
+          "default": {},
+          "additionalProperties": false,
+          "properties": {
+            "image": {
+              "type": "string",
+              "pattern": "^([a-f0-9]{16}\\.(png|jpg|webp))?$",
+              "default": "",
+              "description": "Empty = no image."
+            },
+            "show": {
+              "type": "string",
+              "enum": [
+                "board",
+                "keys",
+                "pressed"
+              ],
+              "default": "board",
+              "description": "board: behind the keys. keys: inside every key. pressed: shows in a key while it's held."
+            },
+            "mouse": {
+              "type": "boolean",
+              "default": true,
+              "description": "The mouse shows it too."
+            },
+            "fit": {
+              "type": "string",
+              "enum": [
+                "cover",
+                "contain"
+              ],
+              "default": "cover"
+            },
+            "x": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100,
+              "default": 50,
+              "description": "Focus point, % from the left."
+            },
+            "y": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100,
+              "default": 50,
+              "description": "Focus point, % from the top."
+            },
+            "opacity": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "default": 1
+            },
+            "blur": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 30,
+              "default": 0,
+              "description": "px"
+            },
+            "dim": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 0.9,
+              "default": 0,
+              "description": "Darkens the image, so labels stay readable."
+            }
+          }
         }
       },
       "additionalProperties": false

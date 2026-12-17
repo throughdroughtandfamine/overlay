@@ -43,10 +43,10 @@ function createCore({ configDir, createInput = require('./input').createInput })
 
   function configMessage() {
     const p = profile();
-    return { t: 'config', name: profileName(), profile: { layout: p.layout, animation: p.animation }, theme: theme(), edit, hidden };
+    return { t: 'config', name: profileName(), profile: { layout: p.layout, animation: p.animation, background: p.background }, theme: theme(), edit, hidden };
   }
 
-  const server = createServer({ srcDir: SRC_DIR, hub, getConfigMessage: configMessage });
+  const server = createServer({ srcDir: SRC_DIR, imagesDir: store.imagesDir, hub, getConfigMessage: configMessage });
 
   function movementShown(p) {
     const m = p.layout.mouse;

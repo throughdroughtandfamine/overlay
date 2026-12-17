@@ -168,10 +168,37 @@
     lastWheel = -1;
     caption = null;
 
+    // The user's image: laid out once over the whole board; each element that shows it
+    // gets the part under itself, so keys read as windows onto one picture.
+    const bg = profile.background && profile.background.image ? profile.background : null;
+    const board = layout.plate || { x: 0, y: 0, w: layout.width, h: layout.caption ? layout.caption.y - theme.gap : layout.height, r: Math.round(theme.radius * 1.15) };
+    const showsImage = (kind) => bg && (kind === 'key' || (bg.mouse && (kind === 'mbtn' || kind === 'deco' || kind === 'scroll')));
+    const picture = (parent, r, bordered = true) => {
+      const clip = el('div', 'bgi-clip');
+      parent.insertBefore(clip, parent.firstChild); // under the label
+      const e = Math.ceil((bg.blur || 0) * 2); // blur needs room past the edge
+      const p = el('div', 'bgi', clip);
+      const bw = bordered ? ' - var(--bw)' : ''; // children sit inside the border
+      Object.assign(p.style, { left: `calc(${board.x - r.x - e}px${bw})`, top: `calc(${board.y - r.y - e}px${bw})`, width: board.w + 2 * e + 'px', height: board.h + 2 * e + 'px' });
+    };
+    if (bg) {
+      stage.style.setProperty('--bgi', `url("/img/${bg.image}")`);
+      stage.style.setProperty('--bgi-fit', bg.fit === 'contain' ? 'contain' : 'cover');
+      stage.style.setProperty('--bgi-pos', `${bg.x}% ${bg.y}%`);
+      stage.style.setProperty('--bgi-op', String(bg.opacity));
+      stage.style.setProperty('--bgi-fx', `blur(${bg.blur}px) brightness(${1 - bg.dim})`);
+    }
+
     if (layout.plate) {
       const pl = el('div', 'plate', stage);
       place(pl, layout.plate);
       pl.style.borderRadius = layout.plate.r + 'px';
+      if (bg && bg.show === 'board') picture(pl, layout.plate);
+    } else if (bg && bg.show === 'board') {
+      const b = el('div', 'bgi-board', stage);
+      place(b, board);
+      b.style.borderRadius = board.r + 'px';
+      picture(b, board);
     }
 
     // mouse panel background first, so its buttons sit on top
@@ -185,6 +212,7 @@
         const pb = el('div', 'mp-base', panelEl);
         pb.style.clipPath = `path('${body}')`;
         svgPath(pb, 'mp-line', body);
+        if (bg && bg.show === 'keys' && bg.mouse) picture(pb, layout.panel, false);
       }
     }
     const cut = (e, d) => { if (e) e.style.clipPath = `path('${d}')`; };
@@ -241,6 +269,7 @@
         svgPath(base, 'k-line', it.clip);
         svgPath(on, 'k-line', it.clip);
       }
+      if (showsImage(it.kind) && bg.show !== 'board') picture(bg.show === 'pressed' ? on : base, it);
       if (it.kind === 'scroll') {
         const wheel = el('div', 'scroll-wheel', base);
         const r = el('div', 'ribs', wheel);
