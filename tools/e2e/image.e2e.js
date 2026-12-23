@@ -34,7 +34,9 @@ function png() {
   const cfgDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gk-image-'));
   const pick = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'gk-pick-')), 'my photo.png');
   fs.writeFileSync(pick, png());
-  fs.writeFileSync(path.join(cfgDir, 'config.json'), JSON.stringify(require(path.join(ROOT, 'src/main/defaults')).defaultConfig()));
+  const seed = require(path.join(ROOT, 'src/main/defaults')).defaultConfig();
+  seed.server.port = 20000 + Math.floor(Math.random() * 9000); // its own, so suites can run side by side
+  fs.writeFileSync(path.join(cfgDir, 'config.json'), JSON.stringify(seed));
   const app = await electron.launch({
     executablePath: path.join(ROOT, 'node_modules/electron/dist/electron'),
     args: [ROOT, '--no-sandbox'],
