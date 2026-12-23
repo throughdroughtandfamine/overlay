@@ -28,7 +28,7 @@ jobs:
       - run: npm ci
       - run: npm test
       - name: Raw input module loads and starts on real Windows
-        run: node -e "const r=require('./native/rawinput/prebuilt/win32-x64/rawinput.node'); const ok=r.start(()=>{}, true); console.log('exports', Object.keys(r).join(','), 'start', ok); r.stop(); process.exit(ok?0:1)"
+        run: node -e "const r=require('./native/rawinput/prebuilt/win32-x64/rawinput.node'); const ok=r.start(()=>{}, true); console.log('exports', Object.keys(r).join(','), 'start', ok, 'W', r.keyState(0x57), 'OEM_1', r.keyChar(0xba)); r.stop(); process.exit(ok && r.keyState(0x57) <= 0 && r.keyChar(0x41) === 65 ? 0 : 1)"
       - run: npm run dist
       # Real input injected with SendInput, checked end to end (Node, then the packaged exe).
       - name: Input diagnostic (Node)

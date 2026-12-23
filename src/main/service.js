@@ -125,6 +125,14 @@ function createService({ core, shell = null, launchUi, quit }) {
   }
 
   function onShell(ev) {
+    try {
+      return shellEvent(ev);
+    } catch (err) {
+      pushState(); // a failed save: the settings window shows why
+    }
+  }
+
+  function shellEvent(ev) {
     if (ev.type === 'click') return ensureUi(true);
     if (ev.type === 'hotkey') {
       if (ev.id === HOTKEY_IDS.toggleEdit) toggleEdit();

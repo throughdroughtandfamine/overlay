@@ -31,6 +31,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await win.click('#modeSeg >> text=Advanced'); // every control shows
   const read = () => fs.readFileSync(file, 'utf8');
   const failures = [];
+  // the profile menu opens above the preview; Escape closes it
+  await win.click('#profileMenuBtn');
+  const reachable = await win.evaluate(() => [...document.querySelectorAll('#profileMenu button')].every((b) => {
+    const r = b.getBoundingClientRect();
+    return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === b;
+  }));
+  await win.keyboard.press('Escape');
+  if (!reachable || !(await win.locator('#profileMenu').isHidden())) failures.push('profile menu');
   let checked = 0;
 
   async function clickAndCheck(locator, label) {

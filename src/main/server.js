@@ -63,6 +63,10 @@ function createServer({ srcDir, imagesDir, hub, getConfigMessage }) {
       res.writeHead(400, NO_STORE);
       return res.end();
     }
+    if (urlPath.includes('\0')) { // fs would throw
+      res.writeHead(400, NO_STORE);
+      return res.end();
+    }
     if (urlPath === '/' || urlPath === '/index.html') urlPath = '/overlay/index.html';
     const img = urlPath.match(/^\/img\/([^/]+)$/); // the user's background images, by exact name only
     const resolved = img ? (imagesDir && IMAGE_NAME.test(img[1]) ? path.join(imagesDir, img[1]) : null) : path.normalize(path.join(srcDir, urlPath));
@@ -153,6 +157,7 @@ function createServer({ srcDir, imagesDir, hub, getConfigMessage }) {
       const s = httpServer;
       httpServer = null;
       s.close(() => resolve());
+      s.closeAllConnections(); // browsers keep idle ones open, which would hold up the close
     });
   }
 

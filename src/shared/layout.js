@@ -97,13 +97,14 @@
       if (m.wheel !== false) chevrons(items, r.x + (W - ww) / 2, sy, ww, sh);
     }
     if (b.side) {
-      // back (M4, rear) and forward (M5, front) as slim grips following the left flank
+      // back (M4, rear) and forward (M5, front) as slim grips following the left flank,
+      // too narrow for a label
       const sh = H * 0.11;
       const sy = r.y + bh + split * 2; // just behind M1, where the thumb rests
       const flank = inner(Math.max(rim, pad * 0.4));
       const y4 = sy + sh + split;
-      part(items, { kind: 'mbtn', codes: ['m5'], combo: false, label: labels ? 'M5' : '', small: true, x: r.x, y: sy, w: gw, h: sh }, flank);
-      part(items, { kind: 'mbtn', codes: ['m4'], combo: false, label: labels ? 'M4' : '', small: true, x: r.x, y: y4, w: gw, h: sh }, flank);
+      part(items, { kind: 'mbtn', codes: ['m5'], combo: false, label: '', small: true, x: r.x, y: sy, w: gw, h: sh }, flank);
+      part(items, { kind: 'mbtn', codes: ['m4'], combo: false, label: '', small: true, x: r.x, y: y4, w: gw, h: sh }, flank);
     }
     // movement ring in the palm, clear of the flanks and the rear curve
     const palmH = r.y + H * 0.92 - palmTop;

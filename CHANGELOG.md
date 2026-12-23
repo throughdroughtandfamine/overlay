@@ -3,6 +3,18 @@
 ## 0.13.0
 - **Keys → Image**: put your own picture (PNG, JPG or WebP) behind the board, inside every key and the mouse, or only on pressed keys. Fill or whole, opacity, blur, dim and focus point.
 - Exported profiles carry their image.
+- Glass themes: labels and icons stay readable on bright scenes, keys and mouse keep a fine edge, and the mouse is clear glass instead of a dark patch. The board's shadow no longer ends in a hard edge.
+- **Setup → OBS**: drag the overlay straight into OBS. First start is shorter, with everything in view.
+- New keys are labelled as in your keyboard layout (Ü, Ö, Ñ…).
+- Fixed: a key let go inside a UAC prompt, the lock screen or an admin window stayed lit.
+- Fixed: a key let go while the overlay was reconnecting stayed lit.
+- Fixed: in OBS 30 the board, key backgrounds and per-key colours were missing.
+- Fixed: GlassKeys didn't open when its port was in use. It now opens and says so.
+- Fixed: a mistake in config.json could lose every profile at the next change. The file is now kept as `config.json.bad`.
+- Fixed: a malformed request could stop the background process; quitting or changing the port could hang; two quick changes could leave LAN access on.
+- Fixed: the profile menu opened behind the preview, and "Instant" was cut off in Motion.
+- Fixed: F13–F24 lit the wrong key or none.
+- Seam glow keeps its soft fill in every theme. Settings: focus is visible on switches and stays put with the keyboard.
 
 ## 0.12.0
 - Redrawn mouse: every style is a real outline, each button is cut to the shell, and a click lights only that button.

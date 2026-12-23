@@ -75,6 +75,7 @@ const key = (vk, scan) => [`[Inj]::Key(${vk}, ${scan}, $false)`, `[Inj]::Key(${v
     const st = core.status();
     port = st.port;
     console.log(`host: ${process.versions.electron ? 'Electron ' + process.versions.electron : 'Node ' + process.version}`);
+    console.log(`key labels: ${JSON.stringify(st.keyLabels)}`);
     console.log(`capture: ${st.capture}, movement: ${st.motion}, server: ${st.listening ? 'port ' + st.port : st.error}`);
   }
 

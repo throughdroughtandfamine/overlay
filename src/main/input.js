@@ -34,8 +34,16 @@ const VK_NAMES = {
   0xba: 'semicolon', 0xbb: 'equal', 0xbc: 'comma', 0xbd: 'minus', 0xbe: 'period', 0xbf: 'slash', 0xc0: 'backquote',
   0xdb: 'bracketleft', 0xdc: 'backslash', 0xdd: 'bracketright', 0xde: 'quote'
 };
+const OEM_VKS = Object.keys(VK_NAMES).map(Number);
+for (let i = 13; i <= 24; i++) VK_NAMES[0x7c + i - 13] = 'f' + i; // their scan codes differ from uiohook's
 for (let c = 0x30; c <= 0x39; c++) VK_NAMES[c] = String.fromCharCode(c);
 for (let c = 0x41; c <= 0x5a; c++) VK_NAMES[c] = String.fromCharCode(c + 32);
+
+// Virtual keys for asking Windows whether a key is still down. Raw Input reports
+// Ctrl, Shift and Alt without a side, so those go by name.
+const SIDED_VK = { lshift: 0xa0, rshift: 0xa1, lctrl: 0xa2, rctrl: 0xa3, lalt: 0xa4, ralt: 0xa5 };
+const BUTTON_VK = [0, 0x01, 0x02, 0x04, 0x05, 0x06];
+const HELD_CHECK_MS = 250;
 
 // Raw scan code (+0x100 for the E0 prefix) -> libuiohook key code.
 function scanToKeycode(code) {
@@ -78,6 +86,42 @@ function createInput(handlers, deps = {}) {
   let motion = 'off'; // 'raw' | 'hook' | 'off'
   let lastX = null, lastY = null, accX = 0, accY = 0;
 
+  // Held keys, checked while any is down: a release inside a UAC prompt, the lock
+  // screen or an admin window never reaches us, and the key would stay lit.
+  const held = new Map(); // name -> { vk, seen }
+  let heldTimer = null;
+  const timers = deps.timers || { setInterval, clearInterval };
+
+  function trackHeld(name, vk, down) {
+    if (typeof rawInput.keyState !== 'function') return;
+    if (!down) held.delete(name);
+    else if (!held.has(name)) held.set(name, { vk, seen: rawInput.keyState(vk) === 1 });
+    if (held.size && !heldTimer) {
+      heldTimer = timers.setInterval(checkHeld, HELD_CHECK_MS);
+      if (heldTimer && heldTimer.unref) heldTimer.unref();
+    } else if (!held.size) stopHeld();
+  }
+
+  function stopHeld() {
+    held.clear();
+    if (heldTimer) timers.clearInterval(heldTimer);
+    heldTimer = null;
+  }
+
+  function checkHeld() {
+    for (const [name, k] of [...held]) {
+      const state = rawInput.keyState(k.vk);
+      if (state === 1) k.seen = true;
+      // A remapper (PowerToys, AutoHotkey) can hide a key from Windows while it is
+      // really held, so "up" only counts for keys Windows has shown as down.
+      else if (state === -1 || k.seen) {
+        held.delete(name);
+        handlers.onKey(name, false);
+      }
+    }
+    if (!held.size) stopHeld();
+  }
+
   const getHook = () => (hook = hook || deps.hook || require('uiohook-napi'));
 
   function onWake(kind) {
@@ -86,8 +130,10 @@ function createInput(handlers, deps = {}) {
         for (const v of rawInput.drain()) {
           const e = decodeRaw(v);
           if (!e) continue;
-          if (e.type === 'key') handlers.onKey(e.name, e.down);
-          else handlers.onWheel(e.dir);
+          if (e.type === 'key') {
+            trackHeld(e.name, SIDED_VK[e.name] || (((v >>> 24) & 0xf) === 2 ? BUTTON_VK[v & 0xff] : (v >>> 9) & 0xff), e.down);
+            handlers.onKey(e.name, e.down);
+          } else handlers.onWheel(e.dir);
         }
       } else {
         handlers.onMotion();
@@ -171,6 +217,8 @@ function createInput(handlers, deps = {}) {
     if (mode === 'off') return;
     setMotion(false);
     if (mode === 'raw') {
+      for (const name of [...held.keys()]) handlers.onKey(name, false);
+      stopHeld();
       rawInput.stop();
     } else {
       const { uIOhook } = getHook();
@@ -180,8 +228,19 @@ function createInput(handlers, deps = {}) {
     mode = 'off';
   }
 
+  // What the punctuation keys say in the user's keyboard layout (ü, ö, ñ…).
+  function keyLabels() {
+    const out = {};
+    if (mode !== 'raw' || typeof rawInput.keyChar !== 'function') return out;
+    for (const vk of OEM_VKS) {
+      const c = rawInput.keyChar(vk);
+      if (c > 32) out[VK_NAMES[vk]] = String.fromCharCode(c).toUpperCase();
+    }
+    return out;
+  }
+
   return {
-    start, stop, setMotion, readMotion,
+    start, stop, setMotion, readMotion, keyLabels,
     captureMode: () => mode,
     motionSource: () => motion
   };

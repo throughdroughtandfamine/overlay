@@ -202,3 +202,39 @@ test('every Look names a bundled layout and theme', () => {
     assert.ok(['left', 'right', 'below', 'none'].includes(l.mouse), `${l.name}: mouse ${l.mouse}`);
   }
 });
+
+test('a busy port at startup is reported, not fatal; the next port works', async () => {
+  const blocker = require('net').createServer();
+  await new Promise((r) => blocker.listen(0, '127.0.0.1', r));
+  const dir = tmp();
+  const cfg = defaultConfig();
+  cfg.server.port = blocker.address().port;
+  fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify(cfg));
+  const core = createCore({ configDir: dir });
+  await core.start({ withInput: false });
+  assert.match(core.status().error, /already in use/);
+  // two quick changes: only the last one may stay open
+  const base = 21000 + Math.floor(Math.random() * 9000);
+  const at = (port, lan) => Object.assign({}, core.store.get(), { server: Object.assign({}, core.store.get().server, { port, lan }) });
+  core.save(at(base, true));
+  core.save(at(base + 1, false));
+  for (let i = 0; i < 40 && core.status().port !== base + 1; i++) await wait(50);
+  assert.strictEqual(core.status().port, base + 1);
+  assert.strictEqual(core.status().lan, false);
+  const open = await new Promise((r) => { const s = require('net').connect(base, '127.0.0.1', () => { s.destroy(); r(true); }); s.on('error', () => r(false)); });
+  assert.strictEqual(open, false, 'the first port is closed');
+  await core.stop();
+  blocker.close();
+});
+
+test('a config with a typo is kept as config.json.bad before a save replaces it', async () => {
+  const dir = tmp();
+  const broken = '{ "profiles": { "Mine": { } }, oops';
+  fs.writeFileSync(path.join(dir, 'config.json'), broken);
+  const core = createCore({ configDir: dir });
+  await core.start({ withInput: false });
+  assert.ok(core.status().configError);
+  core.savePosition('x', { anchor: 'br', dx: 0, dy: 0 });
+  assert.strictEqual(fs.readFileSync(path.join(dir, 'config.json.bad'), 'utf8'), broken);
+  await core.stop();
+});

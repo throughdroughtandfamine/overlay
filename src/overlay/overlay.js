@@ -36,9 +36,40 @@
   // ?bench=1: frame timings for tools/bench/browser.js.
   const bench = qs.has('bench') ? { ts: new Float64Array(20000), work: new Float64Array(20000), n: 0 } : null;
 
+  // A colour as "r, g, b" and alpha, so the CSS can fade it with rgba(). The newer
+  // rgb(from …) and color-mix() don't exist in the Chromium of OBS 30.
+  const ink = document.createElement('canvas').getContext('2d');
+  function parts(color) {
+    const stops = /gradient/.test(color) && color.match(/#[0-9a-f]{3,8}|rgba?\([^)]*\)/gi);
+    ink.fillStyle = 'transparent';
+    ink.fillStyle = stops ? stops[stops.length - 1] : color;
+    const v = ink.fillStyle; // '#rrggbb', or 'rgba(r, g, b, a)' when see-through
+    if (v[0] === '#') return [1, 3, 5].map((i) => parseInt(v.slice(i, i + 2), 16)).concat(1);
+    return v.match(/[\d.]+/g).map(Number);
+  }
+  function setColor(e, name, color) {
+    const [r, g, b, a] = parts(color);
+    e.style.setProperty(name, color);
+    e.style.setProperty(name + '-rgb', `${r}, ${g}, ${b}`);
+    e.style.setProperty(name + '-a', String(a));
+  }
+  const FADED = ['--idle', '--hl', '--hl-edge', '--panel', '--plate', '--plate-border', '--glow', '--press'];
+
+  // Glass lets the game show through, so its labels get a halo of the opposite shade.
+  function labelShadow(theme, seeThrough) {
+    const own = theme.textShadow && theme.textShadow !== 'none' ? theme.textShadow : '';
+    if (!seeThrough) return { text: own || 'none', icon: 'none' };
+    const [r, g, b] = parts(theme.colors.idleText);
+    const halo = 0.2126 * r + 0.7152 * g + 0.0722 * b > 120 ? 'rgba(0, 0, 0, 0.7)' : 'rgba(255, 255, 255, 0.7)';
+    return { text: `0 0 2px ${halo}, 0 1px 3px ${halo}` + (/^0 0 /.test(own) ? ', ' + own : ''), icon: `drop-shadow(0 0 1.5px ${halo})` };
+  }
+
   function cssVars(theme) {
     const c = theme.colors;
     const u = theme.keySize;
+    const fill = theme.fill ?? 1;
+    const glass = parts(c.idle)[3] * fill < 0.5;
+    const labels = labelShadow(theme, glass);
     return {
       '--u': u + 'px',
       '--gap': theme.gap + 'px',
@@ -61,10 +92,14 @@
       '--ring': c.ring,
       '--ind': c.indicator,
       '--ind-glow': c.indicatorGlow,
-      '--text-shadow': theme.textShadow || 'none',
+      '--text-shadow': labels.text,
+      '--icon-shadow': labels.icon,
+      '--shade': parts(c.panel)[3] * fill < 0.5 ? '0' : String(0.55 * fill), // the mouse's shadow would show through glass
       '--chev-on': c.pressed,
-      '--fill': String(theme.fill ?? 1),
-      '--shadow': (theme.fill ?? 1) < 1 ? 'none' : theme.shadow || 'none', // a shadow under see-through keys reads as a dark smudge
+      '--fill': String(fill),
+      // a shadow under see-through keys reads as a dark smudge: glass gets a hairline around it
+      '--shadow': glass ? '0 0 3px rgba(0, 0, 0, 0.28)' : fill < 1 ? 'none' : theme.shadow || 'none',
+      '--edge-shadow': glass ? 'drop-shadow(0 0 1px rgba(0, 0, 0, 0.55))' : 'none',
       '--blur': (theme.blurPx || 0) + 'px',
       '--plate': c.plate || c.panel,
       '--plate-border': c.plateBorder || c.idleBorder,
@@ -126,12 +161,13 @@
   }
   // A key's own pressed colour (validated #rrggbb), set once at build time.
   function pressColor(k, hex) {
-    const n = parseInt(hex.slice(1), 16);
-    const lum = (0.2126 * (n >> 16) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255;
-    k.style.setProperty('--press', `linear-gradient(160deg, color-mix(in srgb, ${hex}, #fff 45%), ${hex})`);
-    k.style.setProperty('--press-border', `color-mix(in srgb, ${hex}, #fff 60%)`);
+    const [r, g, b] = parts(hex);
+    const lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+    const lighter = (f) => `rgb(${[r, g, b].map((c) => Math.round(c + (255 - c) * f)).join(', ')})`;
+    k.style.setProperty('--press', `linear-gradient(160deg, ${lighter(0.45)}, ${hex})`);
+    k.style.setProperty('--press-border', lighter(0.6));
     k.style.setProperty('--press-text', lum > 0.6 ? '#0b0d12' : '#ffffff');
-    k.style.setProperty('--glow', `rgb(from ${hex} r g b / 0.8)`);
+    setColor(k, '--glow', `rgba(${r}, ${g}, ${b}, 0.8)`);
   }
 
   function build(msg) {
@@ -141,6 +177,7 @@
     const layout = GKLayout.build(profile.layout, theme);
     const vars = cssVars(theme);
     for (const k of Object.keys(vars)) stage.style.setProperty(k, vars[k]);
+    for (const k of FADED) setColor(stage, k, vars[k]);
     stage.style.transform = `translate(${theme.pad}px, ${theme.pad}px)`;
     stage.style.opacity = String(theme.opacity);
     const anim = profile.animation || {};
@@ -485,7 +522,9 @@
     } else if (msg.t === 'state') {
       held.clear();
       for (const name of msg.down || []) held.add(name);
+      defs.forEach((d, i) => { if (d.isDown && !heldNow(i)) refresh(i); }); // let go while we weren't told
       applyHeld();
+      activity();
       wake();
     } else if (msg.t === 'edit') {
       document.body.classList.toggle('edit', Boolean(msg.on) && role === 'window');
@@ -666,6 +705,7 @@
       onMessage(msg);
     };
     socket.onclose = () => {
+      onMessage({ t: 'state', down: [] }); // nothing stays lit while GlassKeys is away
       if (role !== 'overlay') {
         statusEl.textContent = 'GlassKeys is not running';
         statusEl.hidden = false;

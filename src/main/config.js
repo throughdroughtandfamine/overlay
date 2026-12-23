@@ -55,11 +55,20 @@ function createConfigStore({ dir, onChange = () => {}, onError = () => {} }) {
   let lastText = null;
   let error = null;
   let watchers = [];
+  let unread = false; // the file holds something we could not use: keep a copy before replacing it
 
   function writeText(text) {
+    if (unread) fs.copyFileSync(file, file + '.bad');
     const tmp = file + '.tmp';
-    fs.writeFileSync(tmp, text);
+    const fd = fs.openSync(tmp, 'w');
+    try {
+      fs.writeSync(fd, text);
+      fs.fsyncSync(fd); // or a power cut can leave an empty file
+    } finally {
+      fs.closeSync(fd);
+    }
     fs.renameSync(tmp, file);
+    unread = false;
     lastText = text;
   }
 
@@ -73,6 +82,7 @@ function createConfigStore({ dir, onChange = () => {}, onError = () => {} }) {
     }
     if (text === lastText) return null;
     lastText = text;
+    unread = true;
     let raw;
     try {
       raw = JSON.parse(text.replace(/^﻿/, ''));
@@ -89,6 +99,7 @@ function createConfigStore({ dir, onChange = () => {}, onError = () => {} }) {
     current = c;
     warnings = w;
     error = null;
+    unread = false;
     return c;
   }
 
@@ -107,6 +118,8 @@ function createConfigStore({ dir, onChange = () => {}, onError = () => {} }) {
     if (!readFile()) {
       // unreadable on startup: run on defaults, but never overwrite the user's file
       current = clean(defaultConfig(), []);
+      unread = true;
+      error = error || 'config.json could not be read. Using default settings.';
     }
     return current;
   }
@@ -115,7 +128,12 @@ function createConfigStore({ dir, onChange = () => {}, onError = () => {} }) {
     const w = [];
     const c = clean(clone(next), w);
     if (!c) throw new Error('Invalid settings');
-    writeText(JSON.stringify(c, null, 2) + '\n');
+    try {
+      writeText(JSON.stringify(c, null, 2) + '\n');
+    } catch (err) {
+      error = `Settings could not be saved (${err.code || err.message}).`;
+      throw err;
+    }
     current = c;
     warnings = w;
     error = null;
@@ -133,13 +151,13 @@ function createConfigStore({ dir, onChange = () => {}, onError = () => {} }) {
       if (name && name !== 'config.json') return;
       clearTimeout(timer);
       timer = setTimeout(reload, 120); // editors write in several steps
-    }));
+    }).on('error', () => {})); // the folder was deleted: no hot reload
     if (onThemes) {
       let ttimer = null;
       watchers.push(fs.watch(path.join(dir, 'themes'), () => {
         clearTimeout(ttimer);
         ttimer = setTimeout(onThemes, 150);
-      }));
+      }).on('error', () => {}));
     }
   }
 

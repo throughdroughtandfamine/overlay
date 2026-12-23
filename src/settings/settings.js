@@ -53,16 +53,18 @@
 
   $('#dlgCancel').onclick = () => $('#dlg').close('cancel');
 
+  // A name to type, or (no value) a yes/no question.
   function ask(label, value) {
     const dlg = $('#dlg');
     $('#dlgLabel').textContent = label;
     const input = $('#dlgInput');
+    input.hidden = value === undefined;
     input.value = value || '';
     dlg.returnValue = ''; // Escape must not reuse the last "ok"
     dlg.showModal();
     input.select();
     return new Promise((resolve) => {
-      dlg.onclose = () => resolve(dlg.returnValue === 'ok' && input.value.trim() ? input.value.trim() : null);
+      dlg.onclose = () => resolve(dlg.returnValue !== 'ok' ? null : input.hidden ? true : input.value.trim() || null);
     });
   }
 
@@ -208,6 +210,11 @@
     $('#profileMenu').hidden = !$('#profileMenu').hidden;
   };
   document.addEventListener('click', () => ($('#profileMenu').hidden = true));
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || $('#profileMenu').hidden) return;
+    $('#profileMenu').hidden = true;
+    $('#profileMenuBtn').focus();
+  });
   $('#profileMenu').onclick = async (e) => {
     const act = e.target.dataset.act;
     if (!act) return;
@@ -231,7 +238,7 @@
       if (await gk.exportProfile(active)) toast('Profile exported');
     } else if (act === 'delete') {
       if (Object.keys(cfg.profiles).length <= 1) return toast('The last profile cannot be deleted');
-      if (confirm(`Delete profile "${active}"?`)) await gk.deleteProfile(active);
+      if (await ask(`Delete "${active}"?`)) await gk.deleteProfile(active);
     }
     sel = null;
     onExternalState(await gk.getState());
@@ -265,14 +272,14 @@
     'Scroll flash': 'Arrows light up when scrolling',
     Sensitivity: 'How far the dot moves',
     Curve: 'Small moves count more',
-    'Smoothing (ms)': 'Averages jittery input',
+    'Smoothing': 'Averages jittery input',
     Snappiness: 'How fast the dot follows',
     Settling: 'How fast it calms down',
     Bounce: 'Overshoot before settling',
     'Fade after (s)': 'Dim the overlay when idle; 0 = never',
     'Faded opacity': 'How dim when idle',
     'Fade in (ms)': 'Press fade-in',
-    'Min visible (ms)': 'Shortest a tap stays lit',
+    'Min hold (ms)': 'Shortest a tap stays lit',
     'Release fade (ms)': 'Fade-out after release',
     'Press scale': 'Key shrink on press'
   };
@@ -449,6 +456,7 @@
     if (pv.frame.getAttribute('src') !== url) pv.frame.setAttribute('src', url);
     pv.note.textContent = !S.status.listening ? 'Server not running' : pv.stuck ? 'Preview not loading · restart GlassKeys' : S.hidden ? 'Hidden (hotkey)' : '';
     paintAccent();
+    $('#drawerBtn').textContent = sel && sel.kind === 'key' ? 'Key' : 'Settings';
     if (!document.body.classList.contains('cz')) return;
     const t = resolvedTheme();
     const size = GKLayout.outerSize(prof().layout, t);
@@ -581,6 +589,7 @@
     if (!cfg) return;
     const cz = tab === 'customise' && !cfg.welcome;
     document.body.classList.toggle('cz', cz);
+    document.body.classList.toggle('first', Boolean(cfg.welcome));
     if (!cz) {
       main.textContent = '';
       if (cfg.welcome) return renderWelcome();
@@ -612,7 +621,7 @@
     });
     if (L.mouse.show) {
       const m = L.mouse;
-      const e = h('div', { class: 'ek mouse' + (m.shape === 'panel' ? '' : ' shaped') + (sel && sel.kind === 'mouse' ? ' sel' : ''), title: 'Mouse' }, h('div', { class: 'h' }));
+      const e = h('div', { class: 'ek mouse' + (sel && sel.kind === 'mouse' ? ' sel' : ''), title: 'Mouse' }, h('div', { class: 'h' }));
       place(e, m);
       e.dataset.mouse = '1';
       editor.append(e);
@@ -860,6 +869,9 @@
     return name;
   }
 
+  // Punctuation keys read as they do in the user's keyboard layout.
+  const keyLabel = (name) => (S.status.keyLabels || {})[name] || GKKeys.defaultLabel(name);
+
   // Each press adds a key, side by side on a new row; Esc ends.
   async function addKey() {
     const y = nextRow();
@@ -868,7 +880,7 @@
       if (!name || name === 'escape') return;
       edit(() => {
         const keys = prof().layout.keys;
-        keys.push({ label: GKKeys.defaultLabel(name), codes: [name], x, y, w: 1, h: 1, combo: false });
+        keys.push({ label: keyLabel(name), codes: [name], x, y, w: 1, h: 1, combo: false });
         pick([keys.length - 1]);
       }, { now: true, rerender: true });
     }
@@ -882,7 +894,7 @@
     if (!b) return;
     edit(() => {
       const keys = prof().layout.keys;
-      keys.push({ label: `${GKKeys.defaultLabel(a)}+${GKKeys.defaultLabel(b)}`, codes: [a, b], x: 0, y: nextRow(), w: 2, h: 1, combo: true });
+      keys.push({ label: `${keyLabel(a)}+${keyLabel(b)}`, codes: [a, b], x: 0, y: nextRow(), w: 2, h: 1, combo: true });
       pick([keys.length - 1]);
     }, { now: true, rerender: true });
   }
@@ -947,9 +959,9 @@
       name = String(name || '').trim().toLowerCase();
       if (!name || k.codes.includes(name)) return;
       edit(() => {
-        const wasDefault = !k.label || k.label === GKKeys.defaultLabel(k.codes[0]);
+        const wasDefault = !k.label || k.label === keyLabel(k.codes[0]);
         k.codes.push(name);
-        if (wasDefault && k.codes.length === 1) k.label = GKKeys.defaultLabel(name);
+        if (wasDefault && k.codes.length === 1) k.label = keyLabel(name);
       }, { now: true, rerender: true });
     };
     codeInput.onkeydown = (e) => e.key === 'Enter' && addCode(codeInput.value);
@@ -1313,11 +1325,11 @@
         m.show && adv ? toggle('Scroll flash', () => m.wheel, (v) => (m.wheel = v)) : null,
         m.show && adv ? toggle('Click counters', () => m.counters, (v) => (m.counters = v)) : null),
       m.show ? card('Movement',
-        toggle('Show movement', () => mv.show, (v) => (mv.show = v), { rerender: true }),
+        toggle('Show', () => mv.show, (v) => (mv.show = v), { rerender: true }),
         mv.show ? segRow('Style', [['spring', 'Spring'], ['arrow', 'Arrow'], ['trail', 'Trail']], mv.style, (v) => edit(() => (mv.style = v), { now: true, rerender: true })) : null,
         mv.show ? slider('Sensitivity', () => mv.sensitivity, (v) => (mv.sensitivity = v), 0.1, 5, 0.05) : null,
         mv.show && adv ? slider('Curve', () => mv.curve, (v) => (mv.curve = v), 0.2, 1.5, 0.05) : null,
-        mv.show && adv ? slider('Smoothing (ms)', () => mv.smoothingMs, (v) => (mv.smoothingMs = v), 0, 200, 1) : null,
+        mv.show && adv ? slider('Smoothing', () => mv.smoothingMs, (v) => (mv.smoothingMs = v), 0, 200, 1) : null,
         mv.show && adv ? slider('Snappiness', () => mv.stiffness, (v) => (mv.stiffness = v), 20, 2000, 10) : null,
         mv.show && adv ? slider('Settling', () => mv.damping, (v) => (mv.damping = v), 0.2, 2, 0.05) : null,
         mv.show && adv ? toggle('Bounce', () => mv.overshoot, (v) => (mv.overshoot = v)) : null,
@@ -1346,14 +1358,14 @@
     const custom = ANIM_KEYS.some((k) => a[k] !== undefined);
     return [
       card('Motion',
-        h('div', { class: 'row', 'data-k': 'animation preset smooth snappy bouncy soft instant motion' }, h('label', { text: 'Feel' }),
+        h('div', { class: 'row dotrow', 'data-k': 'animation preset smooth snappy bouncy soft instant motion' }, h('label', { text: 'Feel' }),
           seg([['smooth', 'Smooth'], ['snappy', 'Snappy'], ['bouncy', 'Bouncy'], ['soft', 'Soft'], ['instant', 'Instant']], a.preset, (pr) => edit(() => toPreset(pr), { now: true, rerender: true })))),
       card('Idle fade',
         slider('Fade after (s)', () => a.idleFadeSec || 0, set('idleFadeSec'), 0, 60, 1),
         adv ? slider('Faded opacity', () => a.idleOpacity ?? 0.25, set('idleOpacity'), 0, 1, 0.05) : null),
       adv ? card('Key press',
         slider('Fade in (ms)', () => v('attackMs'), set('attackMs'), 0, 300, 1),
-        slider('Min visible (ms)', () => v('minHoldMs'), set('minHoldMs'), 0, 300, 1),
+        slider('Min hold (ms)', () => v('minHoldMs'), set('minHoldMs'), 0, 300, 1),
         slider('Release fade (ms)', () => v('releaseMs'), set('releaseMs'), 0, 1500, 5),
         select('Release easing', ['linear', 'easeOutQuad', 'easeOutCubic', 'easeOutQuart', 'easeOutExpo', 'easeInOutCubic'].map((e) => [e, e]), () => v('releaseEase'), set('releaseEase')),
         slider('Press scale', () => v('pressScale'), set('pressScale'), 0.8, 1, 0.005),
@@ -1407,6 +1419,9 @@
     const body = $('#pbody');
     if (!body || !cfg) return;
     const keep = body.dataset.s === ui.section && !ui.query ? body.scrollTop : 0;
+    // the control in use is rebuilt too: keep the keyboard on it
+    const controls = () => [...body.querySelectorAll('button, input, select')];
+    const at = body.dataset.s === ui.section ? controls().indexOf(document.activeElement) : -1;
     body.textContent = '';
     for (const b of main.querySelectorAll('.ptabs button')) {
       b.classList.toggle('on', !ui.query && b.dataset.s === ui.section);
@@ -1424,6 +1439,8 @@
       body.append(...sec[3](ui.mode === 'advanced').filter(Boolean));
       body.dataset.s = ui.section;
       body.scrollTop = keep;
+      const c = at >= 0 && controls()[at];
+      if (c) c.focus({ preventScroll: true });
       return;
     }
     // search: every control of every section, filtered by its label (and hover tip)
@@ -1458,6 +1475,13 @@
     return h('ol', { class: 'steps' }, items.map((it) => h('li', {}, it)));
   }
 
+  // OBS makes a sized Browser Source from a link dropped on its preview.
+  function dragObs() {
+    const size = GKLayout.outerSize(prof().layout, resolvedTheme());
+    return h('a', { class: 'dragobs', href: S.urls.local + `?layer-name=GlassKeys&layer-width=${size.width}&layer-height=${size.height}`, draggable: true, onclick: (e) => e.preventDefault() },
+      h('b', { text: 'Drag into OBS' }), h('span', { text: `${size.width} × ${size.height}` }));
+  }
+
   let setupMode = null; // 'obs' | 'nvidia'; first shown: NVIDIA if the on-screen overlay is on
 
   function renderSetup() {
@@ -1478,6 +1502,8 @@
 
     const body = mode === 'obs'
       ? [card('Browser Source',
+        dragObs(),
+        h('div', { class: 'sub or', text: 'or' }),
         steps(
           ['OBS: ', h('b', { text: 'Sources → + → Browser' })],
           ['URL', copyRow(S.urls.local)],
@@ -1525,11 +1551,8 @@
       });
     } else {
       title = 'Pick a theme';
-      const size = GKLayout.outerSize(p.layout, resolvedTheme());
-      const drag = h('a', { class: 'dragobs', href: S.urls.local + `?layer-name=GlassKeys&layer-width=${size.width}&layer-height=${size.height}`, draggable: true, onclick: (e) => e.preventDefault() },
-        h('b', { text: 'Drag into OBS' }), h('span', { text: `${size.width} × ${size.height}` }));
       body = h('div', {}, themeGallery(true), seeThrough(),
-        welcome.mode === 'obs' ? h('div', { class: 'obsdrop' }, drag, copyRow(S.urls.local)) : null);
+        welcome.mode === 'obs' ? h('div', { class: 'obsdrop' }, dragObs(), copyRow(S.urls.local)) : null);
     }
     const dots = h('div', { class: 'dots' }, [0, 1, 2].map((i) => h('i', { class: i === welcome.step ? 'on' : '' })));
     main.append(h('div', { class: 'stack narrow welcome' },
@@ -1690,7 +1713,7 @@
         hotkeyRow('Show / hide', 'toggleOverlay')),
       card('Server',
         row('Port', port, st.error ? h('span', { class: 'err', text: st.error }) : h('span', { class: 'muted', text: st.listening ? 'listening' : '' })),
-        toggle('Allow other PCs (LAN)', () => cfg.server.lan, (v) => (cfg.server.lan = v), { rerender: true }),
+        toggle('LAN access', () => cfg.server.lan, (v) => (cfg.server.lan = v), { rerender: true }),
         cfg.server.lan ? S.urls.lan.map((u) => copyRow(u)) : null,
         cfg.server.lan && S.platform === 'win32' ? h('div', { class: 'row' }, h('button', { text: 'Fix firewall (admin)…', onclick: async () => {
           const r = await gk.fixFirewall();

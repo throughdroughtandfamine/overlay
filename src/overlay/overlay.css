@@ -45,12 +45,12 @@ html, body {
 /* --f scales the fill (theme "fill": 1 = glass as designed, 0 = outline only). */
 .k-base, .mp-base {
   --f: var(--fill);
-  --hl-f: rgb(from var(--hl) r g b / calc(alpha * var(--f)));
-  --edge-f: rgb(from var(--hl-edge) r g b / calc(alpha * var(--f)));
+  --hl-f: rgba(var(--hl-rgb), calc(var(--hl-a) * var(--f)));
+  --edge-f: rgba(var(--hl-edge-rgb), calc(var(--hl-edge-a) * var(--f)));
 }
 
 .k-base {
-  background: linear-gradient(180deg, var(--hl-f) 0%, transparent 62%), rgb(from var(--idle) r g b / calc(alpha * var(--f)));
+  background: linear-gradient(180deg, var(--hl-f) 0%, transparent 62%), rgba(var(--idle-rgb), calc(var(--idle-a) * var(--f)));
   border: var(--bw) solid var(--idle-border);
   box-shadow: var(--shadow), inset 0 1px 0 var(--edge-f);
   color: var(--idle-text);
@@ -87,6 +87,8 @@ html, body {
 }
 
 .k-base .lbl { text-shadow: var(--text-shadow); }
+/* static, painted once */
+.k-base .lbl.ico svg { filter: var(--icon-shadow); }
 
 .lbl {
   position: absolute;
@@ -117,7 +119,7 @@ html, body {
   position: absolute;
   inset: 0;
   border-radius: calc(var(--r) * 1.6);
-  background: linear-gradient(180deg, var(--hl-f) 0%, transparent 55%), rgb(from var(--panel) r g b / calc(alpha * var(--f)));
+  background: linear-gradient(180deg, var(--hl-f) 0%, transparent 55%), rgba(var(--panel-rgb), calc(var(--panel-a) * var(--f)));
   border: var(--bw) solid var(--idle-border);
   box-shadow: var(--shadow), inset 0 1px 0 var(--edge-f);
   box-sizing: border-box;
@@ -239,20 +241,20 @@ html, body {
   box-sizing: border-box;
 }
 .plate-glass .plate {
-  background: linear-gradient(180deg, rgb(from var(--hl) r g b / calc(alpha * 0.7 * var(--fill))) 0%, transparent 40%),
-    rgb(from var(--plate) r g b / calc(alpha * var(--fill)));
-  border: var(--bw) solid rgb(from var(--plate-border) r g b / calc(alpha * 0.55));
-  box-shadow: inset 0 1px 0 rgb(from var(--hl-edge) r g b / calc(alpha * 0.8 * var(--fill))), 0 10px 30px rgba(0, 0, 0, calc(0.28 * var(--fill)));
+  background: linear-gradient(180deg, rgba(var(--hl-rgb), calc(var(--hl-a) * 0.7 * var(--fill))) 0%, transparent 40%),
+    rgba(var(--plate-rgb), calc(var(--plate-a) * var(--fill)));
+  border: var(--bw) solid rgba(var(--plate-border-rgb), calc(var(--plate-border-a) * 0.55));
+  box-shadow: inset 0 1px 0 rgba(var(--hl-edge-rgb), calc(var(--hl-edge-a) * 0.8 * var(--fill))), 0 3px 14px rgba(0, 0, 0, calc(0.28 * var(--fill))) /* fits the 18px margin around the board */;
 }
 .plate-frame .plate {
-  border: calc(var(--bw) * 1.6) solid rgb(from var(--plate-border) r g b / calc(alpha * 0.8));
-  box-shadow: inset 0 0 0 1px rgb(from var(--plate-border) r g b / calc(alpha * 0.18));
+  border: calc(var(--bw) * 1.6) solid rgba(var(--plate-border-rgb), calc(var(--plate-border-a) * 0.8));
+  box-shadow: inset 0 0 0 1px rgba(var(--plate-border-rgb), calc(var(--plate-border-a) * 0.18));
 }
 .plate-solid .plate {
-  background: linear-gradient(180deg, rgb(from var(--hl) r g b / calc(alpha * 0.5)) 0%, transparent 30%),
-    rgb(from var(--plate) r g b / calc(alpha * (0.35 + 0.65 * var(--fill))));
-  border: var(--bw) solid rgb(from var(--plate-border) r g b / calc(alpha * 0.35));
-  box-shadow: 0 1px 0 rgb(from var(--hl-edge) r g b / calc(alpha * 0.5)) inset, 0 14px 34px rgba(0, 0, 0, 0.38);
+  background: linear-gradient(180deg, rgba(var(--hl-rgb), calc(var(--hl-a) * 0.5)) 0%, transparent 30%),
+    rgba(var(--plate-rgb), calc(var(--plate-a) * (0.35 + 0.65 * var(--fill))));
+  border: var(--bw) solid rgba(var(--plate-border-rgb), calc(var(--plate-border-a) * 0.35));
+  box-shadow: 0 1px 0 rgba(var(--hl-edge-rgb), calc(var(--hl-edge-a) * 0.5)) inset, 0 4px 14px rgba(0, 0, 0, 0.4);
 }
 
 /* ---- Caps ---- */
@@ -264,8 +266,8 @@ html, body {
   inset: 0;
   border-radius: var(--r);
   box-sizing: border-box;
-  background: linear-gradient(180deg, transparent 40%, rgba(0, 0, 0, 0.32)), rgb(from var(--idle) r g b / calc(alpha * var(--fill) + 0.12));
-  border: var(--bw) solid rgb(from var(--idle-border) r g b / calc(alpha * 0.6));
+  background: linear-gradient(180deg, transparent 40%, rgba(0, 0, 0, 0.32)), rgba(var(--idle-rgb), calc(var(--idle-a) * var(--fill) + 0.12));
+  border: var(--bw) solid rgba(var(--idle-border-rgb), calc(var(--idle-border-a) * 0.6));
   box-shadow: var(--shadow);
 }
 .cap-keycap .k-in { bottom: var(--skirt); }
@@ -289,14 +291,14 @@ html, body {
   top: 50%;
   width: 150%;
   aspect-ratio: 1;
-  translate: -50% -50%;
+  margin: -75% 0 0 -75%; /* centred: margins are a share of the width */
   border-radius: 50%;
-  background: radial-gradient(circle, var(--glow) 0%, rgb(from var(--glow) r g b / calc(alpha * 0.5)) 45%, transparent 70%);
+  background: radial-gradient(circle, var(--glow) 0%, rgba(var(--glow-rgb), calc(var(--glow-a) * 0.5)) 45%, transparent 70%);
 }
-.mb .k-fx.ripple { width: 220%; }
+.mb .k-fx.ripple { width: 220%; margin: -110% 0 0 -110%; }
 .k-fx.flash {
   inset: 0;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgb(from var(--glow) r g b / calc(alpha * 0.7)));
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgba(var(--glow-rgb), calc(var(--glow-a) * 0.7)));
 }
 .k-fill {
   position: absolute;
@@ -316,6 +318,8 @@ html, body {
 
 /* ---- Mouse extras ---- */
 .mb.small .k-base, .mb.small .k-on { border-width: max(1px, calc(var(--bw) * 0.8)); }
+/* cut to the shell: a smaller label clears its curve */
+.mb.cut .lbl { font-size: calc(var(--fs) * 0.85); }
 .mb.small .lbl { font-size: calc(var(--fs) * 0.72); }
 
 /* Wheel ribs scroll by one rib per notch (only the fraction of a notch is drawn). */
@@ -348,6 +352,7 @@ html, body {
   align-items: center;
   white-space: nowrap;
   opacity: 0;
+  transform: translateX(0); /* going from none to a transform repaints once */
   transition: transform 0.14s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.12s ease;
   will-change: transform, opacity;
 }
@@ -355,7 +360,7 @@ html, body {
   padding: 0 0.7em;
   box-sizing: border-box;
   border-radius: calc(var(--r) * 0.8);
-  background: rgb(from var(--idle) r g b / calc(alpha + 0.25 * var(--fill)));
+  background: rgba(var(--idle-rgb), calc(var(--idle-a) + 0.25 * var(--fill)));
   border: var(--bw) solid var(--idle-border);
   color: var(--idle-text);
   font-size: var(--fs);
@@ -412,7 +417,7 @@ body.edit {
   border-radius: 0 !important;
   clip-path: polygon(var(--cut) 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, var(--cut) 100%, 0 calc(100% - var(--cut)), 0 var(--cut));
 }
-.board-floating .plate { transform: translateY(calc(var(--u) * -0.06)); box-shadow: 0 calc(var(--u) * 0.45) calc(var(--u) * 0.8) rgba(0, 0, 0, 0.45), 0 2px 6px rgba(0, 0, 0, 0.25); }
+.board-floating .plate { transform: translateY(calc(var(--u) * -0.06)); box-shadow: 0 6px 13px rgba(0, 0, 0, 0.5), 0 2px 6px rgba(0, 0, 0, 0.25); }
 
 /* ---- Labels ---- */
 .lab-corner .k:not(.mb):not(.sc) .lbl:not(.ico) { align-items: flex-start; justify-content: flex-start; padding: 0.32em 0.42em; font-size: calc(var(--fs) * 0.86); }
@@ -433,8 +438,9 @@ body.edit {
   overflow: visible;
   pointer-events: none;
 }
-.mp-shade { transform: translateY(calc(var(--u) * 0.06)); filter: blur(calc(var(--u) * 0.12)); opacity: calc(0.55 * var(--fill)); }
+.mp-shade { transform: translateY(calc(var(--u) * 0.06)); filter: blur(calc(var(--u) * 0.12)); opacity: var(--shade); }
 .mp-shade path { fill: #000; }
+.mp-line, .mv-ring, .k-base .scroll-wheel, .k-base .k-line path { filter: var(--edge-shadow); }
 /* strokes sit on the cut edge, so only their inner half shows: twice the width */
 .mp-line path, .k-line path { fill: none; stroke: var(--idle-border); stroke-width: calc(var(--bw) * 2); }
 /* a part's line covers its border box only (the path is the whole shell) */
@@ -444,7 +450,7 @@ body.edit {
 .cut .k-glow { box-shadow: inset 0 0 calc(var(--u) * 0.3) var(--glow); }
 
 /* Seam glow: a softer fill, the button's edges light up */
-.click-seam .mb .k-on { color: var(--idle-text); background: rgb(from var(--press) r g b / calc(alpha * 0.3)); border-color: var(--glow); box-shadow: inset 0 0 calc(var(--u) * 0.22) var(--glow); }
+.click-seam .mb .k-on { color: var(--idle-text); background: rgba(var(--press-rgb), calc(var(--press-a) * 0.3)); border-color: var(--glow); box-shadow: inset 0 0 calc(var(--u) * 0.22) var(--glow); }
 .click-seam .mb .k-on::before { opacity: 0.35; }
 .click-seam .mb .k-on .k-line path { stroke: var(--glow); stroke-width: calc(var(--bw) * 3); filter: drop-shadow(0 0 calc(var(--u) * 0.06) var(--glow)); }
 .click-seam .mb .k-fill { opacity: 0.35; }

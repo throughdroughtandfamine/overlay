@@ -127,3 +127,13 @@ test('corner keys stay inside the board: round, pill and cut corners, any key st
     }
   }
 });
+
+test('the overlay page sticks to what the Chromium of OBS 30 (103) can draw', () => {
+  const fs = require('fs');
+  const path = require('path');
+  for (const f of ['overlay.css', 'overlay.js', 'anim.js']) {
+    const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'overlay', f), 'utf8').replace(/\/\/.*|\/\*[\s\S]*?\*\//g, '');
+    const bad = src.match(f.endsWith('.css') ? /\(from |color-mix\(|:has\(|@container|^\s*(translate|scale|rotate):/m : /\(from |color-mix\(/);
+    assert.ok(!bad, `${f}: ${bad && bad[0]}`);
+  }
+});

@@ -4,7 +4,7 @@
 //   * per-frame overlay work (engine + DOM writes), p50/p95/p99
 //   * layout / style / paint work during animation (Chromium trace)
 //   * frames and main-thread CPU while idle (should be ~0)
-// Usage: node tools/bench/browser.js [--uncapped]
+// Usage: node tools/bench/browser.js [--uncapped] [--part 0/3] (part: only every third case, to split the run)
 // Needs Playwright with Chromium (npm i -g playwright, or set NODE_PATH).
 const { startFixture } = require('./fixture');
 const { defaultProfile } = require('../../src/main/defaults');
@@ -18,6 +18,8 @@ try {
 }
 
 const uncapped = process.argv.includes('--uncapped');
+const partArg = process.argv.indexOf('--part');
+const [part, parts] = partArg > 0 ? process.argv[partArg + 1].split('/').map(Number) : [0, 1];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const pct = (a, p) => {
   const s = Float64Array.from(a).sort();
@@ -106,22 +108,24 @@ async function runStyle(browser, style, theme, mutate) {
 (async () => {
   const args = uncapped ? ['--disable-gpu-vsync', '--disable-frame-rate-limit'] : [];
   const browser = await chromium.launch({ args });
+  const cases = [];
   const rows = [];
-  for (const style of ['spring', 'arrow', 'trail']) rows.push(await runStyle(browser, style));
+  for (const style of ['spring', 'arrow', 'trail']) cases.push([style]);
   // every press effect, cap and plate (theme), and the combo caption
-  for (const theme of ['smoke-glass', 'steel', 'frost', 'glacier', 'blueprint', 'outline', 'esports', 'neon-glass']) rows.push(await runStyle(browser, 'spring', theme));
-  rows.push(await runStyle(browser, 'spring', 'retro', (p) => { p.layout.caption = true; }));
-  rows.push(await runStyle(browser, 'spring', 'lava', (p) => { p.themeOverrides = { idleKeys: 0.4, board: 'floating' }; p.layout.keys[0].color = '#22e6ff'; }));
-  rows.push(await runStyle(browser, 'spring', 'prism', (p) => { p.animation = { preset: 'bouncy' }; p.layout.mouse.shape = 'pro'; }));
-  rows.push(await runStyle(browser, 'spring', 'carbon', (p) => { p.animation = { preset: 'soft' }; p.layout.mouse.shape = 'contour'; }));
-  rows.push(await runStyle(browser, 'spring', 'retro', (p) => { p.layout.mouse.buttons.side = true; }));
-  for (const shape of ['mouse', 'contour', 'panel']) rows.push(await runStyle(browser, 'spring', 'clear-glass', (p) => { p.layout.mouse.shape = shape; p.layout.mouse.buttons.side = true; }));
-  rows.push(await runStyle(browser, 'spring', 'mono-line', (p) => { p.layout.mouse.click = 'seam'; p.layout.mouse.buttons.side = true; }));
+  for (const theme of ['smoke-glass', 'steel', 'frost', 'glacier', 'blueprint', 'outline', 'esports', 'neon-glass']) cases.push(['spring', theme]);
+  cases.push(['spring', 'retro', (p) => { p.layout.caption = true; }]);
+  cases.push(['spring', 'lava', (p) => { p.themeOverrides = { idleKeys: 0.4, board: 'floating' }; p.layout.keys[0].color = '#22e6ff'; }]);
+  cases.push(['spring', 'prism', (p) => { p.animation = { preset: 'bouncy' }; p.layout.mouse.shape = 'pro'; }]);
+  cases.push(['spring', 'carbon', (p) => { p.animation = { preset: 'soft' }; p.layout.mouse.shape = 'contour'; }]);
+  cases.push(['spring', 'retro', (p) => { p.layout.mouse.buttons.side = true; }]);
+  for (const shape of ['mouse', 'contour', 'panel']) cases.push(['spring', 'clear-glass', (p) => { p.layout.mouse.shape = shape; p.layout.mouse.buttons.side = true; }]);
+  cases.push(['spring', 'mono-line', (p) => { p.layout.mouse.click = 'seam'; p.layout.mouse.buttons.side = true; }]);
   // a user background image, in each place it can show
   const imagesDir = require('fs').mkdtempSync(require('path').join(require('os').tmpdir(), 'gk-img-'));
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP4z8DAwMDAxMDAwMDAAAANHQEDK+mmyAAAAABJRU5ErkJggg==', 'base64');
   const image = require('../../src/main/images').saveImage(imagesDir, png);
-  for (const show of ['board', 'keys', 'pressed']) rows.push(await runStyle(browser, 'spring', 'clear-glass', (p) => { p.imagesDir = imagesDir; p.background = { image, show, mouse: true, blur: 6, dim: 0.2 }; }));
+  for (const show of ['board', 'keys', 'pressed']) cases.push(['spring', 'clear-glass', (p) => { p.imagesDir = imagesDir; p.background = { image, show, mouse: true, blur: 6, dim: 0.2 }; }]);
+  for (let i = part; i < cases.length; i += parts) rows.push(await runStyle(browser, ...cases[i]));
   await browser.close();
   console.log(uncapped ? 'Browser bench (uncapped frame rate)' : 'Browser bench (vsync, headless Chromium)');
   console.table(rows);

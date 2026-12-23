@@ -63,7 +63,7 @@ GlassKeys opens on its **Setup** tab. Pick **OBS** or **NVIDIA** at the top; it 
 
 **See-through keys:** drag **Customise → Theme → See-through** up. At 100% only the outlines and labels remain and the game shows through every key; pressed keys still light up.
 
-**2-PC setups:** turn on **Advanced → Allow other PCs (LAN)** and use the LAN URL shown there on the streaming PC. LAN access is off by default. If the streaming PC can't connect, click **Fix firewall (admin)…**. That's the only thing in GlassKeys that asks for administrator rights, and it only runs when you click it.
+**2-PC setups:** turn on **Advanced → LAN access** and use the LAN URL shown there on the streaming PC. LAN access is off by default. If the streaming PC can't connect, click **Fix firewall (admin)…**. That's the only thing in GlassKeys that asks for administrator rights, and it only runs when you click it.
 
 ## NVIDIA recording (and on-screen overlay)
 

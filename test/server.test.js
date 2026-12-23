@@ -130,3 +130,41 @@ test('background images: only stored names from the images folder, checked by co
     await server.close();
   }
 });
+
+test('a NUL in the path is refused, and an idle connection does not hold up a close', async () => {
+  const hub = createHub({ readMotion: () => ({ dx: 0, dy: 0 }) });
+  const server = createServer({ srcDir: SRC, hub, getConfigMessage: () => ({ t: 'config' }) });
+  await server.start({ port: 0, lan: false });
+  const { port } = server.status();
+  assert.strictEqual((await get(port, '/overlay/%00')).status, 400);
+  const idle = require('net').connect(port, '127.0.0.1'); // connected, never sends a request
+  idle.on('error', () => {});
+  await new Promise((r) => idle.on('connect', r));
+  await wait(50);
+  assert.ok(await Promise.race([server.close().then(() => true), wait(1500).then(() => false)]), 'closed');
+  idle.destroy();
+});
+
+test('unused images go after a month; anything a config file mentions stays', () => {
+  const fs = require('fs');
+  const { pruneImages, saveImage } = require('../src/main/images');
+  const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'gk-prune-'));
+  const images = path.join(dir, 'images');
+  fs.mkdirSync(images);
+  const [used, backup, recent, old] = ['a', 'b', 'c', 'd'].map((c) => c.repeat(16) + '.png');
+  const long = new Date(Date.now() - 40 * 24 * 3600 * 1000);
+  for (const n of [used, backup, recent, old, 'mine.png']) {
+    fs.writeFileSync(path.join(images, n), 'x');
+    if (n !== recent) fs.utimesSync(path.join(images, n), long, long);
+  }
+  fs.writeFileSync(path.join(dir, 'config.json'), `{"image":"${used}"}`);
+  fs.writeFileSync(path.join(dir, 'config.json.bad'), backup);
+  pruneImages(images, dir);
+  assert.deepStrictEqual(fs.readdirSync(images).sort(), [used, backup, recent, 'mine.png'].sort());
+
+  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47]), Buffer.alloc(60)]);
+  const name = saveImage(images, png);
+  fs.truncateSync(path.join(images, name), 10); // cut short by a crash
+  saveImage(images, png);
+  assert.strictEqual(fs.statSync(path.join(images, name)).size, png.length, 'picked again: repaired');
+});

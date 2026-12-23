@@ -23,12 +23,31 @@ function saveImage(dir, buf) {
   const name = crypto.createHash('sha256').update(buf).digest('hex').slice(0, 16) + '.' + ext;
   fs.mkdirSync(dir, { recursive: true });
   const file = path.join(dir, name);
-  if (!fs.existsSync(file)) fs.writeFileSync(file, buf);
+  if (fs.existsSync(file) && fs.statSync(file).size === buf.length) {
+    fs.utimesSync(file, new Date(), new Date()); // picked again: its age restarts (see pruneImages)
+    return name;
+  }
+  fs.writeFileSync(file + '.tmp', buf);
+  fs.renameSync(file + '.tmp', file);
   return name;
+}
+
+// Deletes images no config file mentions, once they are a month old. Looks at the raw
+// text of every config.json* in the folder, so hand-made backups keep theirs.
+const KEEP_MS = 30 * 24 * 3600 * 1000;
+function pruneImages(dir, configDir) {
+  try {
+    if (!fs.existsSync(dir)) return;
+    const used = fs.readdirSync(configDir).filter((f) => f.startsWith('config.json')).map((f) => fs.readFileSync(path.join(configDir, f), 'utf8')).join('\n');
+    for (const f of fs.readdirSync(dir)) {
+      const file = path.join(dir, f);
+      if (NAME.test(f) && !used.includes(f) && Date.now() - fs.statSync(file).mtimeMs > KEEP_MS) fs.unlinkSync(file);
+    }
+  } catch (err) { /* tidying up must never stop a start */ }
 }
 
 function readImage(dir, name) {
   return NAME.test(name) ? fs.readFileSync(path.join(dir, name)) : null;
 }
 
-module.exports = { MAX_BYTES, NAME, sniff, saveImage, readImage };
+module.exports = { MAX_BYTES, NAME, sniff, saveImage, readImage, pruneImages };

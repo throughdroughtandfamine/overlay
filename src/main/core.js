@@ -6,6 +6,7 @@ const { createConfigStore } = require('./config');
 const { loadThemes, resolveTheme } = require('./themes');
 const { createHub } = require('./hub');
 const { createServer } = require('./server');
+const { pruneImages } = require('./images');
 const GKKeys = require('../shared/keys');
 const GKLayout = require('../shared/layout');
 
@@ -13,6 +14,7 @@ const SRC_DIR = path.join(__dirname, '..');
 
 function createCore({ configDir, createInput = require('./input').createInput }) {
   const events = new EventEmitter();
+  events.on('error', () => {}); // status() carries the message; an unheard 'error' would throw
   let themes = {};
   let edit = false;
   let hidden = false; // hotkey "hide overlay": nothing is shown or forwarded
@@ -54,7 +56,12 @@ function createCore({ configDir, createInput = require('./input').createInput })
   }
 
   let serverOpts = null;
-  async function syncServer() {
+  let stopped = false;
+  let serverQueue = Promise.resolve();
+  // One change at a time: overlapping restarts could leave an old port (or LAN access) open.
+  const syncServer = () => (serverQueue = serverQueue.then(applyServer));
+  async function applyServer() {
+    if (stopped) return;
     const s = store.get().server;
     if (serverOpts && serverOpts.port === s.port && serverOpts.lan === s.lan && server.status().listening) return;
     serverOpts = { port: s.port, lan: s.lan };
@@ -109,6 +116,7 @@ function createCore({ configDir, createInput = require('./input').createInput })
     server,
     async start({ withInput = true } = {}) {
       store.load();
+      if (!store.error()) pruneImages(store.imagesDir, configDir); // no settings window yet, so nothing to undo
       themes = loadThemes(store.themesDir);
       store.watch({
         onThemes: () => {
@@ -123,6 +131,8 @@ function createCore({ configDir, createInput = require('./input').createInput })
     async stop() {
       if (input) input.stop();
       store.close();
+      stopped = true;
+      await serverQueue; // a restart under way would open the port again
       await server.close();
     },
     save(next) {
@@ -169,7 +179,7 @@ function createCore({ configDir, createInput = require('./input').createInput })
     theme,
     themes: () => themes,
     status() {
-      return Object.assign({ sources: server.obsSourceCount(), motion: input ? input.motionSource() : 'off', capture: input ? input.captureMode() : 'off', profile: profileName(), configError: store.error(), warnings: store.warnings() }, server.status());
+      return Object.assign({ sources: server.obsSourceCount(), motion: input ? input.motionSource() : 'off', capture: input ? input.captureMode() : 'off', keyLabels: input && input.keyLabels ? input.keyLabels() : {}, profile: profileName(), configError: store.error(), warnings: store.warnings() }, server.status());
     }
   };
 }

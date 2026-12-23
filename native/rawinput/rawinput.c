@@ -37,6 +37,7 @@
   X(napi_status, napi_create_array_with_length, (napi_env, size_t, napi_value*)) \
   X(napi_status, napi_set_element, (napi_env, napi_value, uint32_t, napi_value)) \
   X(napi_status, napi_create_uint32, (napi_env, uint32_t, napi_value*)) \
+  X(napi_status, napi_get_value_int32, (napi_env, napi_value, int32_t*)) \
   X(napi_status, napi_get_value_bool, (napi_env, napi_value, bool*)) \
   X(napi_status, napi_get_value_string_utf8, (napi_env, napi_value, char*, size_t, size_t*))
 
@@ -340,6 +341,43 @@ static napi_value SetMotion(napi_env env, napi_callback_info info) {
   napi_value undef;
   p_napi_get_undefined(env, &undef);
   return undef;
+}
+
+static int32_t ArgInt(napi_env env, napi_callback_info info) {
+  size_t argc = 1;
+  napi_value argv[1];
+  int32_t v = 0;
+  p_napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+  if (argc >= 1) p_napi_get_value_int32(env, argv[0], &v);
+  return v;
+}
+
+// keyState(vk) -> 1 down, 0 up, -1 when the lock screen or a UAC prompt has the
+// input (its own desktop, where nothing reaches us).
+static napi_value KeyState(napi_env env, napi_callback_info info) {
+  int32_t vk = ArgInt(env, info), state = -1;
+  HDESK desk = OpenInputDesktop(0, FALSE, DESKTOP_READOBJECTS);
+  if (desk) {
+    CloseDesktop(desk);
+    state = (GetAsyncKeyState(vk) & 0x8000) ? 1 : 0;
+  }
+  napi_value out;
+  p_napi_create_int32(env, state, &out);
+  return out;
+}
+
+// keyChar(vk) -> the character printed on that key in the user's keyboard layout
+// (code point), 0 = none. Dead keys give their accent.
+static napi_value KeyChar(napi_env env, napi_callback_info info) {
+  HKL layout = GetKeyboardLayout(0);
+  HWND fg = GetForegroundWindow();
+  if (fg) {
+    HKL l = GetKeyboardLayout(GetWindowThreadProcessId(fg, NULL));
+    if (l) layout = l;
+  }
+  napi_value out;
+  p_napi_create_int32(env, (int32_t)(MapVirtualKeyExW((UINT)ArgInt(env, info), 2 /* MAPVK_VK_TO_CHAR */, layout) & 0xFFFF), &out);
+  return out;
 }
 
 // foregroundProcess() -> "game.exe" (lowercase basename) or null.
@@ -738,6 +776,8 @@ __declspec(dllexport) napi_value napi_register_module_v1(napi_env env, napi_valu
   Export(env, exports, "foregroundProcess", ForegroundProcess);
   Export(env, exports, "drain", Drain);
   Export(env, exports, "setMotion", SetMotion);
+  Export(env, exports, "keyState", KeyState);
+  Export(env, exports, "keyChar", KeyChar);
   Export(env, exports, "shellStart", ShellStart);
   Export(env, exports, "shellStop", ShellStop);
   Export(env, exports, "shellMenu", ShellMenu);
