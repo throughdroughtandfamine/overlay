@@ -26,8 +26,11 @@ public static class Inj {
   [DllImport("user32.dll")] static extern uint SendInput(uint n, INPUT[] i, int size);
   static void Send(INPUT x) { SendInput(1, new INPUT[] { x }, Marshal.SizeOf(typeof(INPUT))); Thread.Sleep(12); }
   public static void Mouse(int dx, int dy, uint flags, int data) { INPUT x = new INPUT(); x.type = 0; x.u.mi.dx = dx; x.u.mi.dy = dy; x.u.mi.flags = flags; x.u.mi.data = (uint)data; Send(x); }
-  // Clicks as fast as Windows takes them: all in one call, no pauses.
-  public static void Burst(int n) { INPUT[] a = new INPUT[n * 2]; for (int i = 0; i < a.Length; i++) { a[i].type = 0; a[i].u.mi.flags = i % 2 == 0 ? 2u : 4u; } SendInput((uint)a.Length, a, Marshal.SizeOf(typeof(INPUT))); }
+  static INPUT[] Clicks(int n) { INPUT[] a = new INPUT[n * 2]; for (int i = 0; i < a.Length; i++) { a[i].type = 0; a[i].u.mi.flags = i % 2 == 0 ? 2u : 4u; } return a; }
+  // All in one call, no pauses. Prints how many events Windows accepted.
+  public static void Burst(int n) { INPUT[] a = Clicks(n); Console.WriteLine("  accepted " + SendInput((uint)a.Length, a, Marshal.SizeOf(typeof(INPUT))) + " of " + a.Length); }
+  // An auto clicker: n clicks at a steady rate.
+  public static void Steady(int n, int perSecond) { INPUT[] a = Clicks(1); int size = Marshal.SizeOf(typeof(INPUT)); uint ok = 0; var w = System.Diagnostics.Stopwatch.StartNew(); for (int i = 0; i < n; i++) { while (w.Elapsed.TotalMilliseconds * perSecond < i * 1000.0) Thread.SpinWait(50); ok += SendInput(2, a, size); } Console.WriteLine("  accepted " + ok + " of " + n * 2 + " in " + w.ElapsedMilliseconds + " ms"); }
   public static void Key(ushort vk, ushort scan, bool up) { INPUT x = new INPUT(); x.type = 1; x.u.ki.vk = vk; x.u.ki.scan = scan; x.u.ki.flags = up ? 2u : 0u; Send(x); }
 }`;
 
@@ -46,7 +49,6 @@ function inject(lines) {
   execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], { stdio: 'inherit' });
 }
 
-const BURST = 500;
 const move = (n) => Array.from({ length: n }, () => '[Inj]::Mouse(15, -6, 1, 0)');
 const click = (down, up) => [`[Inj]::Mouse(0, 0, ${down}, 0)`, `[Inj]::Mouse(0, 0, ${up}, 0)`];
 const key = (vk, scan) => [`[Inj]::Key(${vk}, ${scan}, $false)`, `[Inj]::Key(${vk}, ${scan}, $true)`];
@@ -111,13 +113,17 @@ const key = (vk, scan) => [`[Inj]::Key(${vk}, ${scan}, $false)`, `[Inj]::Key(${v
   const missing = want.filter((e) => !events.includes(e));
   console.log(`events received: ${events.join(' ') || '(none)'}`);
   console.log(`movement received: ${motion.toFixed(1)} px in ${msgs.filter((m) => m.m).length} messages`);
-  const seen = msgs.length;
-  inject([`[Inj]::Burst(${BURST})`]);
-  await sleep(1500);
-  const burst = msgs.slice(seen).flatMap((m) => m.e || []);
-  const clicks = [burst.filter((e) => e === '+m1').length, burst.filter((e) => e === '-m1').length];
-  console.log(`burst of ${BURST} clicks in one go: ${clicks[0]} presses, ${clicks[1]} releases received`);
-  if (clicks[0] !== BURST || clicks[1] !== BURST) missing.push('clicks of the burst');
+  const native = core && process.platform === 'win32' ? require(`../../native/rawinput/prebuilt/win32-${process.arch}/rawinput.node`) : null;
+  for (const [name, n, call] of [['100 clicks a second', 200, '[Inj]::Steady(200, 100)'], ['1000 clicks a second', 2000, '[Inj]::Steady(2000, 1000)'], ['all at once', 500, '[Inj]::Burst(500)']]) {
+    const seen = msgs.length;
+    const was = native ? native.stats() : null;
+    inject([call]);
+    await sleep(1500);
+    const got = msgs.slice(seen).flatMap((m) => m.e || []);
+    const clicks = [got.filter((e) => e === '+m1').length, got.filter((e) => e === '-m1').length];
+    console.log(`clicks, ${name}: ${clicks[0]} presses and ${clicks[1]} releases of ${n}` + (native ? ` (Windows reported ${native.stats().map((v, i) => v - was[i]).join(', not read ').replace(/not read (\d+)$/, 'dropped $1')})` : ''));
+    if (clicks[0] !== n || clicks[1] !== n) missing.push(`clicks (${name})`);
+  }
   ws.close();
   if (core) await core.stop();
   if (app) {

@@ -82,9 +82,12 @@ static int g_skipPause = 0;
 #define WAKE_MOTION ((void*)1)
 #define WAKE_KEYS ((void*)2)
 
+static volatile LONG g_nFull;
+
 static void Push(uint32_t v) {
   EnterCriticalSection(&g_qLock);
   if (g_qLen < QCAP) g_q[g_qLen++] = v;
+  else InterlockedIncrement(&g_nFull);
   LeaveCriticalSection(&g_qLock);
   if (g_tsfn && InterlockedExchange(&g_keysArmed, 0) == 1) {
     p_napi_call_threadsafe_function(g_tsfn, WAKE_KEYS, napi_tsfn_nonblocking);
@@ -118,26 +121,45 @@ static void OnMouseButtons(USHORT f, USHORT data) {
 
 static const wchar_t CLASS_NAME[] = L"GlassKeysRawInput";
 
+// Counts for the input check (stats()): left-button presses Windows reported, packets
+// that could not be read, events dropped because the queue was full.
+static volatile LONG g_nDown = 0, g_nUnread = 0;
+
+static void OnRaw(const RAWINPUT* raw) {
+  if (raw->header.dwType == RIM_TYPEMOUSE) {
+    if (raw->data.mouse.usButtonFlags & RI_MOUSE_BUTTON_1_DOWN) InterlockedIncrement(&g_nDown);
+    if (g_wantKeys && raw->data.mouse.usButtonFlags) OnMouseButtons(raw->data.mouse.usButtonFlags, raw->data.mouse.usButtonData);
+    LONG x = raw->data.mouse.lLastX, y = raw->data.mouse.lLastY;
+    if (!(raw->data.mouse.usFlags & MOUSE_MOVE_ABSOLUTE) && (x || y) && g_motionOn) {
+      InterlockedExchangeAdd(&g_dx, x);
+      InterlockedExchangeAdd(&g_dy, y);
+      // Wake JS once per read cycle; it re-arms by calling getDelta().
+      if (g_tsfn && InterlockedExchange(&g_armed, 0) == 1) {
+        p_napi_call_threadsafe_function(g_tsfn, WAKE_MOTION, napi_tsfn_nonblocking);
+      }
+    }
+  } else if (raw->header.dwType == RIM_TYPEKEYBOARD && g_wantKeys) {
+    OnKeyboard(&raw->data.keyboard);
+  }
+}
+
 static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
   switch (msg) {
     case WM_INPUT: {
-      BYTE buffer[sizeof(RAWINPUT) + 64];
-      UINT size = sizeof(buffer);
-      if (GetRawInputData((HRAWINPUT)lParam, RID_INPUT, buffer, &size, sizeof(RAWINPUTHEADER)) != (UINT)-1) {
-        RAWINPUT* raw = (RAWINPUT*)buffer;
-        if (raw->header.dwType == RIM_TYPEMOUSE) {
-          if (g_wantKeys && raw->data.mouse.usButtonFlags) OnMouseButtons(raw->data.mouse.usButtonFlags, raw->data.mouse.usButtonData);
-          LONG x = raw->data.mouse.lLastX, y = raw->data.mouse.lLastY;
-          if (!(raw->data.mouse.usFlags & MOUSE_MOVE_ABSOLUTE) && (x || y) && g_motionOn) {
-            InterlockedExchangeAdd(&g_dx, x);
-            InterlockedExchangeAdd(&g_dy, y);
-            // Wake JS once per read cycle; it re-arms by calling getDelta().
-            if (g_tsfn && InterlockedExchange(&g_armed, 0) == 1) {
-              p_napi_call_threadsafe_function(g_tsfn, WAKE_MOTION, napi_tsfn_nonblocking);
-            }
-          }
-        } else if (raw->header.dwType == RIM_TYPEKEYBOARD && g_wantKeys) {
-          OnKeyboard(&raw->data.keyboard);
+      union { RAWINPUT raw; BYTE bytes[sizeof(RAWINPUT) + 64]; } one;
+      UINT size = sizeof(one);
+      if (GetRawInputData((HRAWINPUT)lParam, RID_INPUT, &one, &size, sizeof(RAWINPUTHEADER)) != (UINT)-1) OnRaw(&one.raw);
+      else InterlockedIncrement(&g_nUnread);
+      // A burst: take everything else that is waiting in one go.
+      static union { RAWINPUT raw; BYTE bytes[64 * sizeof(RAWINPUT)]; } many;
+      for (;;) {
+        size = sizeof(many);
+        UINT n = GetRawInputBuffer(&many.raw, &size, sizeof(RAWINPUTHEADER));
+        if (n == 0 || n == (UINT)-1) break;
+        const RAWINPUT* r = &many.raw;
+        for (UINT i = 0; i < n; i++) {
+          OnRaw(r);
+          r = (const RAWINPUT*)(((ULONG_PTR)r + r->header.dwSize + 7) & ~(ULONG_PTR)7);
         }
       }
       return DefWindowProcW(hwnd, msg, wParam, lParam);
@@ -189,6 +211,7 @@ static DWORD WINAPI ThreadProc(LPVOID param) {
   InterlockedExchange(&g_ok, 1);
   SetEvent(g_ready);
 
+  SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST);  // asleep until input arrives
   MSG msg;
   while (GetMessageW(&msg, NULL, 0, 0) > 0) {
     TranslateMessage(&msg);
@@ -303,6 +326,19 @@ static napi_value GetDelta(napi_env env, napi_callback_info info) {
   p_napi_set_named_property(env, obj, "dx", vx);
   p_napi_set_named_property(env, obj, "dy", vy);
   return obj;
+}
+
+// stats() -> [left presses seen, packets not read, events dropped], for the input check.
+static napi_value Stats(napi_env env, napi_callback_info info) {
+  (void)info;
+  LONG n[3] = { g_nDown, g_nUnread, g_nFull };
+  napi_value arr, v;
+  p_napi_create_array_with_length(env, 3, &arr);
+  for (uint32_t i = 0; i < 3; i++) {
+    p_napi_create_uint32(env, (uint32_t)n[i], &v);
+    p_napi_set_element(env, arr, i, v);
+  }
+  return arr;
 }
 
 // drain() -> [packed events]: everything queued since the last drain.
@@ -776,6 +812,7 @@ __declspec(dllexport) napi_value napi_register_module_v1(napi_env env, napi_valu
   Export(env, exports, "getDelta", GetDelta);
   Export(env, exports, "foregroundProcess", ForegroundProcess);
   Export(env, exports, "drain", Drain);
+  Export(env, exports, "stats", Stats);
   Export(env, exports, "setMotion", SetMotion);
   Export(env, exports, "keyState", KeyState);
   Export(env, exports, "keyChar", KeyChar);
