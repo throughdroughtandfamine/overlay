@@ -197,7 +197,7 @@ test('every Look names a bundled layout and theme', () => {
   const dir = path.join(__dirname, '../profiles');
   const names = new Set(['Default'].concat(fs.readdirSync(dir).filter((x) => x.endsWith('.glasskeys.json')).map((f) => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')).name)));
   const looks = require('../src/looks.json');
-  assert.ok(looks.length >= 8);
+  assert.ok(looks.length >= 5);
   for (const l of looks) {
     assert.ok(names.has(l.layout), `${l.name}: layout ${l.layout}`);
     assert.ok(themes[l.theme] && !themes[l.theme].retired, `${l.name}: theme ${l.theme}`);

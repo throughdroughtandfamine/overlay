@@ -459,8 +459,8 @@ body.first .side, body.first .profile, body.first .pill { visibility: hidden; }
 .welcome .whead .dots i.on { background: var(--white); }
 .welcome { min-height: 100%; }
 .welcome [data-k^=looks] { grid-template-columns: repeat(3, 1fr); }
-.welcome [data-k^=looks] .mini.tm { height: 124px; }
-.welcome [data-k^=looks] .tprev { zoom: 1.5; }
+.welcome [data-k^=looks] .mini.tm { height: 200px; }
+.welcome [data-k^=looks] .tprev { zoom: 2; }
 .welcome .wfoot { margin-top: auto; }
 .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-block: auto; isolation: isolate; }
 .tile.choice .mini.tm { height: 280px; }
