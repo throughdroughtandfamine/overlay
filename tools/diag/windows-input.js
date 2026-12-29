@@ -26,6 +26,8 @@ public static class Inj {
   [DllImport("user32.dll")] static extern uint SendInput(uint n, INPUT[] i, int size);
   static void Send(INPUT x) { SendInput(1, new INPUT[] { x }, Marshal.SizeOf(typeof(INPUT))); Thread.Sleep(12); }
   public static void Mouse(int dx, int dy, uint flags, int data) { INPUT x = new INPUT(); x.type = 0; x.u.mi.dx = dx; x.u.mi.dy = dy; x.u.mi.flags = flags; x.u.mi.data = (uint)data; Send(x); }
+  // Clicks as fast as Windows takes them: all in one call, no pauses.
+  public static void Burst(int n) { INPUT[] a = new INPUT[n * 2]; for (int i = 0; i < a.Length; i++) { a[i].type = 0; a[i].u.mi.flags = i % 2 == 0 ? 2u : 4u; } SendInput((uint)a.Length, a, Marshal.SizeOf(typeof(INPUT))); }
   public static void Key(ushort vk, ushort scan, bool up) { INPUT x = new INPUT(); x.type = 1; x.u.ki.vk = vk; x.u.ki.scan = scan; x.u.ki.flags = up ? 2u : 0u; Send(x); }
 }`;
 
@@ -44,6 +46,7 @@ function inject(lines) {
   execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], { stdio: 'inherit' });
 }
 
+const BURST = 500;
 const move = (n) => Array.from({ length: n }, () => '[Inj]::Mouse(15, -6, 1, 0)');
 const click = (down, up) => [`[Inj]::Mouse(0, 0, ${down}, 0)`, `[Inj]::Mouse(0, 0, ${up}, 0)`];
 const key = (vk, scan) => [`[Inj]::Key(${vk}, ${scan}, $false)`, `[Inj]::Key(${vk}, ${scan}, $true)`];
@@ -108,6 +111,13 @@ const key = (vk, scan) => [`[Inj]::Key(${vk}, ${scan}, $false)`, `[Inj]::Key(${v
   const missing = want.filter((e) => !events.includes(e));
   console.log(`events received: ${events.join(' ') || '(none)'}`);
   console.log(`movement received: ${motion.toFixed(1)} px in ${msgs.filter((m) => m.m).length} messages`);
+  const seen = msgs.length;
+  inject([`[Inj]::Burst(${BURST})`]);
+  await sleep(1500);
+  const burst = msgs.slice(seen).flatMap((m) => m.e || []);
+  const clicks = [burst.filter((e) => e === '+m1').length, burst.filter((e) => e === '-m1').length];
+  console.log(`burst of ${BURST} clicks in one go: ${clicks[0]} presses, ${clicks[1]} releases received`);
+  if (clicks[0] !== BURST || clicks[1] !== BURST) missing.push('clicks of the burst');
   ws.close();
   if (core) await core.stop();
   if (app) {

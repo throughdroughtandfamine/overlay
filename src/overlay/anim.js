@@ -11,6 +11,11 @@
   const REF_SPEED = 1500; // px/s that maps to n = 1 at sensitivity 1
   const WHEEL_K = 900; // wheel spin spring (critically damped): one notch settles in ~150 ms
 
+  // A press on a key that is still lit blinks it, so fast clicks never merge into one light.
+  // Clicks closer together than BLINK_MS share a blink: a 60 fps picture can't show more.
+  const BLINK_TO = 0.4;
+  const BLINK_MS = 32;
+
   // Mouse lean and board tilt are opt-in: they redraw the mouse, or the whole board, while it moves.
   // Tilt: a press nudges the board toward the key; the spring brings it back flat.
   const LEAN_K = 240;
@@ -132,7 +137,7 @@
     }
 
     function pressCurve(i, t) {
-      const u = A.attackMs > 0 ? clamp01((t - t0[i]) / A.attackMs) : 1;
+      const u = A.attackMs > 0 ? clamp01((t - t0[i]) / A.attackMs) : t > t0[i] ? 1 : 0;
       return p0[i] + (1 - p0[i]) * EASE.easeOutCubic(u);
     }
 
@@ -151,13 +156,20 @@
       return glowFrom[i] * (1 - u) * (1 - u);
     }
 
-    function applyDown(i, t) {
+    // t: when it arrived; shown: the frame being drawn (a blink starts there, so its dip is seen)
+    function applyDown(i, t, shown) {
       if (down[i]) return;
-      p0[i] = pressValue(i, t);
-      t0[i] = t;
+      // still in the blink (or press) just started: let it finish
+      if (!(shown - t0[i] < BLINK_MS && t <= rel[i])) {
+        const lit = pressValue(i, t);
+        const blink = lit > BLINK_TO;
+        p0[i] = blink ? BLINK_TO : lit;
+        t0[i] = blink ? shown : t;
+        if (blink && A.stiffness > 0) depV[i] = Math.min(depV[i], -0.4 * Math.sqrt(A.stiffness));
+      }
       rel[i] = Infinity;
       down[i] = 1;
-      fxAt[i] = t;
+      if (!(t - fxAt[i] < fxMs[i] * 0.3)) fxAt[i] = t; // let a ripple get going before the next one
       if (leans[i] && A.tilt > 0) {
         // a push has less effect the further the board already leans that way, so fast typing never adds up
         for (let j = 0; j < 3; j++) {
@@ -282,9 +294,9 @@
       const tIn = t - dt;
       for (let j = 0; j < qType.length; j++) {
         const i = qKey[j];
-        if (qType[j] === 1) applyDown(i, tIn);
+        if (qType[j] === 1) applyDown(i, tIn, t);
         else if (qType[j] === 0) applyUp(i, tIn);
-        else { applyDown(i, tIn); applyUp(i, tIn); }
+        else { applyDown(i, tIn, t); applyUp(i, tIn); }
       }
       qType.length = 0;
       qKey.length = 0;
@@ -322,7 +334,7 @@
         if (g > 0) active = true;
         else if (t < rel[i]) {
           // held: animating only during the attack, or while a release is pending (min hold)
-          if ((A.attackMs > 0 && t - t0[i] < A.attackMs) || rel[i] !== Infinity) active = true;
+          if (t <= t0[i] || (A.attackMs > 0 && t - t0[i] < A.attackMs) || rel[i] !== Infinity) active = true;
         } else if (rel[i] !== -Infinity && t - rel[i] < A.releaseMs) {
           active = true;
         }

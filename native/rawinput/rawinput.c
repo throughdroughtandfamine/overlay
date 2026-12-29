@@ -72,7 +72,7 @@ static napi_threadsafe_function g_tsfn = NULL;
 // Event queue (raw input thread -> JS). Packed uint32:
 //   bits 0-7 scan code, bit 8 E0 prefix, bits 9-16 virtual key, bit 17 down,
 //   bits 24-27 kind (1 key, 2 mouse button 1-5 in bits 0-7, 3 wheel: 1 up 2 down)
-#define QCAP 512
+#define QCAP 4096  // over a second of a 1000-clicks-a-second clicker while JS is busy
 static uint32_t g_q[QCAP];
 static unsigned g_qLen = 0;
 static CRITICAL_SECTION g_qLock;

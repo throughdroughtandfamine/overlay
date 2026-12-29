@@ -54,6 +54,7 @@ function createHub({ readMotion, now = () => performance.now(), timers = { setTi
   }
 
   function flush(c) {
+    if (c.timer) timers.clearTimeout(c.timer);
     c.timer = null;
     if (c.closed) return;
     if (c.wantMotion) {
@@ -75,8 +76,9 @@ function createHub({ readMotion, now = () => performance.now(), timers = { setTi
     const ev = op + name;
     for (const c of clients) {
       if (!allowed(c, name)) continue;
-      if (c.ev.length < MAX_BATCH) c.ev.push(ev);
-      schedule(c, true);
+      c.ev.push(ev);
+      if (c.ev.length >= MAX_BATCH) flush(c); // never drop a click: send early instead
+      else schedule(c, true);
     }
   }
 

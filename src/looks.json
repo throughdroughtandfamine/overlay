@@ -1,11 +1,11 @@
 [
+  { "name": "Clear Glass", "layout": "Default", "theme": "clear-glass", "mouse": "right" },
+  { "name": "Candy", "layout": "Default", "theme": "candy", "mouse": "right" },
+  { "name": "Onyx", "layout": "Default", "theme": "onyx", "mouse": "right" },
   { "name": "Clean FPS", "layout": "FPS Compact", "theme": "onyx", "mouse": "right" },
   { "name": "Tactical", "layout": "WASD + Space", "theme": "smoke-glass", "mouse": "right" },
   { "name": "Arena", "layout": "FPS Compact", "theme": "aurora", "mouse": "right" },
-  { "name": "MMO Desk", "layout": "MMO Bar", "theme": "clear-glass", "mouse": "right" },
-  { "name": "Sunset MOBA", "layout": "MOBA Ring", "theme": "sunset", "mouse": "right" },
-  { "name": "Night Rhythm", "layout": "Rhythm 4K", "theme": "velvet", "mouse": "none" },
-  { "name": "Line Art", "layout": "Arrows + ZXC", "theme": "mono-line", "mouse": "none" },
   { "name": "Soft Glass", "layout": "Default", "theme": "frost", "mouse": "right" },
-  { "name": "Cosy", "layout": "WASD Minimal", "theme": "candy", "mouse": "below" }
+  { "name": "Cosy", "layout": "WASD Minimal", "theme": "blush", "mouse": "below" },
+  { "name": "Night Rhythm", "layout": "Rhythm 4K", "theme": "velvet", "mouse": "none" }
 ]

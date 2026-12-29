@@ -204,3 +204,16 @@ test('each client gets only the keys and movement of its own view', () => {
   hub.setFilter(['w'], true);
   assert.ok(reads > before);
 });
+
+test('an auto clicker loses nothing, even when nothing is sent for a while', () => {
+  const { clock, hub } = setup();
+  const got = [];
+  hub.addClient((m) => got.push(...(m.e || [])), 60);
+  for (let i = 0; i < 5000; i++) {
+    hub.key('m1', true);
+    hub.key('m1', false);
+  }
+  clock.advance(100);
+  assert.strictEqual(got.length, 10000);
+  assert.ok(got.every((e, i) => e === (i % 2 ? '-m1' : '+m1')), 'in order');
+});

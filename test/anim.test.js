@@ -231,3 +231,34 @@ test('fast typing never tips the board over', () => {
   }
   assert.ok(max < 3, String(max));
 });
+
+test('fast clicks blink one by one instead of merging, in every preset', () => {
+  const blinks = (preset, cps, hz) => {
+    const e = engine({ preset });
+    let t = 1000;
+    let sent = 0;
+    let dips = 0;
+    let up = true;
+    for (let f = 0; f < hz; f++, t += 1000 / hz) {
+      while (sent < cps && sent * (1000 / cps) <= (f * 1000) / hz) { e.keyDown(0); e.keyUp(0); sent++; }
+      e.frame(t);
+      const p = e.out.press[0];
+      if (up && p < 0.6) { dips++; up = false; } else if (p > 0.75) up = true;
+    }
+    return dips;
+  };
+  for (const preset of ['smooth', 'snappy', 'bouncy', 'instant']) {
+    for (const cps of [8, 12, 20]) assert.ok(blinks(preset, cps, 60) >= cps - 1, `${preset} ${cps}/s: ${blinks(preset, cps, 60)}`);
+    // faster than a 60 fps picture can show: it keeps blinking, never a solid light
+    for (const cps of [50, 200, 1000]) assert.ok(blinks(preset, cps, 60) >= 15, `${preset} ${cps}/s: ${blinks(preset, cps, 60)}`);
+  }
+});
+
+test('one ordinary press and release never blinks', () => {
+  const e = engine();
+  const seen = [];
+  e.keyDown(0);
+  runUntilIdle(e, 60, 1000, (t, i) => { if (i === 12) e.keyUp(0); if (i) seen.push(e.out.press[0]); });
+  const top = seen.indexOf(Math.max(...seen));
+  assert.ok(seen.slice(0, top).every((v, i) => !i || v >= seen[i - 1]));
+});
