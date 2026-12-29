@@ -288,6 +288,8 @@
   // Hover-only tips, a few words each.
   const TIPS = {
     'See-through': 'How much of the game shows through the keys',
+    Lean: 'Board gives toward a pressed key; mouse leans into movement',
+    'Frame rate': 'Lower is lighter on fast monitors',
     Focus: 'Fade keys that aren\'t pressed',
     Gap: 'Space between keys',
     Roundness: 'Corner radius',
@@ -1392,6 +1394,9 @@
       card('Motion',
         h('div', { class: 'row dotrow', 'data-k': 'animation preset smooth snappy bouncy soft instant motion' }, h('label', { text: 'Feel' }),
           seg([['smooth', 'Smooth'], ['snappy', 'Snappy'], ['bouncy', 'Bouncy'], ['soft', 'Soft'], ['instant', 'Instant']], a.preset, (pr) => edit(() => toPreset(pr), { now: true, rerender: true })))),
+      card('Depth',
+        slider('Lean', () => Math.round(v('lean') * 100), (x) => (a.lean = x / 100), 0, 200, 5),
+        adv ? select('Frame rate', [['60', 'Up to 60'], ['120', 'Up to 120'], ['0', 'Every refresh']], () => String(a.maxFps ?? 120), (x) => (a.maxFps = +x)) : null),
       card('Idle fade',
         slider('Fade after (s)', () => a.idleFadeSec || 0, set('idleFadeSec'), 0, 60, 1),
         adv ? slider('Faded opacity', () => a.idleOpacity ?? 0.25, set('idleOpacity'), 0, 1, 0.05) : null),

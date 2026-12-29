@@ -1085,6 +1085,19 @@
           ],
           "default": "smooth"
         },
+        "lean": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2,
+          "description": "How far the board gives toward a pressed key and the mouse leans into its movement. 0 = still."
+        },
+        "maxFps": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 500,
+          "default": 120,
+          "description": "Most frames drawn per second while something moves; 0 = every screen refresh."
+        },
         "attackMs": {
           "type": "number",
           "minimum": 0,

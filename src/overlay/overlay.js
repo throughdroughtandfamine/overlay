@@ -15,6 +15,9 @@
   const held = new Set(); // physical names held right now (a repeated press is harmless)
   let lastP, lastS, lastG, lastF, lastX;
   let mv = null; // movement indicator elements
+  let mouse = null; // the mouse as one piece, so it can lean into the movement
+  let origin = ''; // the stage's resting transform
+  let lastLean = '', lastMouse = '';
   let ribs = null; // wheel ribs (spin), with their spacing
   let lastWheel = -1;
   let sinkPx = 0; // sink/keycap press travel; 0 = depress by scale
@@ -27,6 +30,7 @@
 
   let raf = 0;
   let measureFrames = 0;
+  let frameMs = 0; // shortest time between drawn frames (0 = every refresh)
   const intervals = new Float64Array(48);
   let intervalCount = 0;
   let prevTs = 0;
@@ -53,7 +57,7 @@
     e.style.setProperty(name + '-rgb', `${r}, ${g}, ${b}`);
     e.style.setProperty(name + '-a', String(a));
   }
-  const FADED = ['--idle', '--hl', '--hl-edge', '--panel', '--plate', '--plate-border', '--glow', '--press'];
+  const FADED = ['--idle', '--hl', '--hl-edge', '--panel', '--plate', '--plate-border', '--glow', '--press', '--idle-border'];
 
   // Glass lets the game show through, so its labels get a halo of the opposite shade.
   function labelShadow(theme, seeThrough) {
@@ -157,7 +161,7 @@
   function activity() {
     clearTimeout(fadeTimer);
     stage.classList.remove('idle');
-    if (fadeAfter > 0 && !held.size) fadeTimer = setTimeout(() => stage.classList.add('idle'), fadeAfter); // never while a key is held
+    if (fadeAfter > 0 && !held.size && !(lastMsg && lastMsg.hidden)) fadeTimer = setTimeout(() => stage.classList.add('idle'), fadeAfter); // never while a key is held
   }
   // A key's own pressed colour (validated #rrggbb), set once at build time.
   function pressColor(k, hex) {
@@ -170,7 +174,15 @@
     setColor(k, '--glow', `rgba(${r}, ${g}, ${b}, 0.8)`);
   }
 
+  // The overlay arrives (first draw, another profile, shown again) with a short rise.
+  function arrive() {
+    const t = { duration: 420, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' };
+    stage.animate([{ opacity: 0 }, {}], t);
+    stage.animate([{ transform: 'translateY(8px) scale(0.985)' }, {}], Object.assign({ composite: 'add' }, t));
+  }
+
   function build(msg) {
+    const fresh = !msg.hidden && (!lastMsg || lastMsg.hidden || lastMsg.name !== msg.name);
     lastMsg = msg;
     const profile = msg.profile;
     const theme = sized(msg.theme, profile.layout);
@@ -178,13 +190,17 @@
     const vars = cssVars(theme);
     for (const k of Object.keys(vars)) stage.style.setProperty(k, vars[k]);
     for (const k of FADED) setColor(stage, k, vars[k]);
-    stage.style.transform = `translate(${theme.pad}px, ${theme.pad}px)`;
-    stage.style.opacity = String(theme.opacity);
+    // The perspective is always there: without it the browser re-walks every layer (a paint) each
+    // time the board or the mouse moves. Flat, it changes no pixel.
+    origin = `translate(${theme.pad}px, ${theme.pad}px) perspective(${Math.round(Math.max(layout.width, layout.height) * 2.2)}px)`;
+    stage.style.transform = origin;
+    stage.style.transformOrigin = `${layout.width / 2}px ${layout.height / 2}px`;
+    stage.style.opacity = msg.hidden ? '0' : String(theme.opacity);
+    if (fresh) arrive();
     const anim = profile.animation || {};
     fadeAfter = (anim.idleFadeSec || 0) * 1000;
     stage.style.setProperty('--idle-opacity', String(theme.opacity * (anim.idleOpacity ?? 0.25)));
     activity();
-    stage.style.visibility = msg.hidden ? 'hidden' : '';
     stage.style.width = layout.width + 'px';
     stage.style.height = layout.height + 'px';
     stage.classList.toggle('blur', Boolean(theme.blur));
@@ -201,6 +217,7 @@
     defs = [];
     codeMap = new Map();
     mv = null;
+    mouse = null;
     ribs = null;
     lastWheel = -1;
     caption = null;
@@ -241,7 +258,11 @@
     // mouse panel background first, so its buttons sit on top
     let panelEl = null;
     if (layout.panel) {
-      panelEl = el('div', 'mp mp-' + layout.panel.style, stage);
+      const g = el('div', 'mg', stage);
+      const p = layout.panel;
+      g.style.transformOrigin = `${p.x + p.w / 2}px ${p.y + p.h * 0.75}px`; // turns around the palm
+      mouse = { el: g, px: theme.keySize * 0.05, deg: p.body ? 2.4 : 0 }; // the flat panel only slides
+      panelEl = el('div', 'mp mp-' + layout.panel.style, g);
       place(panelEl, layout.panel);
       const body = layout.panel.body;
       if (body) {
@@ -263,6 +284,7 @@
     };
 
     layout.items.forEach((it, i) => {
+      const parent = it.kind === 'key' || !mouse ? stage : mouse.el;
       const groups = it.codes.map((c) => GKKeys.expand(c));
       defs.push({ groups, combo: it.combo && groups.length > 1, isDown: false, kind: it.kind, label: it.label, codes: it.codes });
       for (const n of new Set(groups.flat())) {
@@ -271,7 +293,7 @@
       }
 
       if (it.kind === 'chev-up' || it.kind === 'chev-down') {
-        const c = el('div', 'chev ' + it.kind, stage);
+        const c = el('div', 'chev ' + it.kind, parent);
         place(c, it);
         c.style.setProperty('--cw', it.w + 'px');
         c.style.setProperty('--ch', it.h + 'px');
@@ -281,7 +303,7 @@
         return;
       }
 
-      const k = el('div', 'k' + (it.kind === 'mbtn' ? ' mb' : '') + (it.small ? ' small' : '') + (it.kind === 'scroll' ? ' sc' : '') + (it.kind === 'deco' ? ' deco' : '') + (it.clip ? ' cut' : ''), stage);
+      const k = el('div', 'k' + (it.kind === 'mbtn' ? ' mb' : '') + (it.small ? ' small' : '') + (it.kind === 'scroll' ? ' sc' : '') + (it.kind === 'deco' ? ' deco' : '') + (it.clip ? ' cut' : ''), parent);
       place(k, it);
       if (it.radius) k.style.setProperty('--r', it.radius);
       if (it.color) pressColor(k, it.color);
@@ -329,7 +351,7 @@
 
     if (layout.panel && layout.panel.move) {
       // its own layer after the items, so shell pieces never cover it
-      const host = el('div', 'mp', stage);
+      const host = el('div', 'mp', mouse.el);
       place(host, layout.panel);
       buildMovement(host, layout.panel, profile.layout.mouse.movement || {}, theme);
     }
@@ -337,7 +359,11 @@
     const n = els.length;
     engine.setKeyCount(n);
     els.forEach((e, i) => engine.setFx(i, e.fxKind ? FX_MS[e.fxKind] : 0));
+    layout.items.forEach((it, i) => {
+      if (it.kind === 'key') engine.setPos(i, ((it.x + it.w / 2) / layout.width) * 2 - 1, ((it.y + it.h / 2) / layout.height) * 2 - 1);
+    });
     engine.setAnimation(profile.animation);
+    frameMs = anim.maxFps ? 1000 / anim.maxFps : 0;
     const movement = profile.layout.mouse && profile.layout.mouse.show !== false ? profile.layout.mouse.movement : null;
     engine.setMouse(movement && movement.show !== false && layout.panel && layout.panel.move ? Object.assign({ enabled: true }, movement) : null);
     lastP = new Float32Array(n).fill(-1);
@@ -345,7 +371,7 @@
     lastG = new Float32Array(n).fill(-1);
     lastF = new Float32Array(n).fill(-1);
     lastX = new Float32Array(n).fill(-1);
-    lastDot = lastArrow = '';
+    lastDot = lastArrow = lastLean = lastMouse = '';
     applyHeld();
     fitLabels();
     if (document.fonts) document.fonts.ready.then(fitLabels);
@@ -579,7 +605,22 @@
       ribs.el.style.transform = frac === 0 ? 'none' : 'translate3d(0,' + (-frac * ribs.sp).toFixed(2) + 'px,0)';
       lastWheel = out.wheel;
     }
+    const L = out.lean;
+    const lean = L[2] === 0 && L[0] === 0 && L[1] === 0 ? '' : ' rotateX(' + (-L[1] * 1.6).toFixed(3) + 'deg) rotateY(' + (L[0] * 1.6).toFixed(3) + 'deg) scale(' + (1 - L[2] * 0.005).toFixed(5) + ')';
+    if (lean !== lastLean) {
+      stage.style.transform = origin + lean;
+      lastLean = lean;
+    }
     if (!mv) return;
+    const k = engine.lean();
+    if (mouse && k > 0) {
+      const x = out.dotX * k;
+      const t = x === 0 && out.dotY === 0 ? 'none' : 'translate3d(' + (x * mouse.px).toFixed(2) + 'px,' + (out.dotY * k * mouse.px).toFixed(2) + 'px,0) rotate(' + (x * mouse.deg).toFixed(3) + 'deg)';
+      if (t !== lastMouse) {
+        mouse.el.style.transform = t;
+        lastMouse = t;
+      }
+    }
     const r = mv.r;
     if (mv.dot) {
       const t = 'translate3d(' + (out.dotX * r).toFixed(2) + 'px,' + (out.dotY * r).toFixed(2) + 'px,0)';
@@ -638,6 +679,11 @@
 
   function onFrame(ts) {
     raf = 0;
+    // a fast display: draw only every other (third…) refresh; the first frame after a rest is never skipped
+    if (frameMs && prevTs && ts - prevTs < frameMs - 1) {
+      raf = requestAnimationFrame(onFrame);
+      return;
+    }
     const t0 = bench ? performance.now() : 0;
     const active = engine.frame(ts);
     write();

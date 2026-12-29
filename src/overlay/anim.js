@@ -11,6 +11,11 @@
   const REF_SPEED = 1500; // px/s that maps to n = 1 at sensitivity 1
   const WHEEL_K = 900; // wheel spin spring (critically damped): one notch settles in ~150 ms
 
+  // Board lean: a press nudges the board toward the key; the spring brings it back flat.
+  const LEAN_K = 240;
+  const LEAN_C = 2 * 0.5 * Math.sqrt(LEAN_K);
+  const LEAN_KICK = 26;
+
   const EASE = {
     linear: (u) => u,
     easeOutQuad: (u) => 1 - (1 - u) * (1 - u),
@@ -21,13 +26,13 @@
   };
 
   const PRESETS = {
-    smooth: { attackMs: 40, minHoldMs: 60, releaseMs: 240, releaseEase: 'easeOutCubic', pressScale: 0.96, stiffness: 700, damping: 0.7, glow: 0.6, glowMs: 280 },
-    snappy: { attackMs: 10, minHoldMs: 45, releaseMs: 110, releaseEase: 'easeOutQuad', pressScale: 0.95, stiffness: 1500, damping: 0.85, glow: 0.4, glowMs: 160 },
+    smooth: { attackMs: 40, minHoldMs: 60, releaseMs: 240, releaseEase: 'easeOutCubic', pressScale: 0.96, stiffness: 700, damping: 0.7, glow: 0.6, glowMs: 280, lean: 1 },
+    snappy: { attackMs: 10, minHoldMs: 45, releaseMs: 110, releaseEase: 'easeOutQuad', pressScale: 0.95, stiffness: 1500, damping: 0.85, glow: 0.4, glowMs: 160, lean: 0.7 },
     // underdamped spring: the key overshoots and settles with a small bounce
-    bouncy: { attackMs: 25, minHoldMs: 60, releaseMs: 300, releaseEase: 'easeOutQuart', pressScale: 0.93, stiffness: 900, damping: 0.38, glow: 0.55, glowMs: 320 },
+    bouncy: { attackMs: 25, minHoldMs: 60, releaseMs: 300, releaseEase: 'easeOutQuart', pressScale: 0.93, stiffness: 900, damping: 0.38, glow: 0.55, glowMs: 320, lean: 1.5 },
     // slow, gentle fades for calm streams
-    soft: { attackMs: 70, minHoldMs: 80, releaseMs: 420, releaseEase: 'easeOutQuart', pressScale: 0.97, stiffness: 420, damping: 0.9, glow: 0.45, glowMs: 480 },
-    instant: { attackMs: 0, minHoldMs: 35, releaseMs: 0, releaseEase: 'linear', pressScale: 1, stiffness: 0, damping: 1, glow: 0, glowMs: 0 }
+    soft: { attackMs: 70, minHoldMs: 80, releaseMs: 420, releaseEase: 'easeOutQuart', pressScale: 0.97, stiffness: 420, damping: 0.9, glow: 0.45, glowMs: 480, lean: 0.7 },
+    instant: { attackMs: 0, minHoldMs: 35, releaseMs: 0, releaseEase: 'linear', pressScale: 1, stiffness: 0, damping: 1, glow: 0, glowMs: 0, lean: 0 }
   };
 
   const MOUSE_DEFAULTS = {
@@ -68,6 +73,9 @@
 
     let n = 0;
     let down, t0, p0, rel, pr, glowAt, glowFrom, dep, depV, depPrev, fxMs, fxAt;
+    const lean = [0, 0, 0], leanV = [0, 0, 0], leanPrev = [0, 0, 0]; // x, y, depth
+    let leaning = false;
+    let posX = new Float32Array(0), posY = new Float32Array(0), leans = new Uint8Array(0);
     let wheel = 0, wheelV = 0, wheelPrev = 0, wheelTarget = 0;
     const out = {
       press: new Float32Array(0),
@@ -75,6 +83,7 @@
       dep: new Float32Array(0), // depress 0..1 (the spring behind scale)
       glow: new Float32Array(0),
       fx: new Float32Array(0), // press effect progress 0..1 (ripple, flash); 1 = done
+      lean: new Float32Array(3), // board: toward right, toward bottom, pushed in
       wheel: 0, // wheel spin, in notches
       dotX: 0, dotY: 0, dotOpacity: 0,
       arrowAngle: 0, arrowLen: 0,
@@ -109,6 +118,9 @@
       depPrev = new Float64Array(n);
       fxMs = new Float64Array(n);
       fxAt = new Float64Array(n).fill(-Infinity);
+      posX = new Float32Array(n);
+      posY = new Float32Array(n);
+      leans = new Uint8Array(n);
       out.press = new Float32Array(n);
       out.scale = new Float32Array(n).fill(1);
       out.dep = new Float32Array(n);
@@ -145,6 +157,15 @@
       rel[i] = Infinity;
       down[i] = 1;
       fxAt[i] = t;
+      if (leans[i] && A.lean > 0) {
+        // a push has less effect the further the board already leans that way, so fast typing never adds up
+        for (let j = 0; j < 3; j++) {
+          const v = (j === 0 ? posX[i] : j === 1 ? posY[i] : 1) * LEAN_KICK * A.lean;
+          const room = Math.max(0, 1 - (lean[j] * Math.sign(v)) / (0.8 * A.lean));
+          if (Math.abs(leanV[j]) < Math.abs(v) || leanV[j] * v < 0) leanV[j] += (v - leanV[j]) * Math.min(1, room);
+        }
+        leaning = true;
+      }
       if (A.glow > 0) {
         glowFrom[i] = Math.max(glowValue(i, t), A.glow);
         glowAt[i] = t;
@@ -174,6 +195,19 @@
             dep[i] = target;
             depV[i] = 0;
           }
+        }
+      }
+      if (leaning) {
+        let still = true;
+        for (let j = 0; j < 3; j++) {
+          leanPrev[j] = lean[j];
+          leanV[j] += (-LEAN_K * lean[j] - LEAN_C * leanV[j]) * dt;
+          lean[j] += leanV[j] * dt;
+          if (Math.abs(lean[j]) > 0.01 || Math.abs(leanV[j]) > 0.2) still = false;
+        }
+        if (still) {
+          leaning = false;
+          for (let j = 0; j < 3; j++) lean[j] = leanV[j] = leanPrev[j] = 0;
         }
       }
       if (wheel !== wheelTarget || wheelV !== 0) {
@@ -294,6 +328,8 @@
         if (!active && A.depth > 0 && A.stiffness > 0 && (dep[i] !== (t < rel[i] ? 1 : 0) || depV[i] !== 0)) active = true;
       }
 
+      for (let j = 0; j < 3; j++) out.lean[j] = leanPrev[j] + (lean[j] - leanPrev[j]) * alpha;
+      if (leaning) active = true;
       out.wheel = wheelPrev + (wheel - wheelPrev) * alpha;
       if (wheel !== wheelTarget || wheelV !== 0) active = true;
       out.now = t;
@@ -353,6 +389,9 @@
       },
       // Length of a key's press effect (ripple, flash) in ms; 0 = none.
       setFx(i, ms) { fxMs[i] = ms; },
+      // Where a key sits on the board (-1..1 from the centre): its presses lean the board.
+      setPos(i, x, y) { posX[i] = x; posY[i] = y; leans[i] = 1; },
+      lean: () => A.lean,
       // One wheel notch: +1 up, -1 down.
       wheelStep(d) { wheelTarget += d; },
       keyDown(i) { qType.push(1); qKey.push(i); },

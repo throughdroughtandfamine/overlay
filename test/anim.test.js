@@ -202,3 +202,32 @@ test('bouncy overshoots on press, then settles and sleeps', () => {
   assert.ok(peak > 1.05, `peak ${peak}`); // a visible bounce past the pressed depth
   assert.strictEqual(e.out.press[0], 0);
 });
+
+test('a press leans the board toward the key, then it lies exactly flat and the loop sleeps', () => {
+  const run = (anim) => {
+    const e = engine(anim);
+    e.setPos(0, 0.8, -0.5);
+    e.keyDown(0);
+    let far = [0, 0, 0];
+    runUntilIdle(e, 60, 1000, () => { for (let j = 0; j < 3; j++) if (Math.abs(e.out.lean[j]) > Math.abs(far[j])) far[j] = e.out.lean[j]; });
+    assert.deepStrictEqual([...e.out.lean], [0, 0, 0]);
+    return far;
+  };
+  const [x, y, z] = run({ preset: 'smooth' });
+  assert.ok(x > 0.2 && y < -0.1 && z > 0.3, `${x} ${y} ${z}`);
+  assert.deepStrictEqual(run({ preset: 'instant' }), [0, 0, 0]);
+  assert.deepStrictEqual(run({ preset: 'smooth', lean: 0 }), [0, 0, 0]);
+});
+
+test('fast typing never tips the board over', () => {
+  const e = engine({ preset: 'bouncy', lean: 2 });
+  e.setPos(0, 1, 1);
+  let max = 0;
+  for (let t = 1000; t < 4000; t += 16) {
+    e.keyDown(0);
+    e.keyUp(0);
+    e.frame(t);
+    max = Math.max(max, ...[...e.out.lean].map(Math.abs));
+  }
+  assert.ok(max < 3, String(max));
+});
