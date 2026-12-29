@@ -161,6 +161,13 @@ function registerIpc(core, { firewallScript, overlay }) {
   ipcMain.handle('update:check', () => core.checkUpdate());
   ipcMain.handle('update:install', () => core.installUpdate());
   ipcMain.handle('update:page', () => shell.openExternal(PAGE));
+  // the settings window draws its own title bar
+  ipcMain.handle('win:do', (e, what) => {
+    const w = BrowserWindow.fromWebContents(e.sender);
+    if (what === 'minimise') w.minimize();
+    else if (what === 'maximise') w.isMaximized() ? w.unmaximize() : w.maximize();
+    else if (what === 'close') w.close();
+  });
   ipcMain.handle('clipboard:write', (e, text) => clipboard.writeText(String(text)));
 
   // Only on an explicit click (LAN settings). The script self-elevates (UAC).

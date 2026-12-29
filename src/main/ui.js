@@ -10,8 +10,8 @@ const { createOverlayWindow } = require('./overlay-window');
 const { registerIpc } = require('./ipc');
 
 const ASSETS = path.join(__dirname, '..', 'assets');
-// Windows 11 22H2+ (build 22621) draws acrylic behind a window; older Windows keeps the solid colour.
-const ACRYLIC = process.platform === 'win32' && Number(os.release().split('.')[2]) >= 22621;
+// Windows 11 rounds the window's corners itself; the page's edge light follows them.
+const WIN11 = process.platform === 'win32' && Number(os.release().split('.')[2]) >= 22000;
 
 function startUi({ peer, inproc, gpuOff, firewallScript, openSettings = false }) {
   const core = createMirror(peer);
@@ -87,8 +87,8 @@ function startUi({ peer, inproc, gpuOff, firewallScript, openSettings = false })
       minWidth: 880,
       minHeight: 640,
       show: false,
-      backgroundColor: ACRYLIC ? '#00000000' : '#0f1115',
-      backgroundMaterial: ACRYLIC ? 'acrylic' : undefined,
+      frame: false,
+      backgroundColor: '#0c0c0e',
       title: 'GlassKeys',
       icon: path.join(ASSETS, 'icon.png'),
       autoHideMenuBar: true,
@@ -102,7 +102,8 @@ function startUi({ peer, inproc, gpuOff, firewallScript, openSettings = false })
     });
     settings.webContents.on('will-navigate', (e) => e.preventDefault());
     settings.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-    settings.loadFile(path.join(__dirname, '..', 'settings', 'index.html'), ACRYLIC ? { query: { acrylic: '1' } } : undefined);
+    settings.loadFile(path.join(__dirname, '..', 'settings', 'index.html'), WIN11 ? { query: { win11: '1' } } : undefined);
+    for (const ev of ['maximize', 'unmaximize']) settings.on(ev, () => settings.webContents.send('win:maximized', ev === 'maximize'));
     settings.once('ready-to-show', () => {
       if (!settings) return;
       if (last && last.maximized) settings.maximize();

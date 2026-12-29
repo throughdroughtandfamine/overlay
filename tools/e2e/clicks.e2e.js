@@ -159,7 +159,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await sleep(600);
   checked++;
   if (JSON.parse(read()).profiles.Default.layout.keys.length !== 5) failures.push('Layout > Start from WASD Minimal');
-  await win.locator('#toast button', { hasText: 'Undo' }).click();
+  await win.locator('#toast button[aria-label=Undo]').click();
   await sleep(600);
   checked++;
   if (JSON.parse(read()).profiles.Default.layout.keys.length === 5) failures.push('Layout > toast Undo');

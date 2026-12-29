@@ -5,8 +5,9 @@
   const gk = window.gk;
   const $ = (s, r = document) => r.querySelector(s);
   const main = $('#main');
-  if (/acrylic=1/.test(location.search)) document.documentElement.classList.add('acrylic');
+  if (/win11=1/.test(location.search)) document.documentElement.classList.add('win11');
   const clone = (o) => JSON.parse(JSON.stringify(o));
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
 
   let S = null; // last state from the main process
   let cfg = null; // working copy of the config
@@ -38,24 +39,87 @@
     return e;
   }
 
-  // undoable: the toast carries an Undo button (instead of asking "are you sure?").
-  function toast(msg, undoable) {
+  // One set of outline icons on a 16 px grid.
+  const ICONS = {
+    more: '<path d="M3.5 8h.01M8 8h.01M12.5 8h.01" stroke-width="2"/>',
+    minimise: '<path d="M4 8h8"/>',
+    maximise: '<rect x="4" y="4" width="8" height="8" rx="2"/>',
+    restore: '<rect x="3.5" y="5.5" width="7" height="7" rx="2"/><path d="M6 3.5h4.5a2 2 0 0 1 2 2V10"/>',
+    close: '<path d="M4.25 4.25l7.5 7.5M11.75 4.25l-7.5 7.5"/>',
+    undo: '<path d="M5.5 3L2.75 5.75 5.5 8.5M3 5.75h6.25a3.5 3.5 0 0 1 0 7H6"/>',
+    redo: '<path d="M10.5 3l2.75 2.75L10.5 8.5M13 5.75H6.75a3.5 3.5 0 0 0 0 7H10"/>',
+    compare: '<path d="M8 2.25v11.5M5.75 4H4.5A1.75 1.75 0 0 0 2.75 5.75v4.5A1.75 1.75 0 0 0 4.5 12h1.25M10.25 4h1.25a1.75 1.75 0 0 1 1.75 1.75v4.5A1.75 1.75 0 0 1 11.5 12h-1.25"/>',
+    add: '<path d="M8 3.5v9M3.5 8h9"/>',
+    search: '<circle cx="7" cy="7" r="4.25"/><path d="M10.25 10.25l3 3"/>',
+    star: '<path d="M8 2.25l1.75 3.6 3.95.55-2.86 2.78.68 3.93L8 11.25l-3.52 1.86.68-3.93L2.3 6.4l3.95-.55z"/>',
+    check: '<path d="M3.75 8.5l2.75 2.75 5.75-6"/>'
+  };
+  const icon = (name) => {
+    const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    s.setAttribute('viewBox', '0 0 16 16');
+    s.setAttribute('class', 'ic');
+    s.setAttribute('aria-hidden', 'true');
+    s.innerHTML = ICONS[name];
+    return s;
+  };
+  for (const b of document.querySelectorAll('[data-icon]')) b.append(icon(b.dataset.icon));
+
+  $('#winMin').onclick = () => gk.win('minimise');
+  $('#winMax').onclick = () => gk.win('maximise');
+  $('#winClose').onclick = () => gk.win('close');
+  gk.onMaximized((on) => {
+    document.documentElement.classList.toggle('maxed', on);
+    const b = $('#winMax');
+    b.title = b.ariaLabel = on ? 'Restore' : 'Maximise';
+    b.replaceChildren(icon(on ? 'restore' : 'maximise'));
+  });
+  // The focus outline is for the keyboard only.
+  addEventListener('keydown', (e) => e.key === 'Tab' && document.documentElement.classList.add('kb'), true);
+  addEventListener('pointerdown', () => document.documentElement.classList.remove('kb'), true);
+
+  // Notification: your overlay as its picture, a title, the profile. The hairline is the time left;
+  // the mouse on it holds it. undoable: with an Undo button (instead of asking "are you sure?").
+  // saved: a light runs once around the edge.
+  let life = null;
+  function toast(msg, undoable, saved) {
     const t = $('#toast');
-    t.textContent = msg;
-    if (undoable) t.append(h('button', { text: 'Undo', onclick: () => {
-      t.hidden = true;
-      undoRedo(undo, redo);
-    } }));
+    const fresh = t.hidden;
+    const bar = h('div', { class: 'nbar' });
+    const btn = (name, label, onclick) => h('button', { class: 'icon', title: label, 'aria-label': label, onclick }, icon(name));
+    const run = saved && !still.matches ? h('i') : null;
+    t.replaceChildren(
+      h('div', { class: 'npic' }, h('div', { class: 'mini tm bd-' + ui.backdrop }, miniBoard(prof().layout, resolvedTheme(), 104, 62))),
+      h('div', { class: 'ntext' }, h('b', { text: msg }), h('span', { text: cfg.activeProfile })),
+      ...(undoable ? [btn('undo', 'Undo', () => { hideToast(); undoRedo(undo, redo); })] : []),
+      btn('close', 'Close', () => hideToast()),
+      h('div', { class: 'nclip' }, bar),
+      ...(run ? [h('div', { class: 'nrun' }, run)] : []));
     t.hidden = false;
-    clearTimeout(toast.timer);
-    toast.timer = setTimeout(() => (t.hidden = true), undoable ? 5000 : 2600);
+    if (fresh && !still.matches) t.animate([{ transform: 'translateX(-440px)' }, { transform: 'none' }], { duration: 300, easing: TRAVEL });
+    if (run) run.animate([{ transform: 'rotate(0turn)', opacity: 1 }, { opacity: 1, offset: 0.8 }, { transform: 'rotate(1turn)', opacity: 0 }], { duration: 1100, easing: 'ease-in-out', fill: 'forwards' });
+    if (life) life.cancel();
+    life = bar.animate([{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }], { duration: undoable ? 6000 : 3600, fill: 'forwards' });
+    life.onfinish = () => hideToast();
+    if (t.matches(':hover')) life.pause();
   }
+  function hideToast() {
+    const t = $('#toast');
+    if (life) life.cancel();
+    life = null;
+    if (t.hidden) return;
+    if (still.matches) return void (t.hidden = true);
+    t.animate([{ transform: 'none' }, { transform: 'translateX(-440px)' }], { duration: 300, easing: 'cubic-bezier(0.45, 0, 0.85, 0.35)' }).onfinish = () => life || (t.hidden = true);
+  }
+  $('#toast').onmouseenter = () => life && life.pause();
+  $('#toast').onmouseleave = () => life && life.play();
 
   $('#dlgCancel').onclick = () => $('#dlg').close('cancel');
 
   // A name to type, or (no value) a yes/no question.
-  function ask(label, value) {
+  function ask(label, value, yes = 'Save') {
     const dlg = $('#dlg');
+    $('#dlgOk').textContent = yes;
+    $('#dlgOk').className = yes === 'Delete' ? 'danger' : 'primary';
     $('#dlgLabel').textContent = label;
     const input = $('#dlgInput');
     input.hidden = value === undefined;
@@ -184,19 +248,18 @@
       text = 'Overlay hidden (hotkey)';
       color = 'var(--warn)';
     } else if (st.sources > 0) {
-      text = `OBS: ${st.sources} source${st.sources > 1 ? 's' : ''} connected`;
-      color = 'var(--ok)';
+      text = st.sources > 1 ? `OBS connected · ${st.sources}` : 'OBS connected';
+      color = 'var(--white)';
     } else {
-      text = 'Ready · no OBS source connected';
-      color = 'var(--muted)';
+      text = 'OBS not connected';
+      color = 'var(--off)';
     }
     if (st.configError) {
       text = st.configError;
       color = 'var(--danger)';
     }
-    pill.textContent = text;
+    pill.textContent = pill.title = text;
     pill.style.setProperty('--dot', color);
-    $('#foot').textContent = `v${S.version}`;
     renderUpdate();
   }
 
@@ -224,8 +287,8 @@
     const box = $('#upd');
     const [text, label, act] = updateState();
     const set = (v) => edit(() => (cfg.updates = v), { now: true, noUndo: true, rerender: tab === 'advanced' });
-    const show = label ? [text, h('button', { class: 'primary', text: label, onclick: act })]
-      : cfg.updates === 'ask' ? ['Update automatically?', h('button', { class: 'primary', text: 'On', onclick: () => set('on') }), h('button', { class: 'ghost', text: 'Off', onclick: () => set('off') })]
+    const show = label ? [text, h('button', { text: label, onclick: act })]
+      : cfg.updates === 'ask' ? ['Update automatically?', h('button', { text: 'On', onclick: () => set('on') }), h('button', { text: 'Off', onclick: () => set('off') })]
       : null;
     box.hidden = !show;
     box.replaceChildren(...(show ? [h('span', { text: show[0] }), h('div', {}, show.slice(1))] : []));
@@ -252,12 +315,12 @@
     if (!act) return;
     const active = cfg.activeProfile;
     if (act === 'new') {
-      const name = await ask('New profile name', 'New profile');
+      const name = await ask('New profile name', 'New profile', 'Create');
       if (name) await gk.createProfile(name);
     } else if (act === 'duplicate') {
       await gk.createProfile(active + ' copy', active);
     } else if (act === 'rename') {
-      const name = await ask('Rename profile', active);
+      const name = await ask('Rename profile', active, 'Rename');
       if (name) await gk.renameProfile(active, name);
     } else if (act === 'import') {
       try {
@@ -267,10 +330,10 @@
         toast('That file is not a GlassKeys profile');
       }
     } else if (act === 'export') {
-      if (await gk.exportProfile(active)) toast('Profile exported');
+      if (await gk.exportProfile(active)) toast('Profile exported', false, true);
     } else if (act === 'delete') {
       if (Object.keys(cfg.profiles).length <= 1) return toast('The last profile cannot be deleted');
-      if (await ask(`Delete "${active}"?`)) await gk.deleteProfile(active);
+      if (await ask(`Delete "${active}"?`, undefined, 'Delete')) await gk.deleteProfile(active);
     }
     sel = null;
     onExternalState(await gk.getState());
@@ -280,13 +343,15 @@
   function go(t) {
     const was = document.querySelector('.side > button.active');
     const from = was && t !== tab && was.getBoundingClientRect();
+    const wasTab = tab;
     tab = t;
     for (const x of document.querySelectorAll('.side > button')) x.classList.toggle('active', x.dataset.tab === t);
     render();
     main.scrollTop = 0;
     if (!from) return;
     glide(document.querySelector('.side > button.active'), from);
-    if (tab !== 'customise') enter(main.firstElementChild); // the panel brings its own
+    const order = [...document.querySelectorAll('.side > button')].map((b) => b.dataset.tab);
+    enter(tab === 'customise' ? $('#pbody') : main.firstElementChild, order.indexOf(t) > order.indexOf(wasTab) ? 70 : -70);
   }
   for (const b of document.querySelectorAll('.side > button')) b.onclick = () => go(b.dataset.tab);
 
@@ -366,12 +431,23 @@
   }
 
   // ---- Motion: short, transform and opacity only, off when Windows asks for less of it.
-  const still = matchMedia('(prefers-reduced-motion: reduce)');
-  const OUT = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
-  // New content rises in, one piece after the other.
-  function enter(box) {
-    if (still.matches) return;
-    [...box.children].slice(0, 8).forEach((c, i) => c.animate([{ opacity: 0, transform: 'translateY(10px)' }, {}], { duration: 280, delay: i * 28, easing: OUT, fill: 'backwards' }));
+  const TRAVEL = 'cubic-bezier(0.16, 1, 0.3, 1)';
+  // New content rises 14 px, or comes 70 px from the side being gone to (dx).
+  function enter(box, dx = 0) {
+    if (still.matches || !box) return;
+    const parts = [...box.children].flatMap((c) => (c.classList.contains('gallery') ? [...c.children].slice(0, 8) : [c])).slice(0, 12);
+    parts.forEach((c, i) => c.animate([{ opacity: 0, transform: dx ? `translateX(${dx}px)` : 'translateY(14px)' }, {}], { duration: 360, delay: Math.min(300, i * 30), easing: TRAVEL, fill: 'backwards' }));
+  }
+  // Rebuilt content glides from where it was: spots(box) before, settle(box, spots) after.
+  const named = (box) => [...box.querySelectorAll('.tile, .card')].map((e) => [e.classList.contains('tile') ? 't:' + e.title : 'c:' + (e.querySelector('h3') || e).textContent.slice(0, 40), e]);
+  const spots = (box) => new Map(named(box).filter(([, e]) => !e.hidden).map(([k, e]) => [k, e.getBoundingClientRect()]));
+  function settle(box, was) {
+    if (still.matches || !was.size) return;
+    const moves = named(box).filter(([k, e]) => was.has(k) && !e.hidden).map(([k, e]) => [e, was.get(k), e.getBoundingClientRect()]);
+    for (const [e, a, b] of moves) {
+      const dx = a.left - b.left, dy = a.top - b.top;
+      if (Math.abs(dx) + Math.abs(dy) > 1) e.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: 280, easing: TRAVEL });
+    }
   }
   // The highlight (::before of the chosen button) glides from where it was.
   function glide(to, from) {
@@ -379,7 +455,7 @@
     const r = to.getBoundingClientRect();
     if (!r.width || !from.width) return;
     to.animate([{ transform: `translate(${from.left - r.left}px, ${from.top - r.top}px) scale(${from.width / r.width}, ${from.height / r.height})` }, { transform: 'none' }],
-      { duration: 300, easing: OUT, pseudoElement: '::before' });
+      { duration: 300, easing: TRAVEL, pseudoElement: '::before' });
   }
 
   let picking = null; // the control is rebuilt by its own click: { key, from }
@@ -457,7 +533,7 @@
   }
 
   function card(title, ...kids) {
-    return h('div', { class: 'card' }, title ? h('h3', { text: title }) : null, ...kids);
+    return h('div', { class: 'card' }, title ? h('h3', { text: title }) : null, h('div', { class: 'rows' }, ...kids));
   }
 
   // ---- Preview stage: the real overlay page, scaled to fit, with a layer on top
@@ -506,36 +582,55 @@
     return themeFor(p.theme, p.themeOverrides);
   }
 
-  // The settings app takes the overlay's accent (kept light enough to read on dark glass).
-  function paintAccent() {
-    const c = GKPicker.parse(resolvedTheme().colors.pressed);
-    if (!c) return;
-    let lum = (0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b) / 255;
-    if (lum < 0.3) {
-      for (const k of ['r', 'g', 'b']) c[k] += (255 - c[k]) * 0.45;
-      lum = (0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b) / 255;
+  // What lights the window: the scene behind the overlay, the overlay itself, and the first
+  // pictures showing in the panel. Each draws itself a few pixels small.
+  const SCENES = {
+    bright: ['#5585b8', '#a9b4ae', '#7c8a50', '#40582f'],
+    dark: ['#1b2130', '#4a3226', '#1d2a3d', '#0b0d12'],
+    light: ['#eef1f5', '#e6eaf0', '#e0e4eb', '#d9dee6'],
+    clear: ['#232327', '#232327', '#232327', '#232327']
+  };
+  let shot = null; // the user's screenshot, loaded
+  const scene = (g, x, y, w, ht) => {
+    if (ui.backdrop === 'image' && shot) return g.drawImage(shot, x, y, w, ht);
+    SCENES[ui.backdrop in SCENES ? ui.backdrop : 'bright'].forEach((c, i) => {
+      g.fillStyle = c;
+      g.fillRect(x, y + i * (ht / 4), w, ht / 4);
+    });
+  };
+  const board = (th) => (g, x, y, w, ht) => {
+    scene(g, x, y, w, ht);
+    for (const [css, bx, by, bw, bh] of [[th.colors.plate || th.colors.idle, 1, 1, w - 2, ht - 2], [th.colors.pressed, 1, 1, 2, 1]]) {
+      const c = GKPicker.parse(css);
+      if (!c) continue;
+      g.fillStyle = GKPicker.toCss(c);
+      g.fillRect(x + bx, y + by, bw, bh);
     }
-    document.documentElement.style.setProperty('--accent', GKPicker.hex(c));
-    document.documentElement.style.setProperty('--on-accent', lum > 0.55 ? '#0b0d12' : '#ffffff');
+  };
+  function light() {
+    const box = main.getBoundingClientRect();
+    const shown = [...main.querySelectorAll('.tile')].filter((e) => e.look && e.getBoundingClientRect().top < box.bottom && e.getBoundingClientRect().bottom > box.top + 90);
+    GKGlow.set([scene, board(resolvedTheme()), ...shown.slice(0, 2).map((e) => board(e.look))]);
   }
+  const relight = () => { clearTimeout(relight.t); relight.t = setTimeout(light, 60); };
+  addEventListener('scrollend', relight, true);
 
   function updatePreview() {
     if (!S || !cfg) return;
     const url = S.urls.local + '?role=preview';
     if (pv.frame.getAttribute('src') !== url) pv.frame.setAttribute('src', url);
     pv.note.textContent = !S.status.listening ? 'Server not running' : pv.stuck ? 'Preview not loading · restart GlassKeys' : S.hidden ? 'Hidden (hotkey)' : '';
-    paintAccent();
+    relight();
     $('#drawerBtn').textContent = sel && sel.kind === 'key' ? 'Key' : 'Settings';
     if (!document.body.classList.contains('cz')) return;
     const t = resolvedTheme();
     const size = GKLayout.outerSize(prof().layout, t);
     const W = pv.root.clientWidth;
     const H = pv.root.clientHeight;
-    const top = 70; // below the toolbar
-    const fit = Math.min(3, (W - 64) / size.width, (H - top - 44) / size.height);
+    const fit = Math.min(3, (W - 96) / size.width, (H - 96) / size.height);
     const k = ui.zoom === 'fit' ? Math.max(0.2, fit) : 1;
     const x = Math.round(Math.max(16, (W - size.width * k) / 2));
-    const y = Math.round(Math.max(top, top + (H - top - 20 - size.height * k) / 2));
+    const y = Math.round(Math.max(16, (H - size.height * k) / 2));
     Object.assign(pv.frame.style, { width: size.width + 'px', height: size.height + 'px', transform: `scale(${k})` });
     Object.assign(pv.holder.style, { left: x + 'px', top: y + 'px', width: Math.ceil(size.width * k) + 'px', height: Math.ceil(size.height * k) + 'px' });
     // the overlay draws at theme.scale (see sized() in overlay.js); mirror its grid
@@ -578,7 +673,7 @@
     }
   }
 
-  // Toolbar over the stage: backdrop, undo/redo, compare, zoom, edit layout.
+  // Under the picture: backdrop, undo/redo, compare, zoom, edit layout.
   const BACKDROPS = [['bright', 'Bright game'], ['dark', 'Dark game'], ['light', 'Light'], ['clear', 'Transparent']];
   function setBackdrop(id) {
     if (id === 'image' && !store.get('bdImage', '')) id = 'bright';
@@ -586,10 +681,15 @@
     store.set('backdrop', id);
     const img = store.get('bdImage', '');
     document.documentElement.style.setProperty('--bd-img', img ? `url("${img}")` : 'none');
+    if (img && id === 'image') {
+      const i = new Image();
+      i.onload = () => { shot = i; if (cfg) relight(); };
+      i.src = img;
+    }
     if (pv.root.className !== 'stage bd-' + id && !still.matches) {
       const old = h('div', { class: 'bdfade ' + pv.root.className.replace('stage ', '') }); // the last backdrop fades away
       pv.root.prepend(old);
-      old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 320, easing: 'ease-out' }).onfinish = () => old.remove();
+      old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, easing: 'cubic-bezier(0.33, 1, 0.68, 1)' }).onfinish = () => old.remove();
     }
     pv.root.className = 'stage bd-' + id;
     const bar = $('#backdrops');
@@ -597,8 +697,10 @@
     for (const [b, name] of BACKDROPS.concat(img ? [['image', 'Your screenshot']] : [])) {
       bar.append(h('button', { class: `bd b-${b}` + (b === id ? ' sel' : ''), title: name, 'aria-label': name, onclick: () => setBackdrop(b) }));
     }
-    bar.append(h('button', { class: 'bd add', text: '+', title: 'Use a screenshot', 'aria-label': 'Use a screenshot', onclick: () => $('#bdFile').click() }));
-    if (cfg && tab === 'customise' && ui.section === 'theme') fillPanel();
+    bar.append(h('button', { class: 'icon add', title: 'Use a screenshot', 'aria-label': 'Use a screenshot', onclick: () => $('#bdFile').click() }, icon('add')));
+    if (!cfg) return;
+    relight();
+    if (tab === 'customise') fillPanel();
   }
   // A screenshot stays on this PC: scaled down and kept in the settings window's storage.
   $('#bdFile').onchange = (e) => {
@@ -635,7 +737,6 @@
 
   function setEditing(on) {
     ui.editing = on;
-    $('#editBtn').classList.toggle('on', on);
     $('#editBtn').textContent = on ? 'Done' : 'Edit layout';
     if (on) ui.section = 'layout';
     else pick([]);
@@ -751,7 +852,7 @@
     return [
       card('Layout',
         h('div', { class: 'row', 'data-k': 'edit layout move resize keys' },
-          h('button', { class: ui.editing ? 'on grow' : 'primary grow', text: ui.editing ? 'Done editing' : 'Edit layout', onclick: () => setEditing(!ui.editing) })),
+          h('button', { class: 'grow', text: ui.editing ? 'Done editing' : 'Edit layout', onclick: () => setEditing(!ui.editing) })),
         h('div', { class: 'row', 'data-k': 'start from template layout' }, tpl),
         ui.editing ? h('div', { class: 'btns', 'data-k': 'add key combo duplicate delete' },
           h('button', { text: '+ Key', onclick: addKey }),
@@ -942,7 +1043,7 @@
   async function capture(message) {
     toast(message);
     const name = await gk.captureKey();
-    $('#toast').hidden = true;
+    hideToast();
     if (!name) toast('No key pressed');
     return name;
   }
@@ -1030,7 +1131,7 @@
       if (el) el.firstChild.textContent = label.value || '?';
     });
     const chips = h('div', { class: 'chips' }, k.codes.map((c, ci) => h('span', { class: 'chip' }, c,
-      h('button', { text: '×', title: 'Remove', disabled: k.codes.length <= 1, onclick: () => edit(() => k.codes.splice(ci, 1), { now: true, rerender: true }) }))));
+      h('button', { text: '×', title: 'Remove', 'aria-label': 'Remove', disabled: k.codes.length <= 1, onclick: () => edit(() => k.codes.splice(ci, 1), { now: true, rerender: true }) }))));
     const codeInput = h('input', { placeholder: 'key name', list: 'keyNames', class: 'grow' });
     codeInput.setAttribute('list', 'keyNames');
     const addCode = (name) => {
@@ -1079,11 +1180,11 @@
   // Theme tile: your own layout drawn small in the theme's colours, one key pressed.
   // A layout drawn small in a theme's colours, the first key pressed.
   let svgId = 0; // clip ids are document-wide
-  function miniBoard(layout, th) {
+  function miniBoard(layout, th, maxW = 128, maxH = 58) {
     const c = th.colors;
     const unit = 40;
     const b = GKLayout.build(layout, Object.assign({}, th, { keySize: unit, gap: (th.gap / th.keySize) * unit }));
-    const k = Math.min(128 / b.width, 58 / b.height);
+    const k = Math.min(maxW / b.width, maxH / b.height);
     const px = (v) => (v * k).toFixed(1) + 'px';
     const r = th.cap === 'pill' ? '999px' : px(((th.radius ?? 10) / th.keySize) * unit);
     const prev = h('div', { class: 'tprev', style: `width:${px(b.width)};height:${px(b.height)}` });
@@ -1126,21 +1227,35 @@
     return prev;
   }
 
+  // A card: the overlay in this theme, its name and one detail (more of it under the mouse).
+  function pictureTile({ title, look, layout, selected, detail, more, profile, onPick }, ...extra) {
+    const tile = h('button', { class: 'tile' + (selected ? ' sel' : ''), title, onclick: onPick },
+      h('div', { class: 'halo', style: `--c:${GKPicker.hex(GKPicker.parse(look.colors.pressed) || { r: 255, g: 255, b: 255 })}` }),
+      h('div', { class: 'tpic' }, h('div', { class: 'mini tm bd-' + ui.backdrop }, miniBoard(layout, look, 142, 70))),
+      h('div', { class: 'tline' }, h('span', { class: 'tname', text: title }), h('span', { class: 'tmore' }, h('i', { text: detail }), more ? h('b', { text: more }) : null)),
+      h('span', { class: 'tick' }, icon('check')), ...extra);
+    tile.look = look;
+    // hover: the big preview shows this one until the pointer leaves
+    tile.onmouseenter = () => showLook(look, profile || null);
+    tile.onmouseleave = clearLook;
+    return tile;
+  }
+
+  const CAPS = { glass: 'Glass', pill: 'Pill', keycap: '3D' };
+  const nameOf = (v) => v[0].toUpperCase() + v.slice(1);
   function themeTile(id, th, selected, onPick) {
-    const prev = miniBoard(prof().layout, th);
     const fav = ui.favs.has(id);
-    const star = h('span', { class: 'star' + (fav ? ' on' : ''), role: 'button', title: fav ? 'Unpin' : 'Pin to the top', text: '★', onclick: (e) => {
+    const flip = (e) => {
       e.stopPropagation();
+      e.preventDefault();
       fav ? ui.favs.delete(id) : ui.favs.add(id);
       store.set('favs', [...ui.favs]);
       fillPanel();
-    } });
-    const tile = h('button', { class: 'tile' + (selected ? ' sel' : ''), onclick: onPick, title: th.name || id },
-      h('div', { class: 'mini tm bd-' + ui.backdrop }, prev), h('span', { class: 'tname', text: th.name || id }), star);
-    // hover: the big preview shows this theme until the pointer leaves
-    tile.onmouseenter = () => showLook(themeFor(id, keptOverrides()), null);
-    tile.onmouseleave = clearLook;
-    return tile;
+    };
+    const label = fav ? 'Unpin' : 'Pin to the top';
+    const star = h('span', { class: 'star' + (fav ? ' on' : ''), role: 'button', tabIndex: 0, title: label, 'aria-label': label, onclick: flip, onkeydown: (e) => (e.key === 'Enter' || e.key === ' ') && flip(e) }, icon('star'));
+    const cap = CAPS[th.cap] || 'Glass';
+    return pictureTile({ title: th.name || id, look: themeFor(id, keptOverrides()), layout: prof().layout, selected, detail: fav ? 'Pinned' : cap, more: nameOf(th.effect || 'glow'), onPick }, star);
   }
 
   // A Look: a bundled layout, theme and mouse placement in one pick.
@@ -1168,16 +1283,15 @@
       const lp = lookProfile(look);
       if (!lp || !S.themes[look.theme]) return null;
       const on = p.theme === look.theme && JSON.stringify(p.layout) === JSON.stringify(lp.layout);
-      const tile = h('button', { class: 'tile' + (on ? ' sel' : ''), title: look.name, onclick: () => (onPick || useLook)(look) },
-        h('div', { class: 'mini tm bd-' + ui.backdrop }, miniBoard(lp.layout, themeFor(look.theme, lp.themeOverrides))), h('span', { class: 'tname', text: look.name }));
-      tile.onmouseenter = () => showLook(themeFor(look.theme, lp.themeOverrides), lp);
-      tile.onmouseleave = clearLook;
-      return tile;
+      const look1 = themeFor(look.theme, lp.themeOverrides);
+      return pictureTile({ title: look.name, look: look1, layout: lp.layout, selected: on, detail: `${lp.layout.keys.length} keys`, profile: lp, onPick: () => (onPick || useLook)(look) });
     }));
   }
 
   function secLooks() {
-    return [h('div', { 'data-k': 'looks preset layout theme' }, lookGallery())];
+    const g = lookGallery();
+    g.dataset.k = 'looks preset layout theme';
+    return [g];
   }
 
   // Picking a theme keeps the see-through level and size; the rest of the old theme's tweaks go.
@@ -1237,7 +1351,7 @@
         prof().theme = id;
         prof().themeOverrides = {};
       }, { now: true, rerender: true });
-      toast(`Saved "${name}"`);
+      toast(`Saved "${name}"`, false, true);
     } catch (err) {
       toast('Could not save the theme');
     }
@@ -1295,7 +1409,7 @@
         adv ? slider('Key size', () => t.keySize, setO('keySize'), 24, 120, 1) : null,
         adv ? slider('Opacity', () => t.opacity, setO('opacity'), 0.05, 1, 0.01) : null,
         h('div', { class: 'row end', 'data-k': 'save theme reset' },
-          h('button', { class: 'ghost', text: 'Reset to theme', disabled: !Object.keys(p.themeOverrides || {}).length, onclick: resetTheme }),
+          h('button', { text: 'Reset to theme', disabled: !Object.keys(p.themeOverrides || {}).length, onclick: resetTheme }),
           h('button', { text: 'Save as theme…', onclick: saveAsTheme }))),
       themeGallery(),
       adv ? card('Colours', h('div', { class: 'cgrid' },
@@ -1359,8 +1473,8 @@
     return card('Image',
       h('div', { class: 'row', 'data-k': 'image picture background photo' }, h('label', { text: 'Image' }),
         h('div', { class: 'imgbtns' },
-          h('button', { class: 'ghost', text: has ? 'Change…' : 'Choose…', onclick: pick }),
-          has ? h('button', { class: 'ghost', text: 'Remove', onclick: () => edit(() => (b.image = ''), { now: true, rerender: true }) }) : null)),
+          h('button', { text: has ? 'Change…' : 'Choose…', onclick: pick }),
+          has ? h('button', { text: 'Remove', onclick: () => edit(() => (b.image = ''), { now: true, rerender: true }) }) : null)),
       has ? segRow('Show', [['board', 'Board'], ['keys', 'In keys'], ['pressed', 'On press']], b.show, (v) => edit(() => (b.show = v), { now: true, rerender: true })) : null,
       has && b.show !== 'board' ? toggle('Mouse too', () => b.mouse, (v) => (b.mouse = v)) : null,
       has ? segRow('Fit', [['cover', 'Fill'], ['contain', 'Whole']], b.fit, (v) => edit(() => (b.fit = v), { now: true, rerender: true })) : null,
@@ -1412,7 +1526,7 @@
         mv.show && adv ? slider('Settling', () => mv.damping, (v) => (mv.damping = v), 0.2, 2, 0.05) : null,
         mv.show && adv ? toggle('Bounce', () => mv.overshoot, (v) => (mv.overshoot = v)) : null,
         mv.show && adv && mv.style === 'trail' ? slider('Trail length (ms)', () => mv.trailMs, (v) => (mv.trailMs = v), 50, 1000, 10) : null,
-        mv.show && adv ? h('div', { class: 'row end' }, h('button', { class: 'ghost', text: 'Reset movement', onclick: () => edit(() => {
+        mv.show && adv ? h('div', { class: 'row end' }, h('button', { text: 'Reset movement', onclick: () => edit(() => {
           const d = S.defaultLayout.mouse.movement;
           for (const k of ['sensitivity', 'curve', 'smoothingMs', 'stiffness', 'damping', 'overshoot', 'trailMs']) mv[k] = d[k];
         }, { now: true, rerender: true }) })) : null) : null
@@ -1455,19 +1569,12 @@
         slider('Spring damping', () => v('damping'), set('damping'), 0.1, 2, 0.05),
         slider('Glow', () => v('glow'), set('glow'), 0, 1, 0.05),
         slider('Glow length (ms)', () => v('glowMs'), set('glowMs'), 0, 1500, 10),
-        custom ? h('div', { class: 'row end' }, h('button', { class: 'ghost', text: 'Back to preset', onclick: () => edit(() => toPreset(a.preset), { now: true, rerender: true }) })) : null) : null
+        custom ? h('div', { class: 'row end' }, h('button', { text: 'Back to preset', onclick: () => edit(() => toPreset(a.preset), { now: true, rerender: true }) })) : null) : null
     ];
   }
 
-  // ---- Panel: icon tabs, search, Simple/Advanced
-  const SECTIONS = [
-    ['looks', 'Looks', '<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/>', secLooks],
-    ['theme', 'Theme', '<path d="M12 3a9 9 0 1 0 0 18c1 0 1.5-.8 1.5-1.6 0-1-.8-1.4-.8-2.3 0-1 .8-1.6 1.8-1.6H17a4 4 0 0 0 4-4C21 6.5 17 3 12 3z M7.5 11.5h.01 M10 7.5h.01 M14.5 7.5h.01"/>', secTheme],
-    ['keys', 'Keys', '<path d="M4 5h7v7H4z M13 5h7v7h-7z M4 14h16v5H4z"/>', secKeys],
-    ['layout', 'Layout', '<path d="M3 6h18v12H3z M7 10h1 M11 10h2 M16 10h1 M8 14h8"/>', secLayout],
-    ['mouse', 'Mouse', '<path d="M12 3a6 6 0 0 0-6 6v6a6 6 0 0 0 12 0V9a6 6 0 0 0-6-6z M12 3v6"/>', secMouse],
-    ['motion', 'Motion', '<path d="M4 18c4 0 4-12 8-12s4 12 8 12"/>', secMotion]
-  ];
+  // ---- Panel: tabs, search, Simple/Advanced
+  const SECTIONS = [['looks', 'Looks', secLooks], ['theme', 'Theme', secTheme], ['keys', 'Keys', secKeys], ['layout', 'Layout', secLayout], ['mouse', 'Mouse', secMouse], ['motion', 'Motion', secMotion]];
 
   function openSection(id) {
     if (tab !== 'customise') return;
@@ -1487,13 +1594,8 @@
       ui.query = search.value.trim().toLowerCase();
       fillPanel();
     };
-    const tabs = h('div', { class: 'ptabs', role: 'tablist' }, SECTIONS.map(([id, name, icon]) => {
-      const b = h('button', { role: 'tab', 'data-s': id, onclick: () => openSection(id) });
-      b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg>`;
-      b.append(h('span', { text: name }));
-      return b;
-    }));
-    main.append(h('div', { class: 'ptop' }, h('div', { class: 'row' }, search, h('span', { id: 'modeSeg' })), tabs), h('div', { class: 'pbody', id: 'pbody' }));
+    const tabs = h('div', { class: 'ptabs', role: 'tablist' }, SECTIONS.map(([id, name]) => h('button', { role: 'tab', 'data-s': id, text: name, onclick: () => openSection(id) })));
+    main.append(h('div', { class: 'ptop' }, tabs, h('div', { class: 'row' }, h('div', { class: 'find' }, icon('search'), search), h('span', { id: 'modeSeg' }))), h('div', { class: 'pbody', id: 'pbody' }));
     fillPanel();
   }
 
@@ -1504,8 +1606,12 @@
     // the control in use is rebuilt too: keep the keyboard on it
     const controls = () => [...body.querySelectorAll('button, input, select')];
     const at = body.dataset.s === ui.section ? controls().indexOf(document.activeElement) : -1;
-    body.textContent = '';
     const fresh = body.dataset.s !== ui.section && !ui.query;
+    const before = SECTIONS.findIndex(([id]) => id === body.dataset.s);
+    const stood = fresh ? new Map() : spots(body);
+    const chosen = body.querySelector('.tile.sel');
+    const old = chosen && chosen.title;
+    body.textContent = '';
     const was = fresh && main.querySelector('.ptabs button.on');
     const from = was && was.getBoundingClientRect();
     for (const b of main.querySelectorAll('.ptabs button')) {
@@ -1521,19 +1627,24 @@
     $('#modeSeg').replaceWith(mode);
     if (!ui.query) {
       const sec = SECTIONS.find(([id]) => id === ui.section) || SECTIONS[0];
-      body.append(...sec[3](ui.mode === 'advanced').filter(Boolean));
+      body.append(...sec[2](ui.mode === 'advanced').filter(Boolean));
       body.dataset.s = ui.section;
       body.scrollTop = keep;
       const c = at >= 0 && controls()[at];
       if (c) c.focus({ preventScroll: true });
       if (fresh) {
         glide(main.querySelector('.ptabs button.on'), from);
-        enter(body);
+        enter(body, before < 0 ? 0 : SECTIONS.indexOf(sec) > before ? 70 : -70);
+      } else {
+        settle(body, stood);
+        const now = body.querySelector('.tile.sel');
+        if (old && now && now.title !== old && !still.matches) now.querySelector('.tick').animate([{ transform: 'scale(0)' }, { transform: 'scale(1.15)', offset: 0.6 }, { transform: 'scale(1)' }], { duration: 300, easing: 'cubic-bezier(0.33, 1, 0.68, 1)' });
       }
+      relight();
       return;
     }
     // search: every control of every section, filtered by its label (and hover tip)
-    for (const [, name, , fn] of SECTIONS) body.append(h('div', { class: 'shead', text: name }), ...fn(true).filter(Boolean));
+    for (const [, name, fn] of SECTIONS) body.append(h('div', { class: 'shead', text: name }), ...fn(true).filter(Boolean));
     const q = ui.query;
     for (const e of body.querySelectorAll('[data-k]')) e.hidden = !e.dataset.k.includes(q);
     for (const c of body.querySelectorAll('.card')) {
@@ -1554,6 +1665,7 @@
     }
     if (!any) body.append(h('div', { class: 'empty', text: 'Nothing found' }));
     body.dataset.s = '';
+    settle(body, stood);
   }
 
   function copyRow(text) {
@@ -1630,7 +1742,7 @@
     const p = prof();
     const step = (d) => { welcome.step += d; render(); enter(main.firstElementChild); };
     const next = () => step(1);
-    const back = welcome.step ? h('button', { class: 'ghost', text: 'Back', onclick: () => step(-1) }) : h('span');
+    const back = welcome.step ? h('button', { text: 'Back', onclick: () => step(-1) }) : h('span');
     const finish = () => edit(() => {
       cfg.welcome = false;
       if (welcome.mode === 'nvidia') cfg.overlayWindow.enabled = true;
@@ -1662,7 +1774,7 @@
       h('div', { class: 'whead' }, h('h2', { text: title }), dots),
       card(null, body),
       h('div', { class: 'row' }, back, h('span', { class: 'grow' }),
-        h('button', { class: 'ghost', text: 'Skip', onclick: finish }),
+        h('button', { text: 'Skip', onclick: finish }),
         welcome.step === 2 ? h('button', { class: 'primary', text: 'Done', onclick: finish }) : h('button', { class: 'primary', text: 'Next', onclick: next }))));
   }
 
@@ -1818,7 +1930,7 @@
       card('GlassKeys',
         S.startup === null ? null : row('Start with Windows', h('div', { class: 'switch' }, h('input', { type: 'checkbox', checked: S.startup, onchange: async (e) => (S = await gk.setStartup(e.target.checked)) }), h('span'))),
         toggle('Update on open', () => cfg.updates === 'on', (v) => (cfg.updates = v ? 'on' : 'off')),
-        row(`Version ${S.version}`, h('span', { class: 'muted', text: updateState()[0] }), h('button', { class: 'ghost', text: updateState()[1] || 'Check now', onclick: updateState()[2] || (() => gk.checkUpdate()) }))),
+        row(`Version ${S.version}`, h('span', { class: 'muted', text: updateState()[0] }), h('button', { text: updateState()[1] || 'Check now', onclick: updateState()[2] || (() => gk.checkUpdate()) }))),
       card('Server',
         row('Port', port, st.error ? h('span', { class: 'err', text: st.error }) : h('span', { class: 'muted', text: st.listening ? 'listening' : '' })),
         toggle('LAN access', () => cfg.server.lan, (v) => (cfg.server.lan = v), { rerender: true }),

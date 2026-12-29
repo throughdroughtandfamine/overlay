@@ -1,0 +1,43 @@
+/* Every value of the look, in one place. The interface is black, white and grey;
+   colour comes only from the pictures in the window (glow.js) or carries a meaning. */
+:root {
+  --win: #0c0c0e;
+  --float: #1a1a1e;
+  --ink: #111113;            /* text on white */
+  --white: #ececee;          /* the accent */
+
+  --card: rgba(255, 255, 255, 0.055);
+  --card-on: rgba(255, 255, 255, 0.125);
+  --ctl: rgba(255, 255, 255, 0.07);
+  --ctl-on: rgba(255, 255, 255, 0.125);
+  --ctl-press: rgba(255, 255, 255, 0.17);
+  --lit: rgba(255, 255, 255, 0.12);
+  --lit-press: rgba(255, 255, 255, 0.18);
+  --line: rgba(255, 255, 255, 0.06);
+
+  --title: rgba(255, 255, 255, 0.98);
+  --text: rgba(255, 255, 255, 0.93);
+  --muted: rgba(255, 255, 255, 0.59);
+  --off: rgba(255, 255, 255, 0.28);
+
+  --warn: #f5b544;
+  --danger: #e5484d;
+
+  --rim-win: linear-gradient(rgba(255, 255, 255, 0.25), rgba(255, 255, 255, 0.12) 33%, rgba(255, 255, 255, 0.07));
+  --rim: linear-gradient(rgba(255, 255, 255, 0.15), rgba(255, 255, 255, 0.07) 33%, rgba(255, 255, 255, 0.04));
+  --shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+
+  --r-card: 17px;
+  --r-pic: 11px;             /* a card's corner, less its gap to the picture */
+  --r-menu: 14px;
+  --r-item: 9px;
+  --round: 999px;
+
+  --fast: 160ms;             /* lights up or fades */
+  --go: 300ms;               /* travels */
+  --light: cubic-bezier(0.33, 1, 0.68, 1);
+  --travel: cubic-bezier(0.16, 1, 0.3, 1);
+  --leave: cubic-bezier(0.45, 0, 0.85, 0.35);
+
+  color-scheme: dark;
+}

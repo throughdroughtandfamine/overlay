@@ -26,6 +26,8 @@ contextBridge.exposeInMainWorld('gk', {
   openRelease: call('update:page'),
   setStartup: call('startup:set'),
   copy: call('clipboard:write'),
+  win: call('win:do'),
+  onMaximized: (cb) => ipcRenderer.on('win:maximized', (e, on) => cb(on)),
   onState(cb) {
     const h = (e, s) => cb(s);
     ipcRenderer.on('state:changed', h);
