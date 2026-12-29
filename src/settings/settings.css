@@ -131,6 +131,11 @@ input:focus, select:focus, button:focus-visible, .pk-sv:focus-visible, .smap .ov
 .side svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: 0 0 auto; }
 .side > button:hover { color: var(--text); }
 .side > button.active { background: rgba(255, 255, 255, 0.08); color: var(--text); box-shadow: inset 2px 0 0 var(--accent); }
+.side .upd { margin-top: auto; display: grid; gap: 8px; padding: 10px 12px; margin-bottom: 10px; border: 1px solid var(--line2); border-radius: 12px; background: rgba(255, 255, 255, 0.05); font-size: 12px; }
+.side .upd[hidden] { display: none; }
+.side .upd > div { display: flex; gap: 6px; }
+.side .upd button { flex: 1; padding: 4px 8px; font-size: 12px; }
+.side .upd:not([hidden]) + .foot { margin-top: 0; }
 .side .foot { margin-top: auto; color: var(--muted); font-size: 11px; padding: 0 12px; }
 
 /* main */

@@ -12,14 +12,31 @@ const MOUSE_BUTTON = /^m[1-5]$/;
 function createHub({ readMotion, now = () => performance.now(), timers = { setTimeout, clearTimeout } }) {
   const clients = new Set();
   const down = new Map(); // name -> last time seen down (current state, not history)
-  let filter = null; // Set of physical names, or null = forward nothing until set
+  // What a client may get: { names: Set of physical names, motion }. Clients without
+  // their own (an OBS source pinned to a profile) use the shared one; null = nothing.
+  let shared = null;
 
-  const allowed = (name) => filter !== null && filter.has(name);
+  let unread = false; // a motion wake nobody wanted: the raw input module waits for a read
+  function rearm() {
+    if (unread) readMotion();
+    unread = false;
+  }
+
+  const viewOf = (c) => c.view || shared;
+  const allowed = (c, name) => {
+    const v = viewOf(c);
+    return v !== null && v.names.has(name);
+  };
+  const wantsMotion = (c) => {
+    const v = viewOf(c);
+    return v === null || v.motion;
+  };
 
   function pullMotion() {
     const d = readMotion();
     if (!d.dx && !d.dy) return;
     for (const c of clients) {
+      if (!wantsMotion(c)) continue;
       c.mx += d.dx;
       c.my += d.dy;
       schedule(c, false);
@@ -54,8 +71,10 @@ function createHub({ readMotion, now = () => performance.now(), timers = { setTi
     c.send(msg);
   }
 
-  function push(ev) {
+  function push(op, name) {
+    const ev = op + name;
     for (const c of clients) {
+      if (!allowed(c, name)) continue;
       if (c.ev.length < MAX_BATCH) c.ev.push(ev);
       schedule(c, true);
     }
@@ -70,37 +89,43 @@ function createHub({ readMotion, now = () => performance.now(), timers = { setTi
           const lost = MOUSE_BUTTON.test(name) || t - down.get(name) > LOST_RELEASE_MS;
           down.set(name, t);
           if (!lost) return; // OS auto-repeat
-          if (allowed(name)) push('-' + name); // the release we never saw
+          push('-', name); // the release we never saw
         }
         down.set(name, t);
       } else if (!down.delete(name)) {
         return;
       }
-      if (allowed(name)) push((isDown ? '+' : '-') + name);
+      push(isDown ? '+' : '-', name);
     },
     wheel(dir) {
-      const name = 'wheel' + dir;
-      if (allowed(name)) push('*' + name);
+      push('*', 'wheel' + dir);
     },
     motion() {
+      unread = true;
       for (const c of clients) {
+        if (!wantsMotion(c)) continue;
+        unread = false;
         c.wantMotion = true;
         schedule(c, true);
       }
     },
-    setFilter(names) {
-      filter = new Set(names);
-    },
-    // Keys held right now that the layout shows (sent to a client on connect).
-    heldKeys() {
-      return [...down.keys()].filter(allowed);
+    setFilter(names, motion = true) {
+      shared = { names: new Set(names), motion };
+      rearm();
     },
     addClient(send, hz = DEFAULT_HZ) {
       // Drop motion nobody read: the raw input module only wakes us again after a read.
       readMotion();
-      const c = { send, interval: 1000 / hz, last: -Infinity, ev: [], mx: 0, my: 0, timer: null, wantMotion: false, closed: false };
+      const c = { send, interval: 1000 / hz, last: -Infinity, ev: [], mx: 0, my: 0, timer: null, wantMotion: false, closed: false, view: null };
       clients.add(c);
       return {
+        // null = the shared view
+        setView(v) {
+          c.view = v && { names: new Set(v.names), motion: v.motion };
+          rearm();
+        },
+        // Keys held right now that this client's layout shows.
+        held: () => [...down.keys()].filter((n) => allowed(c, n)),
         setRate(rate) {
           const r = Number(rate);
           if (r >= 20 && r <= 1000) c.interval = 1000 / r;

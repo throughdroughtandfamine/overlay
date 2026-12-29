@@ -8,7 +8,7 @@ A smooth, minimal keyboard and mouse input overlay for streaming and recording o
 - **A mouse that looks like a mouse.** M1 and M2 follow the shell, the wheel lights up per scroll direction, and the movement indicator lives inside the body: a spring dot (optional overshoot), a velocity arrow, or a fading trail. A nonlinear response curve makes slow aim and fast flicks both readable. Prefer a flat panel? Switch **Mouse → Style**.
 - **Light on your PC.** On Windows, keys, buttons, wheel and motion come from **Raw Input**. No hooks are inserted into Windows' input path, and mouse moves never reach JavaScript. Idle CPU is 0%.
 - **Minimal UI, powerful underneath.** One JSON config with a schema, hot-reloaded. A layout editor with a snap grid. Nine ready-made Looks, 38 themes, each a complete look (key style, press effect, board, font), accent colours and a full colour picker. Optional idle fade. Profiles with import/export.
-- **Private.** Keystrokes are never stored, logged or sent anywhere except the overlay pages on your PC. Only the keys your layout shows are forwarded. No telemetry and no update checks.
+- **Private.** Keystrokes are never stored, logged or sent anywhere except the overlay pages on your PC. Only the keys your layout shows are forwarded. No telemetry. Updates are off until you turn them on.
 
 ## Install
 
@@ -85,7 +85,7 @@ The window is transparent, frameless, always on top and click-through. You see i
 | `Ctrl+Alt+Shift+E` | Edit mode (move the on-screen overlay) |
 | `Ctrl+Alt+Shift+H` | Show / hide the overlay everywhere. While hidden, **no input is forwarded at all** (handy before typing a password). |
 
-Change them in **Advanced → Hotkeys**: click a field and press the combination (Backspace clears). The tray menu switches profiles, toggles the on-screen overlay, edit mode and hide, and opens settings. Start with `GlassKeys.exe --background` to go straight to the tray (useful for autostart). `GlassKeys.exe --quit` stops a running GlassKeys.
+**Next profile** has no keys until you set some. Change them in **Advanced → Hotkeys**: click a field and press the combination (Backspace clears). The tray menu switches profiles, toggles the on-screen overlay, edit mode and hide, and opens settings. Start with `GlassKeys.exe --background` to go straight to the tray (this is what **Advanced → Start with Windows** does). `GlassKeys.exe --quit` stops a running GlassKeys.
 
 ## Customising
 
@@ -226,7 +226,7 @@ With the frame cap removed, the overlay ran at about 1,000 fps with a p95 frame 
 - **Never stored.** No keystroke, button or mouse movement is written to disk, logged or kept in memory beyond one frame. Only *keys currently held* are tracked, to filter OS auto-repeat.
 - **Only to your overlays.** Input goes to the overlay pages served by GlassKeys on `127.0.0.1` (or your LAN, only if you turn that on). WebSocket connections from other web pages, and DNS-rebinding hosts, are rejected.
 - **Only what's shown.** Keys that aren't in your layout are never forwarded, and the hide hotkey stops forwarding entirely.
-- **No telemetry, no update checks, no outbound connections. No admin elevation** unless you click *Fix firewall*.
+- **No telemetry. No outbound connections** unless you turn on updates (or press *Check now*): then GlassKeys asks GitHub for the newest release and downloads it, sending nothing about you or your input. **No admin elevation** unless you click *Fix firewall*.
 
 You can verify this yourself:
 

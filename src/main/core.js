@@ -38,21 +38,30 @@ function createCore({ configDir, createInput = require('./input').createInput })
     return store.get().profiles[profileName()];
   }
 
-  function theme() {
-    const p = profile();
+  // An OBS source can be pinned to a profile (?profile=<name>); a name that is gone shows the active one.
+  const named = (name) => (name !== undefined && Object.hasOwn(store.get().profiles, name) ? name : profileName());
+
+  function theme(p = profile()) {
     return resolveTheme(themes, p.theme, p.themeOverrides);
   }
 
-  function configMessage() {
-    const p = profile();
-    return { t: 'config', name: profileName(), profile: { layout: p.layout, animation: p.animation, background: p.background }, theme: theme(), edit, hidden };
+  function configMessage(name) {
+    const p = store.get().profiles[named(name)];
+    return { t: 'config', name: named(name), profile: { layout: p.layout, animation: p.animation, background: p.background }, theme: theme(p), edit, hidden };
   }
 
-  const server = createServer({ srcDir: SRC_DIR, imagesDir: store.imagesDir, hub, getConfigMessage: configMessage });
+  const server = createServer({ srcDir: SRC_DIR, imagesDir: store.imagesDir, hub, getConfigMessage: configMessage, getView: (name) => (name === undefined ? null : viewOf(store.get().profiles[named(name)])), onSources: syncMotion });
 
   function movementShown(p) {
     const m = p.layout.mouse;
     return Boolean(m && m.show && m.movement && m.movement.show);
+  }
+
+  // What a profile's overlay may receive: only the keys its layout shows.
+  const viewOf = (p) => ({ names: hidden ? [] : GKLayout.inputNames(p.layout, GKKeys.expand), motion: movementShown(p) && !hidden });
+
+  function syncMotion() {
+    if (input) input.setMotion(!hidden && [undefined, ...server.pinned()].some((n) => movementShown(store.get().profiles[named(n)])));
   }
 
   let serverOpts = null;
@@ -102,9 +111,9 @@ function createCore({ configDir, createInput = require('./input').createInput })
       input.stop();
       startInput();
     }
-    const p = profile();
-    hub.setFilter(hidden ? [] : GKLayout.inputNames(p.layout, GKKeys.expand));
-    if (input) input.setMotion(movementShown(p) && !hidden);
+    const v = viewOf(profile());
+    hub.setFilter(v.names, v.motion);
+    syncMotion();
     syncServer().then(() => server.broadcastConfig());
     events.emit('change', reason);
   }

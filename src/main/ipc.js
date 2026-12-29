@@ -8,6 +8,7 @@ const { createProfile, renameProfile, deleteProfile, exportProfile, importProfil
 const { defaultLayout } = require('./defaults');
 const { DEFAULT_THEME, loadThemes } = require('./themes');
 const { saveImage, readImage } = require('./images');
+const { PAGE } = require('./updater');
 
 // Starting layouts for "Start from template" (the example profiles).
 function loadTemplates() {
@@ -30,6 +31,11 @@ function lanAddresses() {
   return out;
 }
 
+// Start with Windows (HKCU Run key, so no admin rights): straight to the tray.
+const LOGIN = app.isPackaged && process.platform === 'win32'
+  ? { path: process.env.PORTABLE_EXECUTABLE_FILE || process.execPath, args: ['--background'] }
+  : null;
+
 function registerIpc(core, { firewallScript, overlay }) {
   const templates = loadTemplates();
   const state = () => {
@@ -47,6 +53,7 @@ function registerIpc(core, { firewallScript, overlay }) {
       looks: require('../looks.json'),
       defaultTheme: DEFAULT_THEME,
       overlay: overlay.info(),
+      startup: LOGIN && app.getLoginItemSettings(LOGIN).openAtLogin,
       version: app.getVersion(),
       platform: process.platform
     };
@@ -147,6 +154,13 @@ function registerIpc(core, { firewallScript, overlay }) {
     return id;
   });
   ipcMain.handle('shell:themes', () => shell.openPath(core.store.themesDir));
+  ipcMain.handle('startup:set', (e, on) => {
+    if (LOGIN) app.setLoginItemSettings(Object.assign({ openAtLogin: Boolean(on) }, LOGIN));
+    return state();
+  });
+  ipcMain.handle('update:check', () => core.checkUpdate());
+  ipcMain.handle('update:install', () => core.installUpdate());
+  ipcMain.handle('update:page', () => shell.openExternal(PAGE));
   ipcMain.handle('clipboard:write', (e, text) => clipboard.writeText(String(text)));
 
   // Only on an explicit click (LAN settings). The script self-elevates (UAC).

@@ -4,12 +4,13 @@
 //   --ui: the UI process that daemon.js starts for settings and the on-screen window.
 //   in-process: everything in this process (Linux, tests, or if the background can't start).
 // --background: start in the tray without opening settings. --quit: stop a running GlassKeys.
-// No telemetry, no update checks, no outbound connections.
+// No telemetry. No outbound connections, except to GitHub once updates are turned on (updater.js).
 const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
 const { app, Tray, Menu, nativeImage, globalShortcut } = require('electron');
 const rpc = require('./rpc');
+const updater = require('./updater');
 
 const ROOT = path.join(__dirname, '..', '..');
 const ASSETS = path.join(__dirname, '..', 'assets');
@@ -21,15 +22,18 @@ const FIREWALL_SCRIPT = app.isPackaged
 if (process.env.GLASSKEYS_CONFIG_DIR) app.setPath('userData', process.env.GLASSKEYS_CONFIG_DIR);
 const DIR = app.getPath('userData');
 const argv = process.argv;
-const background = argv.includes('--background');
 
-function overlayWindowWanted() {
+// Reopened by an update's installer (--updated): as it was before the update.
+const background = argv.includes('--background') || (argv.includes('--updated') && Boolean((updater.readPending(DIR) || {}).background));
+
+function savedConfig() {
   try {
-    return Boolean(JSON.parse(fs.readFileSync(path.join(DIR, 'config.json'), 'utf8')).overlayWindow.enabled);
+    return JSON.parse(fs.readFileSync(path.join(DIR, 'config.json'), 'utf8')) || {};
   } catch (err) {
-    return false;
+    return {};
   }
 }
+const overlayWindowWanted = () => Boolean((savedConfig().overlayWindow || {}).enabled);
 
 function mode() {
   if (argv.includes('--ui')) return 'ui';
@@ -73,6 +77,7 @@ async function launcher() {
     if (!background) await running.request('show').catch(() => {});
     return app.exit(0);
   }
+  if (await installUpdate()) return;
   const passthrough = argv.filter((a) => a === '--no-sandbox');
   const uiCmd = [process.execPath].concat(app.isPackaged ? [] : [app.getAppPath()], passthrough);
   const env = Object.assign({}, process.env, {
@@ -97,6 +102,26 @@ async function launcher() {
   // The background process didn't come up: run everything in this process instead.
   try { child.kill(); } catch (err) { /* gone */ }
   inproc();
+}
+
+// An update downloaded earlier goes in now, before anything runs. The installer closes this
+// process and opens the new version; if it ends and we are still here, it failed: carry on.
+async function installUpdate() {
+  const p = updater.readPending(DIR);
+  if (!app.isPackaged || !p || p.tried || !updater.newer(p.version, app.getVersion()) || savedConfig().updates !== 'on') return false;
+  const child = await updater.runInstaller(DIR, { background });
+  if (!child) return false;
+  if (!background) {
+    await app.whenReady();
+    const { BrowserWindow } = require('electron');
+    new BrowserWindow({ width: 280, height: 90, frame: false, resizable: false, backgroundColor: '#0f1115', title: 'GlassKeys', icon: path.join(ASSETS, 'icon.png') })
+      .loadURL('data:text/html,' + encodeURIComponent('<body style="margin:0;height:100vh;display:grid;place-items:center;font:14px Segoe UI,sans-serif;color:#e9edf3">Updating GlassKeys…'));
+  }
+  await new Promise((r) => {
+    child.on('exit', r);
+    setTimeout(r, 120000);
+  });
+  return false;
 }
 
 // ---- UI process -----------------------------------------------------------
@@ -129,7 +154,7 @@ function electronShell(onEvent) {
       globalShortcut.unregisterAll();
       for (const h of list) {
         try {
-          globalShortcut.register(h.accel, () => onEvent({ type: 'hotkey', id: h.id }));
+          if (!globalShortcut.register(h.accel, () => onEvent({ type: 'hotkey', id: h.id }))) onEvent({ type: 'taken', id: h.id });
         } catch (err) {
           // invalid accelerator text: ignored (Settings shows the field as is)
         }
@@ -176,7 +201,7 @@ function inproc() {
     await core.start();
     // The UI half lives in this process for good: the tray app is the Electron app.
     const [servicePeer, uiPeer] = rpc.localPair();
-    service = createService({ core, quit, launchUi: () => {} });
+    service = createService({ core, quit, launchUi: () => {}, version: app.getVersion() });
     shell = electronShell((ev) => service.onShell(ev));
     service.setShell(shell);
     startUi({ peer: uiPeer, inproc: true, gpuOff, firewallScript: FIREWALL_SCRIPT, openSettings: !background });

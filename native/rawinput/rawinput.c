@@ -540,6 +540,7 @@ static void ApplyHotkeys(HWND hwnd) {
     int id = 0, mods = 0, vk = 0;
     if (sscanf(p, "%d,%d,%d", &id, &mods, &vk) == 3 && id > 0 && vk > 0) {
       if (RegisterHotKey(hwnd, id, (UINT)mods | 0x4000 /* MOD_NOREPEAT */, (UINT)vk)) s_hotkeyIds[s_hotkeyCount++] = id;
+      else ShellEmit(4, id);  // taken by another app
     }
     char* semi = strchr(p, ';');
     if (!semi) break;

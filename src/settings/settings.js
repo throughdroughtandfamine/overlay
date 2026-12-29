@@ -197,6 +197,38 @@
     pill.textContent = text;
     pill.style.setProperty('--dot', color);
     $('#foot').textContent = `v${S.version}`;
+    renderUpdate();
+  }
+
+  // Updates: text for each state, and its button if there is something to do.
+  const UPDATE = {
+    checking: () => ['Checking…'],
+    current: () => ['Up to date'],
+    downloading: (v) => [`Downloading ${v}…`],
+    ready: (v) => [`${v} is ready`, 'Restart', install],
+    failed: (v) => [`${v} didn't install`, 'Try again', install],
+    available: (v) => [`${v} is out`, 'Download', () => gk.openRelease()],
+    error: () => ['Could not check']
+  };
+  async function install() {
+    toast('Updating…');
+    if (!(await gk.installUpdate())) toast('Could not start the update');
+  }
+  function updateState() {
+    const u = S.status.update || {};
+    return UPDATE[u.state] ? UPDATE[u.state](u.version) : [''];
+  }
+
+  // Sidebar: asks once, then only speaks up when a new version needs a click.
+  function renderUpdate() {
+    const box = $('#upd');
+    const [text, label, act] = updateState();
+    const set = (v) => edit(() => (cfg.updates = v), { now: true, noUndo: true, rerender: tab === 'advanced' });
+    const show = label ? [text, h('button', { class: 'primary', text: label, onclick: act })]
+      : cfg.updates === 'ask' ? ['Update automatically?', h('button', { class: 'primary', text: 'On', onclick: () => set('on') }), h('button', { class: 'ghost', text: 'Off', onclick: () => set('off') })]
+      : null;
+    box.hidden = !show;
+    box.replaceChildren(...(show ? [h('span', { text: show[0] }), h('div', {}, show.slice(1))] : []));
   }
 
   $('#profileSelect').onchange = async (e) => {
@@ -1475,10 +1507,19 @@
     return h('ol', { class: 'steps' }, items.map((it) => h('li', {}, it)));
   }
 
+  // The profile an OBS source shows: '' follows the active one, a name stays on that profile.
+  let obsProfile = '';
+  const obsPin = () => (cfg.profiles[obsProfile] ? obsProfile : '');
+  const obsUrl = () => S.urls.local + (obsPin() ? '?profile=' + encodeURIComponent(obsPin()) : '');
+  function obsSize() {
+    const p = cfg.profiles[obsPin()] || prof();
+    return GKLayout.outerSize(p.layout, themeFor(p.theme, p.themeOverrides));
+  }
+
   // OBS makes a sized Browser Source from a link dropped on its preview.
   function dragObs() {
-    const size = GKLayout.outerSize(prof().layout, resolvedTheme());
-    return h('a', { class: 'dragobs', href: S.urls.local + `?layer-name=GlassKeys&layer-width=${size.width}&layer-height=${size.height}`, draggable: true, onclick: (e) => e.preventDefault() },
+    const size = obsSize();
+    return h('a', { class: 'dragobs', href: obsUrl() + `${obsPin() ? '&' : '?'}layer-name=GlassKeys&layer-width=${size.width}&layer-height=${size.height}`, draggable: true, onclick: (e) => e.preventDefault() },
       h('b', { text: 'Drag into OBS' }), h('span', { text: `${size.width} × ${size.height}` }));
   }
 
@@ -1488,7 +1529,10 @@
     const st = S.status;
     const ow = cfg.overlayWindow;
     const mode = (setupMode = setupMode || (ow.enabled ? 'nvidia' : 'obs'));
-    const size = GKLayout.outerSize(prof().layout, resolvedTheme());
+    const size = obsSize();
+    const names = Object.keys(cfg.profiles);
+    const profileOf = h('select', { class: 'grow', onchange: (e) => { obsProfile = e.target.value; render(); } }, h('option', { value: '', text: 'Active' }), names.map((n) => h('option', { value: n, text: n })));
+    profileOf.value = obsPin();
     const onScreen = S.overlay && S.overlay.window;
     const badge = mode === 'obs'
       ? (st.sources > 0 ? ['ok', `OBS connected · ${st.sources}`] : st.listening ? ['wait', 'Waiting for OBS'] : ['bad', 'Server not running'])
@@ -1502,11 +1546,12 @@
 
     const body = mode === 'obs'
       ? [card('Browser Source',
+        names.length > 1 ? h('div', { style: 'margin-bottom:12px' }, row('Profile', profileOf)) : null,
         dragObs(),
         h('div', { class: 'sub or', text: 'or' }),
         steps(
           ['OBS: ', h('b', { text: 'Sources → + → Browser' })],
-          ['URL', copyRow(S.urls.local)],
+          ['URL', copyRow(obsUrl())],
           ['Size ', h('b', { text: `${size.width} × ${size.height}` })],
           ['Untick ', h('b', { text: 'Shutdown source when not visible' })]))]
       : [card('NVIDIA recording',
@@ -1699,7 +1744,7 @@
       edit(() => (cfg.hotkeys[key] = acc), { now: true });
       i.blur();
     };
-    return row(label, i);
+    return row(label, i, (S.status.taken || []).includes(key) ? h('span', { class: 'err', text: 'In use' }) : null);
   }
 
   function renderAdvanced() {
@@ -1710,7 +1755,12 @@
     main.append(h('div', { class: 'cards' },
       card('Hotkeys',
         hotkeyRow('Move overlay', 'toggleEdit'),
-        hotkeyRow('Show / hide', 'toggleOverlay')),
+        hotkeyRow('Show / hide', 'toggleOverlay'),
+        hotkeyRow('Next profile', 'nextProfile')),
+      card('GlassKeys',
+        S.startup === null ? null : row('Start with Windows', h('div', { class: 'switch' }, h('input', { type: 'checkbox', checked: S.startup, onchange: async (e) => (S = await gk.setStartup(e.target.checked)) }), h('span'))),
+        toggle('Update on open', () => cfg.updates === 'on', (v) => (cfg.updates = v ? 'on' : 'off')),
+        row(`Version ${S.version}`, h('span', { class: 'muted', text: updateState()[0] }), h('button', { class: 'ghost', text: updateState()[1] || 'Check now', onclick: updateState()[2] || (() => gk.checkUpdate()) }))),
       card('Server',
         row('Port', port, st.error ? h('span', { class: 'err', text: st.error }) : h('span', { class: 'muted', text: st.listening ? 'listening' : '' })),
         toggle('LAN access', () => cfg.server.lan, (v) => (cfg.server.lan = v), { rerender: true }),

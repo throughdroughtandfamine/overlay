@@ -3,17 +3,22 @@
 // process: plain Node on Windows (no Chromium), or Electron main in-process mode.
 
 // shell: { menu(items), hotkeys([{ id, accel }]), stop() } or null (no tray).
+// version: the running version, for update checks (none without it).
 // launchUi(args): starts the UI process (or the in-process UI) when none is connected.
-function createService({ core, shell = null, launchUi, quit }) {
+const { createUpdater } = require('./updater');
+
+function createService({ core, shell = null, launchUi, quit, version = null, worker }) {
   let ui = null; // peer of the connected UI process
   let launching = false;
   let settingsWanted = false; // asked for settings while the UI was starting
   let crashes = [];
-  const HOTKEY_IDS = { toggleEdit: 1, toggleOverlay: 2 };
+  const HOTKEY_IDS = { toggleEdit: 1, toggleOverlay: 2, nextProfile: 3 };
+  let taken = []; // hotkeys another app holds
   const MENU = { settings: 1, quit: 2, overlay: 3, edit: 4, hide: 5, profile0: 100 };
   let profileNames = [];
 
   const cfg = () => core.store.get();
+  const updater = version && createUpdater({ dir: require('path').dirname(core.store.file), version, enabled: () => cfg().updates === 'on', onChange: () => pushState(), worker });
   const overlayWanted = () => Boolean(cfg().overlayWindow.enabled);
 
   function snapshot() {
@@ -21,7 +26,7 @@ function createService({ core, shell = null, launchUi, quit }) {
       config: cfg(),
       edit: core.isEdit(),
       hidden: core.isHidden(),
-      status: core.status(),
+      status: Object.assign(core.status(), { taken, update: updater ? updater.status() : { state: 'idle' } }),
       themes: core.themes(),
       profileName: core.profileName(),
       theme: core.theme(),
@@ -34,6 +39,7 @@ function createService({ core, shell = null, launchUi, quit }) {
   }
 
   function ensureUi(settings) {
+    if (settings && updater) updater.opened();
     if (ui) {
       if (settings) ui.emit('settings');
       return;
@@ -68,11 +74,16 @@ function createService({ core, shell = null, launchUi, quit }) {
     settingsWanted = false;
   }
 
+  let updates = null;
   function onChange() {
     if (overlayWanted()) ensureUi(false);
     syncHotkeys();
     syncMenu();
     pushState();
+    if (updates !== cfg().updates) {
+      updates = cfg().updates;
+      if (updater) updater.opened(); // just turned on, or starting with it on
+    }
   }
 
   function setEdit(on) {
@@ -87,6 +98,12 @@ function createService({ core, shell = null, launchUi, quit }) {
     setEdit(!core.isEdit());
   }
 
+  function nextProfile() {
+    const names = Object.keys(cfg().profiles);
+    const next = names[(names.indexOf(cfg().activeProfile) + 1) % names.length];
+    if (names.length > 1) core.save(Object.assign({}, cfg(), { activeProfile: next }));
+  }
+
   function toggleOverlay() {
     core.setHidden(!core.isHidden());
   }
@@ -99,6 +116,7 @@ function createService({ core, shell = null, launchUi, quit }) {
     const key = JSON.stringify(list);
     if (key === lastHotkeys) return;
     lastHotkeys = key;
+    taken = [];
     shell.hotkeys(list);
   }
 
@@ -137,7 +155,12 @@ function createService({ core, shell = null, launchUi, quit }) {
     if (ev.type === 'hotkey') {
       if (ev.id === HOTKEY_IDS.toggleEdit) toggleEdit();
       else if (ev.id === HOTKEY_IDS.toggleOverlay) toggleOverlay();
+      else if (ev.id === HOTKEY_IDS.nextProfile) nextProfile();
       return;
+    }
+    if (ev.type === 'taken') {
+      taken = taken.concat(Object.keys(HOTKEY_IDS).filter((k) => HOTKEY_IDS[k] === ev.id));
+      return pushState();
     }
     const id = ev.id;
     if (id === MENU.settings) return ensureUi(true);
@@ -165,6 +188,13 @@ function createService({ core, shell = null, launchUi, quit }) {
       return true;
     },
     setEdit: (on) => setEdit(Boolean(on)),
+    checkUpdate: () => (updater && updater.check(), true),
+    // The installer waits for this process to leave, then opens the new version.
+    installUpdate: async () => {
+      const ok = Boolean(updater && (await updater.install()));
+      if (ok) setImmediate(quit);
+      return ok;
+    },
     captureKey: () => core.captureNext(),
     // The UI leaves to restart with the GPU; reopen settings if they were open.
     restartUi: (reopen) => {
@@ -198,6 +228,7 @@ function createService({ core, shell = null, launchUi, quit }) {
     pushState,
     stop() {
       stopping = true;
+      if (updater) updater.stop();
       if (ui) ui.emit('quit');
     },
     hasUi: () => ui !== null

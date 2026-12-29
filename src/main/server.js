@@ -45,7 +45,9 @@ function originAllowed(origin, hostHeader) {
   return origin === 'http://' + hostHeader;
 }
 
-function createServer({ srcDir, imagesDir, hub, getConfigMessage }) {
+// getConfigMessage(profile) and getView(profile): for a source opened with ?profile=<name>, else undefined.
+// onSources: a source came or went.
+function createServer({ srcDir, imagesDir, hub, getConfigMessage, getView = () => null, onSources = () => {} }) {
   let httpServer = null;
   let wss = null;
   let current = null; // { port, lan }
@@ -90,15 +92,24 @@ function createServer({ srcDir, imagesDir, hub, getConfigMessage }) {
     if (socket.readyState === socket.OPEN) socket.send(JSON.stringify(obj));
   }
 
+  // The state snapshot after a rebuild releases keys let go while hidden or filtered.
+  function sendConfig(socket) {
+    socket.client.setView(getView(socket.profile));
+    sendJSON(socket, getConfigMessage(socket.profile));
+    sendJSON(socket, { t: 'state', down: socket.client.held() });
+  }
+
   function onConnection(socket, req) {
     let role = 'overlay';
     try {
-      role = new URL(req.url, 'http://x').searchParams.get('role') || 'overlay';
+      const q = new URL(req.url, 'http://x').searchParams;
+      role = q.get('role') || 'overlay';
+      socket.profile = q.get('profile') || undefined;
     } catch (err) { /* default */ }
     socket.role = role;
     socket.client = hub.addClient((msg) => sendJSON(socket, msg));
-    sendJSON(socket, getConfigMessage());
-    sendJSON(socket, { t: 'state', down: hub.heldKeys() });
+    sendConfig(socket);
+    onSources();
 
     socket.on('message', (data) => {
       let msg;
@@ -109,7 +120,10 @@ function createServer({ srcDir, imagesDir, hub, getConfigMessage }) {
       }
       if (msg && (msg.t === 'hello' || msg.t === 'hz')) socket.client.setRate(msg.hz);
     });
-    socket.on('close', () => socket.client.close());
+    socket.on('close', () => {
+      socket.client.close();
+      onSources();
+    });
     socket.on('error', () => socket.client.close());
   }
 
@@ -163,14 +177,12 @@ function createServer({ srcDir, imagesDir, hub, getConfigMessage }) {
 
   function broadcastConfig() {
     if (!wss) return;
-    // The state snapshot after a rebuild releases keys let go while hidden or filtered.
-    const text = JSON.stringify(getConfigMessage());
-    const state = JSON.stringify({ t: 'state', down: hub.heldKeys() });
-    for (const c of wss.clients) {
-      if (c.readyState !== c.OPEN) continue;
-      c.send(text);
-      c.send(state);
-    }
+    for (const c of wss.clients) if (c.client) sendConfig(c);
+  }
+
+  // Profiles shown by sources pinned to one.
+  function pinned() {
+    return wss ? [...wss.clients].filter((c) => c.readyState === c.OPEN && c.profile).map((c) => c.profile) : [];
   }
 
   function obsSourceCount() {
@@ -189,6 +201,7 @@ function createServer({ srcDir, imagesDir, hub, getConfigMessage }) {
     },
     broadcastConfig,
     obsSourceCount,
+    pinned,
     status: () => ({ listening: current !== null, port: current && current.port, lan: current && current.lan, error: lastError })
   };
 }

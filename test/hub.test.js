@@ -76,7 +76,7 @@ test('OS auto-repeat is dropped', () => {
 test('keys the layout does not show are never forwarded', () => {
   const { hub, clock } = setup();
   const out = [];
-  hub.addClient((m) => out.push(m), 60);
+  const c = hub.addClient((m) => out.push(m), 60);
   for (const k of ['p', 'a', 's', 's', 'enter']) {
     hub.key(k, true);
     hub.key(k, false);
@@ -84,7 +84,7 @@ test('keys the layout does not show are never forwarded', () => {
   clock.advance(50);
   const sent = out.flatMap((m) => m.e || []);
   assert.deepStrictEqual(sent, ['+a', '-a']);
-  assert.deepStrictEqual(hub.heldKeys(), []);
+  assert.deepStrictEqual(c.held(), []);
 });
 
 test('1000 Hz mouse is read once per frame and total motion is preserved', () => {
@@ -179,4 +179,28 @@ test('connecting a client re-reads motion so the raw input module wakes us again
   assert.strictEqual(reads, 0);
   hub.addClient(() => {});
   assert.strictEqual(reads, 1);
+});
+
+test('each client gets only the keys and movement of its own view', () => {
+  let reads = 0;
+  const { hub, clock } = setup(() => (reads++, { dx: 1, dy: 0 }));
+  const main = [];
+  const pinned = [];
+  hub.addClient((m) => main.push(m), 60);
+  const p = hub.addClient((m) => pinned.push(m), 60);
+  p.setView({ names: ['p'], motion: false });
+  for (const k of ['w', 'p', 'z']) hub.key(k, true);
+  hub.motion();
+  clock.advance(50);
+  assert.deepStrictEqual(main.flatMap((m) => m.e || []), ['+w']);
+  assert.ok(main.some((m) => m.m));
+  assert.deepStrictEqual(pinned, [{ t: 'in', e: ['+p'] }]);
+  assert.deepStrictEqual(p.held(), ['p']);
+  // movement nobody wants is read once somebody does, or the raw input module never wakes us again
+  hub.setFilter(['w'], false);
+  hub.motion();
+  const before = reads;
+  p.setView(null);
+  hub.setFilter(['w'], true);
+  assert.ok(reads > before);
 });

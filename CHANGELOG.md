@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.14.0
+- **Updates**: GlassKeys asks once whether to update automatically. When on, it looks for a new version each time it opens, downloads it in the background, checks it, and installs it at the next start (or when you press **Restart**), never while you are streaming. Off until you turn it on: no requests are made before that. The portable version tells you and links to the download.
+- **Advanced → Start with Windows**.
+- **Setup → OBS → Profile**: an OBS source can stay on one profile, so each scene can show its own overlay.
+- **Next profile** hotkey. A hotkey another app already uses is marked "In use".
+
 ## 0.13.0
 - **Keys → Image**: put your own picture (PNG, JPG or WebP) behind the board, inside every key and the mouse, or only on pressed keys. Fill or whole, opacity, blur, dim and focus point.
 - Exported profiles carry their image.

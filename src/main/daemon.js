@@ -71,7 +71,7 @@ async function quit() {
 (async () => {
   core = createCore({ configDir: dir });
   await core.start();
-  service = createService({ core, launchUi, quit });
+  service = createService({ core, launchUi, quit, version: require('../../package.json').version });
   const native = loadRawInput();
   shell = createNativeShell(native, { icon: ICON, onEvent: (ev) => service.onShell(ev) });
   service.setShell(shell);

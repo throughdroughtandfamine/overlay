@@ -689,7 +689,8 @@
 
   let retry = 500;
   function connect() {
-    socket = new WebSocket(`ws://${location.host}/?role=${encodeURIComponent(role)}`);
+    const pin = new URLSearchParams(location.search).get('profile');
+    socket = new WebSocket(`ws://${location.host}/?role=${encodeURIComponent(role)}` + (pin ? `&profile=${encodeURIComponent(pin)}` : ''));
     socket.onopen = () => {
       retry = 500;
       statusEl.hidden = true;

@@ -26,7 +26,7 @@ function createNativeShell(native, { icon, tooltip = 'GlassKeys', onEvent }) {
   const state = native.shellStart((v) => {
     const kind = Math.floor(v / 65536);
     const id = v % 65536;
-    onEvent(kind === 1 ? { type: 'click' } : kind === 3 ? { type: 'hotkey', id } : { type: 'menu', id });
+    onEvent(kind === 1 ? { type: 'click' } : kind === 3 ? { type: 'hotkey', id } : kind === 4 ? { type: 'taken', id } : { type: 'menu', id });
   }, icon, tooltip);
   if (!state) return null;
   return {

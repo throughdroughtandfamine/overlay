@@ -23,7 +23,7 @@ public static class K {
   }
   console.log('tray icon shown:', shell.trayShown);
   shell.menu([{ id: 7, label: 'Settings…', bold: true }, { type: 'separator' }, { label: 'Profile', submenu: [{ id: 100, label: 'Default', radio: true, checked: true }] }, { id: 2, label: 'Quit' }]);
-  shell.hotkeys([{ id: 1, accel: 'CommandOrControl+Alt+Shift+F11' }]);
+  shell.hotkeys([{ id: 1, accel: 'CommandOrControl+Alt+Shift+F11' }, { id: 2, accel: 'CommandOrControl+Alt+Shift+F11' }]); // the second is taken
   await sleep(300);
   native.shellCommand('7'); // a menu pick, as the popup menu reports it
   // Ctrl+Alt+Shift+F11 through SendInput: RegisterHotKey must see it.
@@ -33,8 +33,9 @@ public static class K {
   console.log('events:', JSON.stringify(events));
   const menuOk = events.some((e) => e.type === 'menu' && e.id === 7);
   const hotkeyOk = events.some((e) => e.type === 'hotkey' && e.id === 1);
-  if (!menuOk || !hotkeyOk) {
-    console.log(`FAIL: menu ${menuOk ? 'ok' : 'missing'}, hotkey ${hotkeyOk ? 'ok' : 'missing'}`);
+  const takenOk = events.some((e) => e.type === 'taken' && e.id === 2);
+  if (!menuOk || !hotkeyOk || !takenOk) {
+    console.log(`FAIL: menu ${menuOk ? 'ok' : 'missing'}, hotkey ${hotkeyOk ? 'ok' : 'missing'}, taken hotkey ${takenOk ? 'ok' : 'missing'}`);
     process.exit(1);
   }
   console.log('PASS: native tray menu and global hotkey');

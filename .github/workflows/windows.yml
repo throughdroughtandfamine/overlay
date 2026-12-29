@@ -2,13 +2,13 @@ name: Windows build
 
 on:
   push:
-    branches: [claude/admiring-allen-82ldwl, main]
+    branches: [claude/admiring-allen-82ldwl, main, claude/affectionate-feynman-yf17wx] # the last one: build and test only
     paths-ignore: ['README.md', 'PLAN.md', 'docs/**']
   workflow_dispatch:
 
 # Two quick pushes: the older run is cancelled, so it can never overwrite a newer download.
 concurrency:
-  group: windows-release
+  group: windows-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -44,12 +44,19 @@ jobs:
       - name: Input diagnostic (full app with its windows)
         continue-on-error: true
         run: node tools/diag/windows-input.js --app dist/win-unpacked/GlassKeys.exe
+      - name: Start with Windows
+        run: npx electron tools/diag/windows-login.js
+      # Must pass before anything is published: a broken updater can't be fixed by an update.
+      - name: Install, update, restart, uninstall
+        timeout-minutes: 8
+        run: node tools/diag/windows-update.js dist/GlassKeys-Setup.exe
       - uses: actions/upload-artifact@v4
         with:
           name: GlassKeys-windows
           path: dist/*.exe
       # A permanent release per version (from CHANGELOG.md), created once.
       - name: Publish the version release
+        if: github.ref != 'refs/heads/claude/affectionate-feynman-yf17wx'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -63,6 +70,7 @@ jobs:
           gh release create "$V" dist/*.exe --target "$GITHUB_SHA" --title "GlassKeys $V" --notes-file notes.md
       # One rolling release so the download link never changes.
       - name: Publish to the "latest" release
+        if: github.ref != 'refs/heads/claude/affectionate-feynman-yf17wx'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}

@@ -37,6 +37,8 @@ function createMirror(peer) {
     save: (c) => peer.request('save', c),
     savePosition: (key, pos) => peer.request('savePosition', key, pos),
     setEdit: (on) => peer.request('setEdit', on),
+    checkUpdate: () => peer.request('checkUpdate'),
+    installUpdate: () => peer.request('installUpdate'),
     captureNext: () => peer.request('captureKey'),
     quitAll: () => peer.request('quit')
   };

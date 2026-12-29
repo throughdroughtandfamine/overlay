@@ -1,7 +1,7 @@
 {
   "name": "glasskeys",
   "productName": "GlassKeys",
-  "version": "0.13.0",
+  "version": "0.14.0",
   "description": "Smooth, minimal keyboard and mouse input overlay for streaming and recording. Input never leaves your PC and is never stored.",
   "license": "GPL-3.0-or-later",
   "author": "GlassKeys contributors",
@@ -73,7 +73,8 @@
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
       "artifactName": "${productName}-Setup.${ext}",
-      "license": "LICENSE"
+      "license": "LICENSE",
+      "include": "build/installer.nsh"
     },
     "portable": {
       "artifactName": "${productName}-Portable.${ext}"

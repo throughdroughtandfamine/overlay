@@ -21,6 +21,10 @@ contextBridge.exposeInMainWorld('gk', {
   openConfig: call('shell:config'),
   openThemes: call('shell:themes'),
   fixFirewall: call('firewall:fix'),
+  checkUpdate: call('update:check'),
+  installUpdate: call('update:install'),
+  openRelease: call('update:page'),
+  setStartup: call('startup:set'),
   copy: call('clipboard:write'),
   onState(cb) {
     const h = (e, s) => cb(s);

@@ -113,9 +113,24 @@
           "type": "string",
           "default": "CommandOrControl+Alt+Shift+H",
           "description": "Electron accelerator; empty to disable."
+        },
+        "nextProfile": {
+          "type": "string",
+          "default": "",
+          "description": "Electron accelerator; empty to disable."
         }
       },
       "additionalProperties": false
+    },
+    "updates": {
+      "type": "string",
+      "enum": [
+        "ask",
+        "on",
+        "off"
+      ],
+      "default": "ask",
+      "description": "on: when GlassKeys opens, ask GitHub for a new version, download it and install it at the next start. ask and off: no requests."
     },
     "profiles": {
       "type": "object",

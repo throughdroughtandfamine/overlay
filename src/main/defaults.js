@@ -51,7 +51,8 @@ function defaultConfig() {
     server: { port: 8766, lan: false },
     input: { capture: 'auto' },
     overlayWindow: { enabled: false, clickThrough: true, positions: {} },
-    hotkeys: { toggleEdit: 'CommandOrControl+Alt+Shift+E', toggleOverlay: 'CommandOrControl+Alt+Shift+H' },
+    hotkeys: { toggleEdit: 'CommandOrControl+Alt+Shift+E', toggleOverlay: 'CommandOrControl+Alt+Shift+H', nextProfile: '' },
+    updates: 'ask',
     profiles: { Default: defaultProfile() }
   };
 }
