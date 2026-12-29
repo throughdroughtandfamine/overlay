@@ -115,7 +115,7 @@ async function runStyle(browser, style, theme, mutate) {
   for (const theme of ['smoke-glass', 'steel', 'frost', 'glacier', 'blueprint', 'outline', 'esports', 'neon-glass']) cases.push(['spring', theme]);
   cases.push(['spring', 'retro', (p) => { p.layout.caption = true; }]);
   cases.push(['spring', 'lava', (p) => { p.themeOverrides = { idleKeys: 0.4, board: 'floating' }; p.layout.keys[0].color = '#22e6ff'; }]);
-  cases.push(['spring', 'prism', (p) => { p.animation = { preset: 'bouncy' }; p.layout.mouse.shape = 'pro'; }]);
+  cases.push(['spring', 'prism', (p) => { p.animation = { preset: 'bouncy', tilt: 1, lean: 1 }; p.layout.mouse.shape = 'pro'; }]);
   cases.push(['spring', 'carbon', (p) => { p.animation = { preset: 'soft' }; p.layout.mouse.shape = 'contour'; }]);
   cases.push(['spring', 'retro', (p) => { p.layout.mouse.buttons.side = true; }]);
   for (const shape of ['mouse', 'contour', 'panel']) cases.push(['spring', 'clear-glass', (p) => { p.layout.mouse.shape = shape; p.layout.mouse.buttons.side = true; }]);

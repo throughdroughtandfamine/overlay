@@ -278,17 +278,23 @@
   };
 
   function go(t) {
+    const was = document.querySelector('.side > button.active');
+    const from = was && t !== tab && was.getBoundingClientRect();
     tab = t;
     for (const x of document.querySelectorAll('.side > button')) x.classList.toggle('active', x.dataset.tab === t);
     render();
     main.scrollTop = 0;
+    if (!from) return;
+    glide(document.querySelector('.side > button.active'), from);
+    if (tab !== 'customise') enter(main.firstElementChild); // the panel brings its own
   }
   for (const b of document.querySelectorAll('.side > button')) b.onclick = () => go(b.dataset.tab);
 
   // Hover-only tips, a few words each.
   const TIPS = {
     'See-through': 'How much of the game shows through the keys',
-    Lean: 'Board gives toward a pressed key; mouse leans into movement',
+    'Mouse lean': 'Leans into its movement; uses more GPU',
+    'Board tilt': 'Gives toward the key you press; uses more GPU',
     'Frame rate': 'Lower is lighter on fast monitors',
     Focus: 'Fade keys that aren\'t pressed',
     Gap: 'Space between keys',
@@ -359,8 +365,37 @@
     return row(label, h('div', { class: 'switch' }, i, h('span')));
   }
 
+  // ---- Motion: short, transform and opacity only, off when Windows asks for less of it.
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  const OUT = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
+  // New content rises in, one piece after the other.
+  function enter(box) {
+    if (still.matches) return;
+    [...box.children].slice(0, 8).forEach((c, i) => c.animate([{ opacity: 0, transform: 'translateY(10px)' }, {}], { duration: 280, delay: i * 28, easing: OUT, fill: 'backwards' }));
+  }
+  // The highlight (::before of the chosen button) glides from where it was.
+  function glide(to, from) {
+    if (still.matches || !from || !to || !to.isConnected) return;
+    const r = to.getBoundingClientRect();
+    if (!r.width || !from.width) return;
+    to.animate([{ transform: `translate(${from.left - r.left}px, ${from.top - r.top}px) scale(${from.width / r.width}, ${from.height / r.height})` }, { transform: 'none' }],
+      { duration: 300, easing: OUT, pseudoElement: '::before' });
+  }
+
+  let picking = null; // the control is rebuilt by its own click: { key, from }
   function seg(options, value, onPick) {
-    return h('div', { class: 'seg' }, options.map(([v, text]) => h('button', { class: v === value ? 'on' : '', text, onclick: () => onPick(v) })));
+    const key = options.map(([v]) => v).join();
+    const box = h('div', { class: 'seg' }, options.map(([v, text]) => h('button', { class: v === value ? 'on' : '', text, 'aria-pressed': String(v === value), onclick: () => {
+      const on = box.querySelector('.on');
+      picking = on && { key, from: on.getBoundingClientRect() };
+      onPick(v);
+      picking = null;
+    } })));
+    if (picking && picking.key === key) {
+      const { from } = picking;
+      requestAnimationFrame(() => glide(box.querySelector('.on'), from));
+    }
+    return box;
   }
 
   function select(label, options, get, set, opts = {}) {
@@ -551,6 +586,11 @@
     store.set('backdrop', id);
     const img = store.get('bdImage', '');
     document.documentElement.style.setProperty('--bd-img', img ? `url("${img}")` : 'none');
+    if (pv.root.className !== 'stage bd-' + id && !still.matches) {
+      const old = h('div', { class: 'bdfade ' + pv.root.className.replace('stage ', '') }); // the last backdrop fades away
+      pv.root.prepend(old);
+      old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 320, easing: 'ease-out' }).onfinish = () => old.remove();
+    }
     pv.root.className = 'stage bd-' + id;
     const bar = $('#backdrops');
     bar.textContent = '';
@@ -581,6 +621,10 @@
   };
 
   function setZoom(z) {
+    if (ui.zoom !== z && !still.matches) {
+      pv.holder.classList.add('glide'); // only here: following a slider must be instant
+      setTimeout(() => pv.holder.classList.remove('glide'), 320);
+    }
     ui.zoom = z;
     const old = $('#zoomSeg');
     const next = seg([['fit', 'Fit'], ['100', '100%']], z, setZoom);
@@ -1395,7 +1439,8 @@
         h('div', { class: 'row dotrow', 'data-k': 'animation preset smooth snappy bouncy soft instant motion' }, h('label', { text: 'Feel' }),
           seg([['smooth', 'Smooth'], ['snappy', 'Snappy'], ['bouncy', 'Bouncy'], ['soft', 'Soft'], ['instant', 'Instant']], a.preset, (pr) => edit(() => toPreset(pr), { now: true, rerender: true })))),
       card('Depth',
-        slider('Lean', () => Math.round(v('lean') * 100), (x) => (a.lean = x / 100), 0, 200, 5),
+        slider('Mouse lean', () => Math.round(v('lean') * 100), (x) => (a.lean = x / 100), 0, 200, 5),
+        slider('Board tilt', () => Math.round(v('tilt') * 100), (x) => (a.tilt = x / 100), 0, 200, 5),
         adv ? select('Frame rate', [['60', 'Up to 60'], ['120', 'Up to 120'], ['0', 'Every refresh']], () => String(a.maxFps ?? 120), (x) => (a.maxFps = +x)) : null),
       card('Idle fade',
         slider('Fade after (s)', () => a.idleFadeSec || 0, set('idleFadeSec'), 0, 60, 1),
@@ -1460,6 +1505,9 @@
     const controls = () => [...body.querySelectorAll('button, input, select')];
     const at = body.dataset.s === ui.section ? controls().indexOf(document.activeElement) : -1;
     body.textContent = '';
+    const fresh = body.dataset.s !== ui.section && !ui.query;
+    const was = fresh && main.querySelector('.ptabs button.on');
+    const from = was && was.getBoundingClientRect();
     for (const b of main.querySelectorAll('.ptabs button')) {
       b.classList.toggle('on', !ui.query && b.dataset.s === ui.section);
       b.setAttribute('aria-selected', String(!ui.query && b.dataset.s === ui.section));
@@ -1478,6 +1526,10 @@
       body.scrollTop = keep;
       const c = at >= 0 && controls()[at];
       if (c) c.focus({ preventScroll: true });
+      if (fresh) {
+        glide(main.querySelector('.ptabs button.on'), from);
+        enter(body);
+      }
       return;
     }
     // search: every control of every section, filtered by its label (and hover tip)
@@ -1576,8 +1628,9 @@
 
   function renderWelcome() {
     const p = prof();
-    const next = () => { welcome.step++; render(); };
-    const back = welcome.step ? h('button', { class: 'ghost', text: 'Back', onclick: () => { welcome.step--; render(); } }) : h('span');
+    const step = (d) => { welcome.step += d; render(); enter(main.firstElementChild); };
+    const next = () => step(1);
+    const back = welcome.step ? h('button', { class: 'ghost', text: 'Back', onclick: () => step(-1) }) : h('span');
     const finish = () => edit(() => {
       cfg.welcome = false;
       if (welcome.mode === 'nvidia') cfg.overlayWindow.enabled = true;

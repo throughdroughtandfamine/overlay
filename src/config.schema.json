@@ -1089,7 +1089,13 @@
           "type": "number",
           "minimum": 0,
           "maximum": 2,
-          "description": "How far the board gives toward a pressed key and the mouse leans into its movement. 0 = still."
+          "description": "How far the mouse leans into its movement. Redraws the mouse while it moves; 0 = off."
+        },
+        "tilt": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2,
+          "description": "How far the board gives toward a pressed key. Redraws the whole board while it moves; 0 = off."
         },
         "maxFps": {
           "type": "integer",

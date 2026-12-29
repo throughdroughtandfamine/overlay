@@ -139,7 +139,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     await tile.hover();
     await tile.locator('.star').click();
     await sleep(300);
-    const firstTile = await win.locator('.tile .tname').first().innerText();
+    const firstTile = await win.locator('.tile .tname').first().textContent(); // may be off screen
     await win.setInputFiles('#bdFile', path.join(ROOT, 'docs', 'hero.png'));
     await sleep(800);
     const bd = await win.getAttribute('#preview', 'class');

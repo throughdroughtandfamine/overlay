@@ -72,7 +72,7 @@ test('loop sleeps after settling, even while a key stays held', () => {
   const end = runUntilIdle(e, 144, 1000);
   assert.ok(end - 1000 < 1000, `settled in ${end - 1000} ms`);
   assert.strictEqual(e.out.press[0], 1);
-  assert.ok(Math.abs(e.out.scale[0] - 0.96) < 0.001);
+  assert.ok(Math.abs(e.out.scale[0] - 0.94) < 0.001);
   assert.strictEqual(e.frame(end + 500), false);
 });
 
@@ -213,14 +213,14 @@ test('a press leans the board toward the key, then it lies exactly flat and the 
     assert.deepStrictEqual([...e.out.lean], [0, 0, 0]);
     return far;
   };
-  const [x, y, z] = run({ preset: 'smooth' });
+  const [x, y, z] = run({ preset: 'smooth', tilt: 1 });
   assert.ok(x > 0.2 && y < -0.1 && z > 0.3, `${x} ${y} ${z}`);
   assert.deepStrictEqual(run({ preset: 'instant' }), [0, 0, 0]);
-  assert.deepStrictEqual(run({ preset: 'smooth', lean: 0 }), [0, 0, 0]);
+  assert.deepStrictEqual(run({ preset: 'smooth' }), [0, 0, 0]);
 });
 
 test('fast typing never tips the board over', () => {
-  const e = engine({ preset: 'bouncy', lean: 2 });
+  const e = engine({ preset: 'bouncy', tilt: 2 });
   e.setPos(0, 1, 1);
   let max = 0;
   for (let t = 1000; t < 4000; t += 16) {

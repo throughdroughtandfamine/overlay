@@ -273,7 +273,9 @@
         if (bg && bg.show === 'keys' && bg.mouse) picture(pb, layout.panel, false);
       }
     }
-    const cut = (e, d) => { if (e) e.style.clipPath = `path('${d}')`; };
+    // The two specks sit just outside the part and show nothing: they make the clip larger than the
+    // part, or OBS 30 (Chromium 103) leaks a hairline along the part's box while it is pressed.
+    const cut = (e, it) => { if (e) e.style.clipPath = `path('${it.clip} M-9 -9h.01v.01Z M${it.w + 9} ${it.h + 9}h.01v.01Z')`; };
 
     const icons = theme.icons !== false;
     const content = (parent, it) => {
@@ -324,7 +326,7 @@
       const on = el('div', 'k-on', inner);
       if (it.clip) {
         // a part of the mouse shell: cut to the shell, its outer edge drawn as a line
-        [base, glow, on, fill && fill.parentNode, fx && fx.parentNode, k.querySelector('.k-skirt')].forEach((e) => cut(e, it.clip));
+        [base, glow, on, fill && fill.parentNode, fx && fx.parentNode, k.querySelector('.k-skirt')].forEach((e) => cut(e, it));
         svgPath(base, 'k-line', it.clip);
         svgPath(on, 'k-line', it.clip);
       }

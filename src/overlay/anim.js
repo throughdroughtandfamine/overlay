@@ -11,7 +11,8 @@
   const REF_SPEED = 1500; // px/s that maps to n = 1 at sensitivity 1
   const WHEEL_K = 900; // wheel spin spring (critically damped): one notch settles in ~150 ms
 
-  // Board lean: a press nudges the board toward the key; the spring brings it back flat.
+  // Mouse lean and board tilt are opt-in: they redraw the mouse, or the whole board, while it moves.
+  // Tilt: a press nudges the board toward the key; the spring brings it back flat.
   const LEAN_K = 240;
   const LEAN_C = 2 * 0.5 * Math.sqrt(LEAN_K);
   const LEAN_KICK = 26;
@@ -26,13 +27,13 @@
   };
 
   const PRESETS = {
-    smooth: { attackMs: 40, minHoldMs: 60, releaseMs: 240, releaseEase: 'easeOutCubic', pressScale: 0.96, stiffness: 700, damping: 0.7, glow: 0.6, glowMs: 280, lean: 1 },
-    snappy: { attackMs: 10, minHoldMs: 45, releaseMs: 110, releaseEase: 'easeOutQuad', pressScale: 0.95, stiffness: 1500, damping: 0.85, glow: 0.4, glowMs: 160, lean: 0.7 },
+    smooth: { attackMs: 30, minHoldMs: 60, releaseMs: 250, releaseEase: 'easeOutCubic', pressScale: 0.94, stiffness: 900, damping: 0.55, glow: 0.7, glowMs: 340, lean: 0, tilt: 0 },
+    snappy: { attackMs: 10, minHoldMs: 45, releaseMs: 110, releaseEase: 'easeOutQuad', pressScale: 0.95, stiffness: 1500, damping: 0.85, glow: 0.4, glowMs: 160, lean: 0, tilt: 0 },
     // underdamped spring: the key overshoots and settles with a small bounce
-    bouncy: { attackMs: 25, minHoldMs: 60, releaseMs: 300, releaseEase: 'easeOutQuart', pressScale: 0.93, stiffness: 900, damping: 0.38, glow: 0.55, glowMs: 320, lean: 1.5 },
+    bouncy: { attackMs: 25, minHoldMs: 60, releaseMs: 300, releaseEase: 'easeOutQuart', pressScale: 0.93, stiffness: 900, damping: 0.38, glow: 0.55, glowMs: 320, lean: 0, tilt: 0 },
     // slow, gentle fades for calm streams
-    soft: { attackMs: 70, minHoldMs: 80, releaseMs: 420, releaseEase: 'easeOutQuart', pressScale: 0.97, stiffness: 420, damping: 0.9, glow: 0.45, glowMs: 480, lean: 0.7 },
-    instant: { attackMs: 0, minHoldMs: 35, releaseMs: 0, releaseEase: 'linear', pressScale: 1, stiffness: 0, damping: 1, glow: 0, glowMs: 0, lean: 0 }
+    soft: { attackMs: 70, minHoldMs: 80, releaseMs: 420, releaseEase: 'easeOutQuart', pressScale: 0.97, stiffness: 420, damping: 0.9, glow: 0.45, glowMs: 480, lean: 0, tilt: 0 },
+    instant: { attackMs: 0, minHoldMs: 35, releaseMs: 0, releaseEase: 'linear', pressScale: 1, stiffness: 0, damping: 1, glow: 0, glowMs: 0, lean: 0, tilt: 0 }
   };
 
   const MOUSE_DEFAULTS = {
@@ -157,11 +158,11 @@
       rel[i] = Infinity;
       down[i] = 1;
       fxAt[i] = t;
-      if (leans[i] && A.lean > 0) {
+      if (leans[i] && A.tilt > 0) {
         // a push has less effect the further the board already leans that way, so fast typing never adds up
         for (let j = 0; j < 3; j++) {
-          const v = (j === 0 ? posX[i] : j === 1 ? posY[i] : 1) * LEAN_KICK * A.lean;
-          const room = Math.max(0, 1 - (lean[j] * Math.sign(v)) / (0.8 * A.lean));
+          const v = (j === 0 ? posX[i] : j === 1 ? posY[i] : 1) * LEAN_KICK * A.tilt;
+          const room = Math.max(0, 1 - (lean[j] * Math.sign(v)) / (0.8 * A.tilt));
           if (Math.abs(leanV[j]) < Math.abs(v) || leanV[j] * v < 0) leanV[j] += (v - leanV[j]) * Math.min(1, room);
         }
         leaning = true;

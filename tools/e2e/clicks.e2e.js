@@ -33,11 +33,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const failures = [];
   // the profile menu opens above the preview; Escape closes it
   await win.click('#profileMenuBtn');
+  await win.waitForTimeout(350); // it fades in and out
   const reachable = await win.evaluate(() => [...document.querySelectorAll('#profileMenu button')].every((b) => {
     const r = b.getBoundingClientRect();
     return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === b;
   }));
   await win.keyboard.press('Escape');
+  await win.waitForTimeout(350);
   if (!reachable || !(await win.locator('#profileMenu').isHidden())) failures.push('profile menu');
   let checked = 0;
 

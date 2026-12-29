@@ -50,7 +50,7 @@ html, body {
 .plate { --rim-w: var(--bw); --rim-rgb: var(--plate-border-rgb); --rim-a: var(--plate-border-a); }
 .plate-frame .plate { --rim-w: calc(var(--bw) * 1.6); }
 .cut .k-base::after, .sc .k-base::after, .board-chamfered .plate::after { display: none; }
-.mp-line, .k-base .k-line { -webkit-mask-image: linear-gradient(165deg, #000 0%, rgba(0, 0, 0, 0.62) 55%, rgba(0, 0, 0, 0.9) 100%); }
+.mp-line, .k-base .k-line { -webkit-mask-image: linear-gradient(165deg, #000 0%, rgba(0, 0, 0, 0.8) 55%, #000 100%); }
 
 /* Animated layer: depress scale. */
 .k-in {

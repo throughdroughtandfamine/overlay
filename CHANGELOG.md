@@ -1,6 +1,13 @@
 # Changelog
 
 ## 0.14.0
+- **New look**: light catches the rim of the keys, the board and the mouse, and pressed keys glow from within. In every theme.
+- Smooth, the default feel: keys press deeper, spring back livelier and glow richer.
+- **Motion → Mouse lean** and **Board tilt** (both off by default): the mouse leans into its movement, and the board gives toward the key you press.
+- The overlay fades in and out when it starts, when you hide it and when the profile changes.
+- **Settings**: highlights glide, pages and cards rise in, switches and buttons spring, menus and messages fade. Follows the Windows "reduce motion" setting.
+- Fixed: OBS 30 showed a faint box around a pressed mouse button.
+- Lighter on fast monitors: up to 120 frames per second by default (Motion → Frame rate, Advanced), instead of every refresh. Settings no longer blurs areas with nothing behind them.
 - **Updates**: GlassKeys asks once whether to update automatically. When on, it looks for a new version each time it opens, downloads it in the background, checks it, and installs it at the next start (or when you press **Restart**), never while you are streaming. Off until you turn it on: no requests are made before that. The portable version tells you and links to the download.
 - **Advanced → Start with Windows**.
 - **Setup → OBS → Profile**: an OBS source can stay on one profile, so each scene can show its own overlay.
