@@ -567,8 +567,17 @@
     pv.timer = setTimeout(() => { pv.stuck = true; updatePreview(); }, 5000);
   });
   const post = (msg) => pv.frame.contentWindow && pv.frame.contentWindow.postMessage(msg, '*');
-  const showLook = (theme, profile) => post({ gk: 'look', theme, profile });
-  const clearLook = () => post({ gk: 'look', clear: true });
+  let peek = null; // the look being tried on: the preview takes its size, too
+  const showLook = (theme, profile) => {
+    post({ gk: 'look', theme, profile });
+    peek = { theme, layout: (profile || prof()).layout };
+    updatePreview();
+  };
+  const clearLook = () => {
+    post({ gk: 'look', clear: true });
+    peek = null;
+    updatePreview();
+  };
   // a short dip while the preview swaps to a new look
   const dip = () => pv.holder.animate([{ opacity: 1 }, { opacity: 0.25 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' });
 
@@ -623,8 +632,9 @@
     relight();
     $('#drawerBtn').textContent = sel && sel.kind === 'key' ? 'Key' : 'Settings';
     if (!document.body.classList.contains('cz')) return;
-    const t = resolvedTheme();
-    const size = GKLayout.outerSize(prof().layout, t);
+    const t = peek ? peek.theme : resolvedTheme();
+    const lay = peek ? peek.layout : prof().layout;
+    const size = GKLayout.outerSize(lay, t);
     const W = pv.root.clientWidth;
     const H = pv.root.clientHeight;
     const fit = Math.min(3, (W - 96) / size.width, (H - 96) / size.height);
@@ -637,7 +647,7 @@
     const s = t.scale || 1;
     const u = t.keySize * s;
     const g = t.gap * s;
-    const inset = GKLayout.build(prof().layout, Object.assign({}, t, { keySize: u, gap: g })).inset;
+    const inset = GKLayout.build(lay, Object.assign({}, t, { keySize: u, gap: g })).inset;
     geo = { k, s, u, g, t, EU: u * k, EG: g * k, PADX: (GKLayout.PAD * s + inset.x) * k, PADY: (GKLayout.PAD * s + inset.y) * k };
     Object.assign(pv.layer.style, { left: x + 'px', top: y + 'px', width: Math.max(0, W - x) + 'px', height: Math.max(0, H - y) + 'px' });
     if (!dragging) renderLayer();
@@ -1602,6 +1612,7 @@
   function fillPanel() {
     const body = $('#pbody');
     if (!body || !cfg) return;
+    if (peek) clearLook(); // its tile is about to be replaced and won't see the pointer leave
     const keep = body.dataset.s === ui.section && !ui.query ? body.scrollTop : 0;
     // the control in use is rebuilt too: keep the keyboard on it
     const controls = () => [...body.querySelectorAll('button, input, select')];
