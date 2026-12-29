@@ -33,7 +33,7 @@ const BACKDROP = `linear-gradient(180deg, #6f9fd8 0%, #b9d3ec 38%, #e9d7b0 46%, 
 
 (async () => {
   const themes = loadThemes();
-  const list = ids.length ? ids : Object.keys(themes).sort();
+  const list = ids.length ? ids : Object.keys(themes).filter((id) => !themes[id].retired).sort();
   const browser = await chromium.launch();
   const shots = [];
   for (const id of list) {

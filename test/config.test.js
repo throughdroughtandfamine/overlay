@@ -52,10 +52,12 @@ test('default config is valid without warnings', () => {
 
 test('built-in themes are complete and valid', () => {
   const themes = loadThemes();
-  assert.strictEqual(Object.keys(themes).length, 38);
+  assert.strictEqual(Object.values(themes).filter((t) => !t.retired).length, 13);
+  assert.strictEqual(Object.values(themes).filter((t) => t.retired).length, 30); // still load for overlays that use one
   const required = ['idle', 'idleBorder', 'idleText', 'highlight', 'highlightEdge', 'pressed', 'pressedBorder', 'pressedText', 'glow', 'panel', 'ring', 'indicator', 'indicatorGlow'];
   for (const [id, t] of Object.entries(themes)) {
     const w = [];
+    delete t.retired;
     normalize(t, { $ref: '#/definitions/theme' }, id, w);
     assert.deepStrictEqual(w, [], id);
     for (const k of required) assert.ok(t.colors[k], `${id} colors.${k}`);
@@ -151,7 +153,7 @@ test('a settings save never overwrites the overlay window position saved meanwhi
 test('every bundled layout is valid, uses known keys and a bundled theme', () => {
   const { KNOWN } = require('../src/shared/keys');
   const known = new Set(KNOWN);
-  const themes = new Set(fs.readdirSync(path.join(__dirname, '../src/themes')).map((f) => f.replace('.json', '')));
+  const themes = new Set(fs.readdirSync(path.join(__dirname, '../src/themes')).filter((f) => f.endsWith('.json')).map((f) => f.replace('.json', '')));
   const dir = path.join(__dirname, '../profiles');
   for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.glasskeys.json'))) {
     const { profile } = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
@@ -198,7 +200,7 @@ test('every Look names a bundled layout and theme', () => {
   assert.ok(looks.length >= 8);
   for (const l of looks) {
     assert.ok(names.has(l.layout), `${l.name}: layout ${l.layout}`);
-    assert.ok(themes[l.theme], `${l.name}: theme ${l.theme}`);
+    assert.ok(themes[l.theme] && !themes[l.theme].retired, `${l.name}: theme ${l.theme}`);
     assert.ok(['left', 'right', 'below', 'none'].includes(l.mouse), `${l.name}: mouse ${l.mouse}`);
   }
 });

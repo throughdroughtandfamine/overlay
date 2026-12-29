@@ -17,17 +17,17 @@
   "colors": {
     "idle": "rgba(14, 16, 22, 0.42)",
     "idleBorder": "rgba(255, 255, 255, 0.16)",
-    "idleText": "rgba(255, 255, 255, 0.9)",
+    "idleText": "#f2f4f8",
     "highlight": "rgba(255, 255, 255, 0.08)",
     "highlightEdge": "rgba(255, 255, 255, 0.14)",
-    "pressed": "#ffffff",
+    "pressed": "linear-gradient(180deg, #ffffff 0%, #dde2ec 100%)",
     "pressedBorder": "#ffffff",
-    "pressedText": "#0b0d12",
-    "glow": "rgba(255, 255, 255, 0.5)",
+    "pressedText": "#14171f",
+    "glow": "rgba(221, 226, 236, 0.7)",
     "panel": "rgba(14, 16, 22, 0.36)",
     "ring": "rgba(255, 255, 255, 0.12)",
-    "indicator": "#ffffff",
-    "indicatorGlow": "rgba(255, 255, 255, 0.55)"
+    "indicator": "#dde2ec",
+    "indicatorGlow": "rgba(221, 226, 236, 0.8)"
   },
   "cap": "glass",
   "effect": "sink",

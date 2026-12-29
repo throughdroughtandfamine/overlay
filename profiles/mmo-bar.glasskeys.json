@@ -2,7 +2,7 @@
   "glasskeysProfile": 1,
   "name": "MMO Bar",
   "profile": {
-    "theme": "graphite",
+    "theme": "smoke-glass",
     "themeOverrides": {
       "keySize": 50
     },

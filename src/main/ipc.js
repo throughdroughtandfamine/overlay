@@ -148,6 +148,7 @@ function registerIpc(core, { firewallScript, overlay }) {
     const id = builtin[slug] ? slug + '-custom' : slug;
     const out = Object.assign({}, theme, { name });
     delete out.id;
+    delete out.retired;
     fs.mkdirSync(core.store.themesDir, { recursive: true });
     fs.writeFileSync(path.join(core.store.themesDir, id + '.json'), JSON.stringify(out, null, 2) + '\n');
     for (let i = 0; i < 30 && !core.themes()[id]; i++) await new Promise((r) => setTimeout(r, 100));

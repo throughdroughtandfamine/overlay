@@ -27,7 +27,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await win.screenshot({ path: OUT + '-2.png' });
   await win.click('.tile >> text=Clean FPS');
   await win.waitForSelector('text=Pick a theme');
-  await win.click('.tile >> text=Esports');
+  await win.click('.tile >> text=Aurora');
   await sleep(300);
   await win.screenshot({ path: OUT + '-3.png' });
   const href = await win.getAttribute('.dragobs', 'href');
@@ -37,7 +37,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const c = JSON.parse(fs.readFileSync(path.join(cfgDir, 'config.json'), 'utf8'));
   const fps = JSON.parse(fs.readFileSync(path.join(ROOT, 'profiles/fps-compact.glasskeys.json'), 'utf8')).profile.layout;
   const p = c.profiles[c.activeProfile];
-  const ok = c.welcome === false && !c.overlayWindow.enabled && p.theme === 'esports' &&
+  const ok = c.welcome === false && !c.overlayWindow.enabled && p.theme === 'aurora' &&
     JSON.stringify(p.layout.keys) === JSON.stringify(fps.keys) && /layer-width=\d+&layer-height=\d+/.test(href);
   console.log('first run:', ok ? 'OK' : 'FAIL ' + JSON.stringify({ welcome: c.welcome, theme: p.theme, href }));
   console.log('page errors:', errors.length ? errors : 'none');

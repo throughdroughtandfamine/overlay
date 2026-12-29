@@ -72,13 +72,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const renamed = keysNow().some((k) => k.label === 'GO');
     await win.locator('#editLayer .ek[title="GO"]').click();
     await sleep(300);
-    await win.click('.row[data-k^="pressed colour"] .dot[title="#ff5f6d"]');
+    await win.click('.row[data-k^="pressed colour"] .dot[title="#ff9ba1"]');
     await sleep(600);
     const colored = keysNow().find((k) => k.label === 'GO').color;
     const fr = win.frames().find((f) => f.url().includes('role=preview'));
     const press = await fr.evaluate(() => [...document.querySelectorAll('.k')].find((k) => k.textContent.includes('GO'))?.style.getPropertyValue('--press'));
     await win.screenshot({ path: OUT + '-layout2.png' });
-    const ok = added.length === 2 && added[0].codes[0] === 'g' && added[1].x === added[0].x + 1 && added[1].y === added[0].y && renamed && colored === '#ff5f6d' && /#ff5f6d/.test(press);
+    const ok = added.length === 2 && added[0].codes[0] === 'g' && added[1].x === added[0].x + 1 && added[1].y === added[0].y && renamed && colored === '#ff9ba1' && /#ff9ba1/.test(press);
     console.log('add, rename, colour:', ok ? 'OK' : 'FAIL ' + JSON.stringify({ added, renamed, colored, press }));
   }
 
@@ -135,7 +135,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const shape = cfgNow().profiles.Default.layout.mouse.shape;
     await win.click('.ptabs >> text=Theme');
     await sleep(300);
-    const tile = win.locator('.tile', { hasText: 'Terminal' });
+    const tile = win.locator('.tile', { hasText: 'Aurora' });
     await tile.hover();
     await tile.locator('.star').click();
     await sleep(300);
@@ -155,7 +155,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     await win.click('.row[data-k^="size"] .seg >> text=L');
     await sleep(500);
     const scale = cfgNow().profiles.Default.themeOverrides.scale;
-    const ok = jumped === 'mouse' && shape === 'pro' && firstTile === 'Terminal' && /bd-image/.test(bd) && unchanged && scale === 1.3;
+    const ok = jumped === 'mouse' && shape === 'pro' && firstTile === 'Aurora' && /bd-image/.test(bd) && unchanged && scale === 1.3;
     console.log('customise:', ok ? 'OK' : 'FAIL ' + JSON.stringify({ jumped, shape, firstTile, bd, unchanged, scale }));
   }
   for (const sec of ['Theme', 'Keys', 'Layout', 'Mouse', 'Motion']) {

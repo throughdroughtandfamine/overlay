@@ -20,20 +20,20 @@
   "plate": "glass",
   "icons": true,
   "colors": {
-    "idle": "rgba(255, 170, 110, 0.08)",
-    "idleBorder": "rgba(255, 185, 130, 0.55)",
-    "idleText": "#fff2e8",
+    "idle": "rgba(56, 28, 16, 0.32)",
+    "idleBorder": "rgba(255, 211, 179, 0.48)",
+    "idleText": "#fff7f0",
     "highlight": "rgba(255, 220, 190, 0.12)",
     "highlightEdge": "rgba(255, 230, 205, 0.45)",
-    "pressed": "linear-gradient(180deg, #ffd0a6 0%, #ff8a3d 100%)",
-    "pressedBorder": "#ffe4cf",
-    "pressedText": "#3a1704",
-    "glow": "rgba(255, 138, 61, 0.8)",
-    "panel": "rgba(255, 170, 110, 0.07)",
-    "ring": "rgba(255, 185, 130, 0.3)",
-    "indicator": "#ffc196",
-    "indicatorGlow": "rgba(255, 138, 61, 0.85)",
-    "plate": "rgba(60, 25, 10, 0.35)",
-    "plateBorder": "rgba(255, 190, 140, 0.4)"
+    "pressed": "linear-gradient(180deg, #fff3e8 0%, #ffc49a 100%)",
+    "pressedBorder": "#fff3e8",
+    "pressedText": "#57290e",
+    "glow": "rgba(255, 196, 154, 0.7)",
+    "panel": "rgba(56, 28, 16, 0.28)",
+    "ring": "rgba(255, 211, 179, 0.3)",
+    "indicator": "#ffc49a",
+    "indicatorGlow": "rgba(255, 196, 154, 0.8)",
+    "plate": "rgba(48, 24, 14, 0.28)",
+    "plateBorder": "rgba(255, 211, 179, 0.36)"
   }
 }

@@ -25,8 +25,11 @@ function readThemes(dir) {
   return out;
 }
 
+// Themes no longer offered: they still load, so an overlay using one keeps its look.
 function loadThemes(userDir) {
-  return Object.assign(readThemes(BUILTIN_DIR), userDir ? readThemes(userDir) : {});
+  const old = readThemes(path.join(BUILTIN_DIR, 'retired'));
+  for (const t of Object.values(old)) t.retired = true;
+  return Object.assign(old, readThemes(BUILTIN_DIR), userDir ? readThemes(userDir) : {});
 }
 
 // Base theme + per-profile overrides (colors merged key by key).

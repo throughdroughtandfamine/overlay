@@ -2,7 +2,7 @@
   "glasskeysProfile": 1,
   "name": "MOBA Ring",
   "profile": {
-    "theme": "cyber",
+    "theme": "velvet",
     "themeOverrides": {},
     "animation": {
       "preset": "snappy"

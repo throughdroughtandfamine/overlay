@@ -112,7 +112,7 @@ async function runStyle(browser, style, theme, mutate) {
   const rows = [];
   for (const style of ['spring', 'arrow', 'trail']) cases.push([style]);
   // every press effect, cap and plate (theme), and the combo caption
-  for (const theme of ['smoke-glass', 'steel', 'frost', 'glacier', 'blueprint', 'outline', 'esports', 'neon-glass']) cases.push(['spring', theme]);
+  for (const theme of ['smoke-glass', 'onyx', 'aurora', 'steel', 'frost', 'glacier', 'blueprint', 'outline', 'esports', 'neon-glass']) cases.push(['spring', theme]);
   cases.push(['spring', 'retro', (p) => { p.layout.caption = true; }]);
   cases.push(['spring', 'lava', (p) => { p.themeOverrides = { idleKeys: 0.4, board: 'floating' }; p.layout.keys[0].color = '#22e6ff'; }]);
   cases.push(['spring', 'prism', (p) => { p.animation = { preset: 'bouncy', tilt: 1, lean: 1 }; p.layout.mouse.shape = 'pro'; }]);

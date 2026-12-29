@@ -2,7 +2,7 @@
   "glasskeysProfile": 1,
   "name": "Arrows + ZXC",
   "profile": {
-    "theme": "paper",
+    "theme": "sunset",
     "themeOverrides": {
       "keySize": 56
     },

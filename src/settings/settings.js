@@ -498,21 +498,26 @@
     return h('div', { class: 'crow', 'data-k': (label + ' colour color').toLowerCase() }, sw, h('span', { class: 'clabel', text: label }), val);
   }
 
-  // One pick recolours the pressed state, glow, scroll arrows and movement indicator.
-  const ACCENTS = ['#ffffff', '#22e6ff', '#3a7bfd', '#7b5cff', '#c77dff', '#ff7ac8', '#ff5f6d', '#ff9f43', '#ffd166', '#3ee089'];
+  // One pick recolours the pressed state, the edges, glow, scroll arrows and movement indicator.
+  const ACCENTS = ['#ffffff', '#9fe6f5', '#a9c8ff', '#b9b5ff', '#d5b8ff', '#ffb3d1', '#ff9ba1', '#ffbf94', '#f3d88f', '#a3e9cd'];
+  const luma = (c) => (0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b) / 255;
+  // The edges follow too, unless the keys are light: those keep their dark, quiet ones.
   function accentColors(css) {
     const c = GKPicker.parse(css);
     const mix = (k) => GKPicker.hex({ r: c.r + (255 - c.r) * k, g: c.g + (255 - c.g) * k, b: c.b + (255 - c.b) * k });
     const rgba = (al) => `rgba(${c.r}, ${c.g}, ${c.b}, ${al})`;
-    const lum = (0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b) / 255;
-    return {
-      pressed: `linear-gradient(160deg, ${mix(0.45)} 0%, ${GKPicker.hex(c)} 100%)`,
-      pressedBorder: mix(0.6),
-      pressedText: lum > 0.6 ? '#0b0d12' : '#ffffff',
+    const deep = (k) => GKPicker.hex({ r: c.r * k, g: c.g * k, b: c.b * k });
+    const text = GKPicker.parse(resolvedTheme().colors.idleText);
+    const edge = GKPicker.parse(mix(0.4));
+    const line = (al) => GKPicker.toCss(Object.assign({}, edge, { a: al }));
+    return Object.assign({
+      pressed: `linear-gradient(180deg, ${mix(0.8)} 0%, ${GKPicker.hex(c)} 100%)`,
+      pressedBorder: mix(0.8),
+      pressedText: luma(c) > 0.35 ? deep(0.22) : '#0b0d12',
       glow: rgba(0.8),
       indicator: mix(0.3),
       indicatorGlow: rgba(0.85)
-    };
+    }, text && luma(text) < 0.5 ? {} : { idleBorder: line(0.45), plateBorder: line(0.35), ring: line(0.3) });
   }
 
   function accentRow(p) {
@@ -529,7 +534,7 @@
         p.themeOverrides.colors = Object.assign({}, p.themeOverrides.colors, accentColors(v));
       });
     }) });
-    return h('div', { class: 'row dotrow', 'data-k': 'accent colour color pressed', title: 'Pressed keys, glow and the movement dot' }, h('label', { text: 'Accent' }), h('div', { class: 'dots' }, dots, custom));
+    return h('div', { class: 'row dotrow', 'data-k': 'accent colour color pressed', title: 'Pressed keys, edges and glow' }, h('label', { text: 'Accent' }), h('div', { class: 'dots' }, dots, custom));
   }
 
   function card(title, ...kids) {
@@ -1215,7 +1220,7 @@
       parent.append(e);
       return e;
     };
-    const line = { stroke: c.idleBorder, 'stroke-width': 1.2 / k, 'vector-effect': 'non-scaling-stroke' };
+    const line = { stroke: c.idleBorder, 'stroke-width': 1.2, 'vector-effect': 'non-scaling-stroke' };
     if (b.panel && b.panel.body) sv('path', Object.assign({ d: b.panel.body, transform: `translate(${b.panel.x} ${b.panel.y})`, fill: c.panel }, line));
     b.items.forEach((it, n) => {
       if (it.kind !== 'mbtn' && it.kind !== 'scroll' && it.kind !== 'deco') return;
@@ -1289,7 +1294,7 @@
 
   function lookGallery(onPick) {
     const p = prof();
-    return h('div', { class: 'gallery' }, (S.looks || []).map((look) => {
+    return h('div', { class: 'gallery', 'data-k': 'looks preset layout theme' }, (S.looks || []).map((look) => {
       const lp = lookProfile(look);
       if (!lp || !S.themes[look.theme]) return null;
       const on = p.theme === look.theme && JSON.stringify(p.layout) === JSON.stringify(lp.layout);
@@ -1299,9 +1304,7 @@
   }
 
   function secLooks() {
-    const g = lookGallery();
-    g.dataset.k = 'looks preset layout theme';
-    return [g];
+    return [lookGallery()];
   }
 
   // Picking a theme keeps the see-through level and size; the rest of the old theme's tweaks go.
@@ -1312,12 +1315,12 @@
     return kept;
   }
 
-  function themeGallery(compact) {
+  function themeGallery() {
     const p = prof();
     const current = S.themes[p.theme] ? p.theme : S.defaultTheme;
     const rank = (id) => (ui.favs.has(id) ? 0 : id === S.defaultTheme ? 1 : 2);
-    const entries = Object.entries(S.themes).sort(([a, x], [b, y]) => rank(a) - rank(b) || String(x.name || a).localeCompare(String(y.name || b)));
-    return h('div', { class: 'gallery' + (compact ? ' compact' : ''), 'data-k': 'theme themes look favourite' }, entries.map(([id, th]) => themeTile(id, th, id === current, () => {
+    const entries = Object.entries(S.themes).filter(([id, th]) => !th.retired || id === current).sort(([a, x], [b, y]) => rank(a) - rank(b) || String(x.name || a).localeCompare(String(y.name || b)));
+    return h('div', { class: 'gallery', 'data-k': 'theme themes look favourite' }, entries.map(([id, th]) => themeTile(id, th, id === current, () => {
       if (id === current) return;
       edit(() => {
         p.theme = id;
@@ -1683,10 +1686,6 @@
     return h('div', { class: 'copy' }, h('span', { class: 'mono grow', text }), h('button', { class: 'primary', text: 'Copy', onclick: () => gk.copy(text).then(() => toast('Copied')) }));
   }
 
-  function steps(...items) {
-    return h('ol', { class: 'steps' }, items.map((it) => h('li', {}, it)));
-  }
-
   // The profile an OBS source shows: '' follows the active one, a name stays on that profile.
   let obsProfile = '';
   const obsPin = () => (cfg.profiles[obsProfile] ? obsProfile : '');
@@ -1696,11 +1695,21 @@
     return GKLayout.outerSize(p.layout, themeFor(p.theme, p.themeOverrides));
   }
 
+  // A wide card: the overlay (or the screen map) as its picture, a name and one detail.
+  const bigPicture = (tag, attrs, pic, name, detail, look) => {
+    const e = h(tag, Object.assign({}, attrs, { class: 'tile big ' + (attrs.class || '') }),
+      h('div', { class: 'halo', style: `--c:${GKPicker.hex(GKPicker.parse(look.colors.pressed) || { r: 255, g: 255, b: 255 })}` }),
+      h('div', { class: 'tpic' }, pic),
+      h('div', { class: 'tline' }, h('span', { class: 'tname', text: name }), h('span', { class: 'tmore', text: detail })));
+    e.look = look;
+    return e;
+  };
+  const boardPicture = (layout, look, w, ht) => h('div', { class: 'mini tm bd-' + ui.backdrop }, miniBoard(layout, look, w, ht));
+
   // OBS makes a sized Browser Source from a link dropped on its preview.
-  function dragObs() {
+  function dragObs(make) {
     const size = obsSize();
-    return h('a', { class: 'dragobs', href: obsUrl() + `${obsPin() ? '&' : '?'}layer-name=GlassKeys&layer-width=${size.width}&layer-height=${size.height}`, draggable: true, onclick: (e) => e.preventDefault() },
-      h('b', { text: 'Drag into OBS' }), h('span', { text: `${size.width} × ${size.height}` }));
+    return make({ class: 'dragobs', href: obsUrl() + `${obsPin() ? '&' : '?'}layer-name=GlassKeys&layer-width=${size.width}&layer-height=${size.height}`, draggable: true, onclick: (e) => e.preventDefault() }, `${size.width} × ${size.height}`);
   }
 
   let setupMode = null; // 'obs' | 'nvidia'; first shown: NVIDIA if the on-screen overlay is on
@@ -1715,35 +1724,41 @@
     profileOf.value = obsPin();
     const onScreen = S.overlay && S.overlay.window;
     const badge = mode === 'obs'
-      ? (st.sources > 0 ? ['ok', `OBS connected · ${st.sources}`] : st.listening ? ['wait', 'Waiting for OBS'] : ['bad', 'Server not running'])
+      ? (st.sources > 0 ? ['ok', st.sources > 1 ? `Connected · ${st.sources}` : 'Connected'] : st.listening ? ['wait', 'Waiting for OBS'] : ['bad', 'Server not running'])
       : (onScreen ? ['ok', 'On screen'] : ow.enabled ? ['wait', 'Starting'] : ['', 'Off']);
-    const head = h('div', { class: 'setup-head' },
-      seg([['obs', 'OBS'], ['nvidia', 'NVIDIA']], mode, (v) => {
+    const status = row('Status', h('span', { class: 'badge ' + badge[0], text: badge[1] }));
+    const shown = cfg.profiles[obsPin()] || prof();
+    const look = mode === 'obs' ? themeFor(shown.theme, shown.themeOverrides) : resolvedTheme();
+    const fact = (label, ...v) => row(label, h('span', { class: 'fact' }, v));
+
+    const place = mode === 'nvidia' && ow.enabled ? placement() : null;
+    const picture = mode === 'obs'
+      ? dragObs((attrs, detail) => bigPicture('a', attrs, boardPicture(shown.layout, look, 400, 230), 'Drag into OBS', detail, look))
+      : place ? bigPicture('div', {}, place.map, 'Drag to place', place.name, look)
+      : bigPicture('div', { class: 'dim' }, boardPicture(prof().layout, look, 400, 230), 'On screen', 'Off', look);
+    const cards = mode === 'obs'
+      ? [card(null, status, names.length > 1 ? row('Profile', profileOf) : null),
+        card('Add it yourself',
+          fact('In OBS', 'Sources → + → Browser'),
+          row('URL', h('span', { class: 'fact mono', text: obsUrl(), title: obsUrl() }), h('button', { class: 'primary', text: 'Copy', onclick: () => gk.copy(obsUrl()).then(() => toast('Copied')) })),
+          fact('Size', `${size.width} × ${size.height}`),
+          fact('Shutdown when not visible', 'Off'))]
+      : [card(null, toggle('Overlay on screen', () => ow.enabled, (v) => {
+          ow.enabled = v;
+          store.set('back', Date.now()); // turning it on restarts this window: come back here
+        }, { rerender: true }), status, place ? place.rows : null),
+        card('NVIDIA recording',
+          fact('Game window', 'Borderless'),
+          fact('Privacy → Desktop capture', 'On'),
+          fact('Record', h('kbd', { text: 'Alt + F9' })),
+          fact('Instant Replay', h('kbd', { text: 'Alt + F10' })))];
+
+    main.append(h('div', { class: 'stack' },
+      h('div', { class: 'setup-head' }, seg([['obs', 'OBS'], ['nvidia', 'NVIDIA']], mode, (v) => {
         setupMode = v;
         render();
-      }),
-      h('span', { class: 'badge ' + badge[0], text: badge[1] }));
-
-    const body = mode === 'obs'
-      ? [card('Browser Source',
-        names.length > 1 ? h('div', { style: 'margin-bottom:12px' }, row('Profile', profileOf)) : null,
-        dragObs(),
-        h('div', { class: 'sub or', text: 'or' }),
-        steps(
-          ['OBS: ', h('b', { text: 'Sources → + → Browser' })],
-          ['URL', copyRow(obsUrl())],
-          ['Size ', h('b', { text: `${size.width} × ${size.height}` })],
-          ['Untick ', h('b', { text: 'Shutdown source when not visible' })]))]
-      : [card('NVIDIA recording',
-        toggle('Overlay on screen', () => ow.enabled, (v) => (ow.enabled = v), { rerender: true }),
-        steps(
-          ['Game in ', h('b', { text: 'Borderless' }), ' or ', h('b', { text: 'Windowed' })],
-          ['NVIDIA App → Settings → Privacy control → ', h('b', { text: 'Desktop capture' }), ' on'],
-          ['Record ', h('kbd', { text: 'Alt+F9' }), '  Instant Replay ', h('kbd', { text: 'Alt+F10' })])),
-      ow.enabled ? placement() : null];
-
-    main.append(h('div', { class: 'stack narrow' }, head, ...body,
-      h('div', { class: 'row end' }, h('button', { class: 'primary', text: 'Customise →', onclick: () => go('customise') }))));
+      })),
+      h('div', { class: 'split' }, picture, h('div', { class: 'stack' }, cards))));
   }
 
   // First run: where it's shown, a look, a theme. Nothing is turned on until Done.
@@ -1761,13 +1776,15 @@
       tab = 'customise';
       for (const x of document.querySelectorAll('.side > button')) x.classList.toggle('active', x.dataset.tab === 'customise');
     }, { now: true, rerender: true });
-    const choice = (on, onclick, ...kids) => h('button', { class: 'tile choice' + (on ? ' sel' : ''), onclick }, ...kids);
+    const choice = (mode, pic, name, detail) => bigPicture('button', { class: 'choice', onclick: () => { welcome.mode = mode; next(); } }, pic, name, detail, resolvedTheme());
+    const screen = boardPicture(p.layout, resolvedTheme(), 130, 60);
+    screen.classList.add('corner');
     let title, body;
     if (welcome.step === 0) {
       title = 'Where will you show it?';
       body = h('div', { class: 'choices' },
-        choice(welcome.mode === 'obs', () => { welcome.mode = 'obs'; next(); }, h('b', { text: 'OBS' }), h('span', { text: 'Browser Source' })),
-        choice(welcome.mode === 'nvidia', () => { welcome.mode = 'nvidia'; next(); }, h('b', { text: 'On screen' }), h('span', { text: 'NVIDIA, Xbox Game Bar' })));
+        choice('obs', boardPicture(p.layout, resolvedTheme(), 300, 150), 'OBS', 'Browser Source'),
+        choice('nvidia', screen, 'On screen', 'NVIDIA, Xbox Game Bar'));
     } else if (welcome.step === 1) {
       title = 'Pick a look';
       body = lookGallery((look) => {
@@ -1777,14 +1794,14 @@
       });
     } else {
       title = 'Pick a theme';
-      body = h('div', {}, themeGallery(true), seeThrough(),
-        welcome.mode === 'obs' ? h('div', { class: 'obsdrop' }, dragObs(), copyRow(S.urls.local)) : null);
+      body = [themeGallery(), card(null, seeThrough(),
+        welcome.mode === 'obs' ? row('OBS', dragObs((attrs) => h('a', attrs, 'Drag into OBS')), h('button', { text: 'Copy URL', onclick: () => gk.copy(S.urls.local).then(() => toast('Copied')) })) : null)];
     }
     const dots = h('div', { class: 'dots' }, [0, 1, 2].map((i) => h('i', { class: i === welcome.step ? 'on' : '' })));
-    main.append(h('div', { class: 'stack narrow welcome' },
+    main.append(h('div', { class: 'stack welcome' },
       h('div', { class: 'whead' }, h('h2', { text: title }), dots),
-      card(null, body),
-      h('div', { class: 'row' }, back, h('span', { class: 'grow' }),
+      body,
+      h('div', { class: 'row wfoot' }, back, h('span', { class: 'grow' }),
         h('button', { text: 'Skip', onclick: finish }),
         welcome.step === 2 ? h('button', { class: 'primary', text: 'Done', onclick: finish }) : h('button', { class: 'primary', text: 'Next', onclick: next }))));
   }
@@ -1792,7 +1809,7 @@
   // Where the on-screen overlay sits: drag it on the screen map or click a spot.
   const ANCHORS = ['tl', 'tc', 'tr', 'ml', 'mc', 'mr', 'bl', 'bc', 'br'];
 
-  function placement() {
+  function placement() { // { map, name, rows }
     const ow = cfg.overlayWindow;
     const info = S.overlay || { displays: [], window: null };
     const w = info.window;
@@ -1811,19 +1828,23 @@
       if (w) map.append(overlayRect(map, d, w));
     }
     const hotkey = cfg.hotkeys.toggleEdit;
-    return card('Position', h('div', { class: 'place' }, map || h('p', { class: 'muted', text: 'Starting…' }), h('div', {},
-      info.displays.length > 1
-        ? h('div', { class: 'row' }, h('label', { text: 'Display' }), seg(info.displays.map((x) => [x.id, x.name + (x.scale && x.scale !== 1 ? ` · ${Math.round(x.scale * 100)}%` : '') + (x.primary ? ' ★' : '')]), d && d.id, (id) => gk.placeOverlay(id, (w && w.anchor) || 'br').then(apply)))
-        : null,
-      slider('Size %', () => Math.round((t.scale || 1) * 100), (v) => ((prof().themeOverrides = prof().themeOverrides || {}).scale = v / 100), 50, 200, 5),
-      toggle('Click-through', () => ow.clickThrough, (v) => (ow.clickThrough = v)),
-      h('div', { class: 'row' },
-        h('button', { class: S.edit ? 'on' : '', text: S.edit ? 'Done' : 'Drag on screen', onclick: async () => {
-          await gk.setEdit(!S.edit);
-          onExternalState(await gk.getState());
-          render();
-        } }),
-        hotkey ? h('kbd', { text: prettyKeys(hotkey) }) : null))));
+    return {
+      map: map || h('div', { class: 'mini tm bd-' + ui.backdrop }),
+      name: d ? d.name : 'Starting',
+      rows: [
+        info.displays.length > 1
+          ? row('Display', seg(info.displays.map((x) => [x.id, x.name + (x.scale && x.scale !== 1 ? ` · ${Math.round(x.scale * 100)}%` : '') + (x.primary ? ' ★' : '')]), d && d.id, (id) => gk.placeOverlay(id, (w && w.anchor) || 'br').then(apply)))
+          : null,
+        slider('Size %', () => Math.round((t.scale || 1) * 100), (v) => ((prof().themeOverrides = prof().themeOverrides || {}).scale = v / 100), 50, 200, 5),
+        toggle('Click-through', () => ow.clickThrough, (v) => (ow.clickThrough = v)),
+        row('Move', hotkey ? h('kbd', { text: prettyKeys(hotkey) }) : null,
+          h('button', { class: S.edit ? 'on' : '', text: S.edit ? 'Done' : 'Drag on screen', onclick: async () => {
+            await gk.setEdit(!S.edit);
+            onExternalState(await gk.getState());
+            render();
+          } }))
+      ]
+    };
   }
 
   // The overlay drawn to scale on the map; dragging it moves the real window live.
@@ -1910,8 +1931,8 @@
   const prettyKeys = (a) => (a ? a.replace('CommandOrControl', 'Ctrl').split('+').join(' + ') : 'Not set');
 
   function hotkeyRow(label, key) {
-    const i = h('input', { class: 'grow hk', readOnly: true, value: prettyKeys(cfg.hotkeys[key]) });
-    i.onfocus = () => (i.value = 'Press the keys… (Esc cancels, Backspace clears)');
+    const i = h('input', { class: 'grow hk', readOnly: true, title: 'Esc cancels, Backspace clears', value: prettyKeys(cfg.hotkeys[key]) });
+    i.onfocus = () => (i.value = 'Press the keys');
     i.onblur = () => (i.value = prettyKeys(cfg.hotkeys[key]));
     i.onkeydown = (e) => {
       e.preventDefault();
@@ -1943,24 +1964,25 @@
         toggle('Update on open', () => cfg.updates === 'on', (v) => (cfg.updates = v ? 'on' : 'off')),
         row(`Version ${S.version}`, h('span', { class: 'muted', text: updateState()[0] }), h('button', { text: updateState()[1] || 'Check now', onclick: updateState()[2] || (() => gk.checkUpdate()) }))),
       card('Server',
-        row('Port', port, st.error ? h('span', { class: 'err', text: st.error }) : h('span', { class: 'muted', text: st.listening ? 'listening' : '' })),
+        row('Port', port, st.error ? h('span', { class: 'err', text: st.error }) : h('span', { class: 'muted', text: st.listening ? 'Listening' : '' })),
         toggle('LAN access', () => cfg.server.lan, (v) => (cfg.server.lan = v), { rerender: true }),
         cfg.server.lan ? S.urls.lan.map((u) => copyRow(u)) : null,
-        cfg.server.lan && S.platform === 'win32' ? h('div', { class: 'row' }, h('button', { text: 'Fix firewall (admin)…', onclick: async () => {
+        cfg.server.lan && S.platform === 'win32' ? row('Firewall', h('button', { text: 'Fix firewall (admin)…', onclick: async () => {
           const r = await gk.fixFirewall();
           toast(r.started ? 'Firewall helper started (approve the Windows prompt)' : r.reason);
         } })) : null),
       card('Input capture',
-        select('Capture', [['auto', 'Raw Input (recommended)'], ['hook', 'Compatibility (hooks)']], () => cfg.input.capture, (v) => (cfg.input.capture = v))),
+        select('Capture', [['auto', 'Raw Input'], ['hook', 'Compatibility']], () => cfg.input.capture, (v) => (cfg.input.capture = v))),
       card('Status',
-        row('Server', h('span', { text: st.listening ? `127.0.0.1:${st.port}${st.lan ? ' + LAN' : ''}` : 'not running' })),
-        row('OBS sources', h('span', { text: String(st.sources) })),
-        row('Keys & buttons', h('span', { text: { raw: 'Raw Input (no hooks)', hook: 'uiohook hooks', off: 'off' }[st.capture] || st.capture })),
-        row('Mouse movement', h('span', { text: { raw: 'Raw Input (works in games)', hook: 'cursor hook (fallback)', off: 'off' }[st.motion] || st.motion })),
+        row('Server', h('span', { class: 'fact', text: st.listening ? `127.0.0.1:${st.port}${st.lan ? ' + LAN' : ''}` : 'Not running' })),
+        row('OBS sources', h('span', { class: 'fact', text: String(st.sources) })),
+        row('Keys & buttons', h('span', { class: 'fact', text: { raw: 'Raw Input', hook: 'Compatibility', off: 'Off' }[st.capture] || st.capture })),
+        row('Mouse movement', h('span', { class: 'fact', text: { raw: 'Raw Input', hook: 'Compatibility', off: 'Off' }[st.motion] || st.motion })),
         st.configError ? h('p', { class: 'err', text: st.configError }) : null,
-        warnings.length ? h('details', {}, h('summary', { class: 'warn', text: `${warnings.length} setting(s) were fixed when loading config.json` }), h('div', { class: 'list' }, warnings.map((w) => h('span', { class: 'mono', text: w })))) : null),
+        warnings.length ? h('details', {}, h('summary', { class: 'warn', text: `${warnings.length} ${warnings.length > 1 ? 'settings' : 'setting'} fixed in config.json` }), h('div', { class: 'list' }, warnings.map((w) => h('span', { class: 'mono', text: w })))) : null),
       card('Files',
-        h('div', { class: 'row' }, h('button', { text: 'Show config.json', onclick: () => gk.openConfig() }), h('button', { text: 'Open themes folder', onclick: () => gk.openThemes() })))));
+        row('Settings', h('button', { text: 'Show config.json', onclick: () => gk.openConfig() })),
+        row('Themes', h('button', { text: 'Open themes folder', onclick: () => gk.openThemes() })))));
   }
 
   (async () => {
@@ -1969,7 +1991,11 @@
     cfg = clone(S.config);
     lastJson = JSON.stringify(S.config);
     renderHeader();
-    render();
+    if (!cfg.welcome && Date.now() - store.get('back', 0) < 15000) {
+      store.set('back', 0);
+      setupMode = 'nvidia';
+      $('.side [data-tab=setup]').click();
+    } else render();
     updatePreview();
     gk.onState(onExternalState);
   })();

@@ -2,7 +2,7 @@
   "glasskeysProfile": 1,
   "name": "FPS Compact",
   "profile": {
-    "theme": "esports",
+    "theme": "onyx",
     "themeOverrides": {},
     "animation": {
       "preset": "snappy"

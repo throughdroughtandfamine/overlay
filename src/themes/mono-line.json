@@ -25,13 +25,13 @@
     "idleText": "#ffffff",
     "highlight": "transparent",
     "highlightEdge": "transparent",
-    "pressed": "#ffffff",
+    "pressed": "linear-gradient(180deg, #ffffff 0%, #e2e6ee 100%)",
     "pressedBorder": "#ffffff",
-    "pressedText": "#0b0d12",
-    "glow": "rgba(255, 255, 255, 0.6)",
+    "pressedText": "#14171f",
+    "glow": "rgba(226, 230, 238, 0.7)",
     "panel": "transparent",
     "ring": "rgba(255, 255, 255, 0.35)",
-    "indicator": "#ffffff",
-    "indicatorGlow": "rgba(255, 255, 255, 0.6)"
+    "indicator": "#e2e6ee",
+    "indicatorGlow": "rgba(226, 230, 238, 0.8)"
   }
 }

@@ -5,7 +5,10 @@
 - Smooth, the default feel: keys press deeper, spring back livelier and glow richer.
 - **Motion → Mouse lean** and **Board tilt** (both off by default): the mouse leans into its movement, and the board gives toward the key you press.
 - The overlay fades in and out when it starts, when you hide it and when the profile changes.
+- **Themes**: 13 instead of 38, reworked as one family: clear or dark glass, colour in the edges, soft pressed keys and near-white letters. New: **Onyx**, **Blush**, **Haze**, **Sky** and **Lilac**. An overlay using a theme that is gone keeps it.
+- **Theme → Accent** recolours the edges as well as pressed keys, in softer colours.
 - **Settings, new look**: a quiet black window lit by your overlay and its backdrop, its own title bar, screens and sections as plain words, one set of round controls. Notifications carry a picture and wait while the mouse is on them. Follows the Windows "reduce motion" setting.
+- **Setup** and the first start are redrawn around a picture of your overlay: drag it into OBS, or drag it to its place on the screen. Turning the on-screen overlay on brings you back to Setup.
 - Fixed: OBS 30 showed a faint box around a pressed mouse button.
 - Lighter on fast monitors: up to 120 frames per second by default (Motion → Frame rate, Advanced), instead of every refresh. Settings no longer blurs areas with nothing behind them.
 - **Updates**: GlassKeys asks once whether to update automatically. When on, it looks for a new version each time it opens, downloads it in the background, checks it, and installs it at the next start (or when you press **Restart**), never while you are streaming. Off until you turn it on: no requests are made before that. The portable version tells you and links to the download.
