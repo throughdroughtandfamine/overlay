@@ -64,8 +64,8 @@
     const own = theme.textShadow && theme.textShadow !== 'none' ? theme.textShadow : '';
     if (!seeThrough) return { text: own || 'none', icon: 'none' };
     const [r, g, b] = parts(theme.colors.idleText);
-    const halo = 0.2126 * r + 0.7152 * g + 0.0722 * b > 120 ? 'rgba(0, 0, 0, 0.7)' : 'rgba(255, 255, 255, 0.7)';
-    return { text: `0 0 2px ${halo}, 0 1px 3px ${halo}` + (/^0 0 /.test(own) ? ', ' + own : ''), icon: `drop-shadow(0 0 1.5px ${halo})` };
+    const halo = 0.2126 * r + 0.7152 * g + 0.0722 * b > 120 ? '0, 0, 0' : '255, 255, 255';
+    return { text: `0 0 1px rgba(${halo}, 0.9), 0 0 2px rgba(${halo}, 0.5), 0 1px 2px rgba(${halo}, 0.35)` + (/^0 0 /.test(own) ? ', ' + own : ''), icon: `drop-shadow(0 0 1px rgba(${halo}, 0.75))` };
   }
 
   function cssVars(theme) {

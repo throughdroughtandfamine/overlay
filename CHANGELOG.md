@@ -7,6 +7,7 @@
 - The overlay fades in and out when it starts, when you hide it and when the profile changes.
 - **Themes**: 13 instead of 38, reworked as one family: clear or dark glass, colour in the edges, soft pressed keys and near-white letters. New: **Onyx**, **Blush**, **Haze**, **Sky** and **Lilac**. An overlay using a theme that is gone keeps it.
 - **Theme → Accent** recolours the edges as well as pressed keys, in softer colours.
+- **Overlay**: lit keys and mouse buttons cast light around them, letters have a crisp edge, the movement circle is a soft dish, and mouse buttons have round corners.
 - **Fast clicks**: every click shows. A button that is still lit blinks on the next click instead of staying solid, and very fast bursts (auto clickers) are never dropped.
 - **Looks**: five instead of nine, led by Clear Glass, Candy and Onyx.
 - **Settings, new look**: a quiet black window lit by your overlay and its backdrop, its own title bar, screens and sections as plain words, one set of round controls. Notifications carry a picture and wait while the mouse is on them. Follows the Windows "reduce motion" setting.

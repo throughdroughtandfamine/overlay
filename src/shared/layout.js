@@ -89,8 +89,10 @@
     const ww = b.scroll !== false ? Math.max(6, W * S.wheel) : 0;
     const chan = ww ? ww + split * 2 : split;
     const counter = Boolean(m.counters);
-    if (b.m1 !== false) part(items, { kind: 'mbtn', codes: ['m1'], combo: false, label: labels ? 'M1' : '', counter, x: r.x, y: r.y, w: W / 2 - chan / 2, h: bh }, inner(pad));
-    if (b.m2 !== false) part(items, { kind: 'mbtn', codes: ['m2'], combo: false, label: labels ? 'M2' : '', counter, x: r.x + W / 2 + chan / 2, y: r.y, w: W / 2 - chan / 2, h: bh }, inner(pad));
+    const top = pad + H * 0.018;
+    // the buttons' boxes start at the cover's edge, so their corners round off instead of being cut
+    if (b.m1 !== false) part(items, { kind: 'mbtn', codes: ['m1'], combo: false, label: labels ? 'M1' : '', counter, x: r.x + pad, y: r.y + top, w: W / 2 - chan / 2 - pad, h: bh - top }, inner(pad));
+    if (b.m2 !== false) part(items, { kind: 'mbtn', codes: ['m2'], combo: false, label: labels ? 'M2' : '', counter, x: r.x + W / 2 + chan / 2, y: r.y + top, w: W / 2 - chan / 2 - pad, h: bh - top }, inner(pad));
     if (ww) {
       const sy = r.y + pad + bh * 0.1, sh = bh * 0.56;
       items.push({ kind: 'scroll', codes: ['m3'], combo: false, label: '', x: r.x + (W - ww) / 2, y: sy, w: ww, h: sh, radius: '999px' });
